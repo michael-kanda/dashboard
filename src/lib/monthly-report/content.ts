@@ -67,6 +67,13 @@ function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+export interface ReportGoal {
+  label: string;
+  /** 0 bis 1 */
+  progress: number;
+  statusLabel: string;
+}
+
 export interface ReportEmailInput {
   domain: string;
   periodLabel: string;
@@ -76,6 +83,7 @@ export interface ReportEmailInput {
   reportUrl: string;
   unsubscribeUrl: string;
   isTest?: boolean;
+  goals?: ReportGoal[];
 }
 
 export function buildReportEmail(input: ReportEmailInput): { subject: string; html: string; text: string } {
@@ -87,6 +95,7 @@ export function buildReportEmail(input: ReportEmailInput): { subject: string; ht
     '',
     ...input.metrics.map((m) => `${m.label}: ${m.value} (${formatChange(m.change)})`),
     '',
+    ...(input.goals?.length ? ['Ziele:', ...input.goals.map((g) => `${g.label}: ${Math.round(g.progress * 100)} % des Wegs (${g.statusLabel})`), ''] : []),
     ...(input.summary ? ['Kurz erklärt von DataMax:', input.summary, ''] : []),
     `Vollständiger Bericht (nach Anmeldung): ${input.reportUrl}`,
     '',
@@ -102,6 +111,12 @@ export function buildReportEmail(input: ReportEmailInput): { subject: string; ht
     </tr>`;
   }).join('');
 
+  const goalsBlock = input.goals?.length
+    ? `<p style="margin:24px 0 8px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0066CC">Ziele</p>
+       ${input.goals.map((g) => `<p style="margin:0 0 4px;font-size:14px;color:#1d1d1f">${escapeHtml(g.label)} <span style="color:#6e6e73">· ${escapeHtml(g.statusLabel)}</span></p>
+       <div style="height:6px;background:#e5e5ea;border-radius:3px;margin:0 0 12px"><div style="height:6px;width:${Math.round(Math.min(1, Math.max(0, g.progress)) * 100)}%;background:#0066CC;border-radius:3px"></div></div>`).join('')}`
+    : '';
+
   const summaryBlock = input.summary
     ? `<p style="margin:24px 0 6px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#0066CC">Kurz erklärt von DataMax</p>
        <p style="margin:0;font-size:14px;line-height:1.55;color:#3a3a3c">${escapeHtml(input.summary).replace(/\n+/g, '<br>')}</p>`
@@ -116,6 +131,7 @@ export function buildReportEmail(input: ReportEmailInput): { subject: string; ht
         <h1 style="margin:6px 0 4px;font-size:22px;line-height:1.25;color:#1d1d1f">Monatsbericht ${escapeHtml(input.periodLabel)}</h1>
         <p style="margin:0 0 20px;font-size:14px;color:#6e6e73">${escapeHtml(input.domain)} · ${escapeHtml(input.windowLabel)}, verglichen mit den 30 Tagen davor</p>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${metricRows}</table>
+        ${goalsBlock}
         ${summaryBlock}
         <p style="margin:28px 0 0"><a href="${escapeHtml(input.reportUrl)}" style="display:inline-block;background:#0066CC;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 18px;border-radius:10px">Vollständigen Bericht ansehen</a></p>
         <p style="margin:8px 0 0;font-size:12px;color:#8e8e93">Der Bericht öffnet sich nach der Anmeldung in DataPeak.</p>
@@ -129,10 +145,11 @@ export function buildReportEmail(input: ReportEmailInput): { subject: string; ht
 }
 
 /** Kompakte Kennzahlen für den KI-Prompt (nur Zahlen, keine Personendaten). */
-export function metricsForPrompt(domain: string, windowLabel: string, metrics: ReportMetric[]): string {
+export function metricsForPrompt(domain: string, windowLabel: string, metrics: ReportMetric[], goals: ReportGoal[] = []): string {
   return [
     `Website: ${domain}`,
     `Zeitraum: ${windowLabel}, verglichen mit den 30 Tagen davor`,
     ...metrics.map((m) => `- ${m.label}: ${m.value} (${formatChange(m.change)}, Quelle ${m.source})`),
+    ...(goals.length ? ['Vereinbarte Ziele:', ...goals.map((g) => `- ${g.label}: ${Math.round(g.progress * 100)} % des Wegs, ${g.statusLabel}`)] : []),
   ].join('\n');
 }

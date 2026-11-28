@@ -2,29 +2,35 @@
 // Versand des Monatsberichts: Kennzahlen aus dem 30-Tage-Snapshot, kurze Erklärung von DataMax,
 // je Empfänger eine eigene E-Mail (eigener Abmeldelink). Der Cron läuft am 1. stündlich; jeder
 // Monat wird pro Projekt nur einmal versendet (monthly_report_runs).
-import * as Brevo from '@getbrevo/brevo';
 import { generateText } from 'ai';
 import { sql } from '@vercel/postgres';
 import { google, getAiModels } from '@/lib/ai-config';
 import { loadProjectPageData } from '@/lib/project-page-data';
 import { APP_ORIGIN } from '@/lib/site-hosts';
 import { logger } from '@/lib/logger';
+import { sendBrevoMail } from '@/lib/brevo-mail';
 import type { ProjectDashboardData } from '@/lib/dashboard-shared';
+import { listGoalViews } from '@/lib/project-goals-store';
+import type { GoalStatus } from '@/lib/project-goals';
 import {
   buildReportEmail,
   buildReportMetrics,
   metricsForPrompt,
   reportPeriod,
   reportWindowLabel,
+  type ReportGoal,
 } from './content';
 import { hashRecipient, normalizeEmail, optOutUrl } from './token';
 
-const SENDER = process.env.BREVO_SYSTEM_EMAIL || 'status@datapeak.at';
 const SUMMARY_TIMEOUT_MS = 20_000;
+const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
+  reached: 'erreicht', on_track: 'im Plan', behind: 'hinter Plan', missed: 'nicht erreicht', no_data: 'keine Daten',
+};
 
 const SUMMARY_INSTRUCTIONS = `Du bist DataMax, der KI-Assistent von DataPeak. Schreibe für die Inhaberin oder den Inhaber
 der Website eine kurze Einordnung des Monats in 3 bis 4 Sätzen auf Deutsch, in der Sie-Form, ohne Fachjargon.
-Nenne, was gut lief, und worauf man achten sollte. Nutze nur die angegebenen Zahlen, erfinde nichts und
+Nenne, was gut lief, und worauf man achten sollte; gibt es vereinbarte Ziele, ordne kurz ein, wie es um sie steht.
+Nutze nur die angegebenen Zahlen, erfinde nichts und
 nenne keine Ursachen als Tatsache. Keine Aufzählung, keine Überschrift, kein Markdown.`;
 
 /** Basis-URL für Links: Produktion app.datapeak.at, Previews ihre eigene Adresse. */
@@ -56,18 +62,8 @@ async function writeSummary(prompt: string): Promise<string | null> {
 }
 
 async function sendMail(to: string, mail: { subject: string; html: string; text: string }, unsubscribeUrl: string): Promise<void> {
-  if (!process.env.BREVO_API_KEY) throw new Error('BREVO_API_KEY fehlt');
-  const api = new Brevo.TransactionalEmailsApi();
-  api.setApiKey(Brevo.TransactionalEmailsApiApiKeys.apiKey, process.env.BREVO_API_KEY);
-  const message = new Brevo.SendSmtpEmail();
-  message.sender = { email: SENDER, name: 'DataPeak' };
-  message.to = [{ email: to }];
-  message.subject = mail.subject;
-  message.htmlContent = mail.html;
-  message.textContent = mail.text;
   // Abmelden mit einem Klick im Mailprogramm (RFC 8058)
-  message.headers = { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
-  await api.sendTransacEmail(message);
+  await sendBrevoMail(to, { ...mail, headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }
 
 interface PreparedReport {
@@ -98,14 +94,17 @@ async function optedOut(projectId: string): Promise<Set<string>> {
 async function composeAndSend(projectId: string, report: PreparedReport, recipients: string[], periodLabel: string, isTest = false) {
   const metrics = buildReportMetrics(report.data);
   const windowLabel = reportWindowLabel(report.data);
-  const summary = metrics.length > 0 ? await writeSummary(metricsForPrompt(report.domain, windowLabel, metrics)) : null;
+  const goals: ReportGoal[] = (await listGoalViews(projectId, report.data))
+    .filter((goal) => goal.status !== 'no_data')
+    .map((goal) => ({ label: goal.label, progress: goal.progress, statusLabel: GOAL_STATUS_LABEL[goal.status] }));
+  const summary = metrics.length > 0 ? await writeSummary(metricsForPrompt(report.domain, windowLabel, metrics, goals)) : null;
   const baseUrl = reportBaseUrl();
   const reportUrl = new URL(`/projekt/${projectId}?range=30d`, baseUrl).toString();
   let sent = 0;
   const errors: string[] = [];
   for (const email of recipients) {
     const unsubscribeUrl = optOutUrl(baseUrl, projectId, email);
-    const mail = buildReportEmail({ domain: report.domain, periodLabel, windowLabel, metrics, summary, reportUrl, unsubscribeUrl, isTest });
+    const mail = buildReportEmail({ domain: report.domain, periodLabel, windowLabel, metrics, summary, reportUrl, unsubscribeUrl, isTest, goals });
     try {
       await sendMail(email, mail, unsubscribeUrl);
       sent += 1;
