@@ -3,6 +3,7 @@
 import { auth } from '@/lib/auth';
 import { canAccessProject } from '@/lib/project-access';
 import { redirect } from 'next/navigation';
+import { loadProjectExtras } from '@/lib/project-extras';
 import { loadProjectPageData } from '@/lib/project-page-data';
 import ProjectDashboardClient from '@/components/ProjectDashboardClient';
 import { DateRangeOption } from '@/components/DateRangeSelector';
@@ -53,6 +54,7 @@ export default async function ProjectPage(
   const timelineActive = projectUser.project_timeline_active === true;
   const isDataMaxEnabled = projectUser.data_max_enabled !== false;
   const effectiveDashboardData = dashboardData ?? {};
+  const { events, goals } = await loadProjectExtras(projectUser, dateRange, dashboardData, { id: session.user.id ?? '', isStaff });
 
   return (
     <>
@@ -80,6 +82,8 @@ export default async function ProjectPage(
         dashboardInfoText={projectUser.dashboard_info_text || null}
         dataMaxEnabled={isDataMaxEnabled}
         indexingStatus={indexingStatus}
+        events={events}
+        goals={goals}
       />
       {(!dashboardData || dashboardData.cacheStale) && (
         <DashboardSyncPending

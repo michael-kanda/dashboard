@@ -42,6 +42,8 @@ export default function ProjectDashboard({
   dataMaxEnabled = true,
   isDemo = false,
   indexingStatus,
+  events = [],
+  goals = [],
 }: ProjectDashboardProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -164,6 +166,11 @@ export default function ProjectDashboard({
           activeKpi={activeKpi}
           onActiveKpiChange={setActiveKpi}
           chartRef={chartRef}
+          events={events}
+          goals={goals}
+          // Markierungen: Kunde und Admins; Ziele: nur Admins (nicht in Kunden-, Gast- oder Demoansicht)
+          canEditEvents={!isDemo && ['BENUTZER', 'ADMIN', 'SUPERADMIN'].includes(userRole)}
+          canEditGoals={!isDemo && (userRole === 'ADMIN' || userRole === 'SUPERADMIN')}
         />
 
         <DashboardAiWidgets

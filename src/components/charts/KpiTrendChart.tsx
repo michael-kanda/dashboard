@@ -10,7 +10,8 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend
+  Legend,
+  ReferenceLine
 } from 'recharts';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -21,6 +22,7 @@ import { buildHolidayMap, type HolidayInfo } from '@/lib/holidays';
 import type { DailyWeather, WeatherIcon } from '@/lib/weather';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import type { DashboardComparison } from '@/lib/comparison';
+import type { ProjectEvent } from '@/lib/project-events';
 
 /** Auswahl im Vergleichsfeld für die Vorjahreslinie derselben Kennzahl. */
 const YEAR_OVER_YEAR = '__vorjahr';
@@ -141,6 +143,8 @@ interface KpiTrendChartProps {
   webSourceLabel?: string;
   /** Gewählte Vergleichsart; im Vorjahresmodus gibt es eine Vorjahreslinie. */
   comparison?: DashboardComparison;
+  /** Markierungen (Relaunch, Kampagnenstart …) als senkrechte Linie am jeweiligen Tag. */
+  events?: ProjectEvent[];
 }
 
 const isPercentageKpi = (kpi: string) => ['engagementRate', 'bounceRate'].includes(kpi);
@@ -157,7 +161,7 @@ const formatValue = (value: number, kpi: string) => {
 
 // --- CUSTOM TOOLTIP ---
 
-const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weatherData }: any) => {
+const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weatherData, eventsByDate }: any) => {
   if (active && payload && payload.length) {
     const dateObj = label ? new Date(label) : null;
     const dateLabel = dateObj 
@@ -167,6 +171,7 @@ const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weather
     const dateKey = dateObj ? dateObj.toISOString().split('T')[0] : '';
     const holiday: HolidayInfo | undefined = holidayMap?.get(dateKey);
     const weather: DailyWeather | undefined = weatherData?.[dateKey];
+    const dayEvents: ProjectEvent[] = eventsByDate?.get(dateKey) ?? [];
     
     return (
       <div className="bg-surface px-4 py-3 rounded-xl shadow-xl border border-border text-sm z-50 min-w-[220px] max-w-[300px]">
@@ -175,6 +180,10 @@ const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weather
           {dateLabel}
         </p>
         
+        {dayEvents.length > 0 && (
+          <p className="mb-2 text-xs font-semibold text-accent">{dayEvents.map((event) => event.label).join(' · ')}</p>
+        )}
+
         {/* Wetter & Feiertag — kompakte Zeile */}
         {(weather || holiday) && (
           <div className="flex items-center gap-3 mb-2.5 pb-2.5 border-b border-border-subtle">
@@ -242,6 +251,7 @@ export default function KpiTrendChart({
   kpiKeys,
   webSourceLabel,
   comparison,
+  events,
 }: KpiTrendChartProps) {
   const visibleKeys = kpiKeys ?? Object.keys(KPI_CONFIG).filter((key) => key !== 'pageviews');
   const isYearOverYearMode = comparison?.mode === 'vorjahr';
@@ -298,6 +308,18 @@ export default function KpiTrendChart({
       new Date(a.date).getTime() - new Date(b.date).getTime()
     );
   }, [allChartData, activeKpi, compareKpi, isYearOverYearLine, yearOverYearSeries]);
+
+  // Markierungen je Tag; nur Tage, die im Diagramm vorkommen, bekommen eine Linie.
+  const eventsByDate = useMemo(() => {
+    const map = new Map<string, ProjectEvent[]>();
+    for (const event of events ?? []) map.set(event.date, [...(map.get(event.date) ?? []), event]);
+    return map;
+  }, [events]);
+  const eventLines = useMemo(() => chartData
+    .map((point) => ({ x: point.date, key: new Date(point.date).toISOString().slice(0, 10) }))
+    .filter((point) => eventsByDate.has(point.key))
+    .map((point) => ({ ...point, label: (eventsByDate.get(point.key) ?? []).map((event) => event.label).join(' · ') })),
+  [chartData, eventsByDate]);
 
   const holidayMap = useMemo(() => {
     if (chartData.length === 0) return new Map();
@@ -479,6 +501,7 @@ export default function KpiTrendChart({
                   kpi2={compareKpi !== 'none' ? compareKpi : undefined}
                   holidayMap={holidayMap}
                   weatherData={weatherData}
+                  eventsByDate={eventsByDate}
                 />
               } 
             />
@@ -506,6 +529,18 @@ export default function KpiTrendChart({
                 </div>
               )}
             />
+
+            {eventLines.map((line) => (
+              <ReferenceLine
+                key={line.key}
+                x={line.x}
+                yAxisId="left"
+                stroke="var(--dp-accent)"
+                strokeDasharray="4 3"
+                strokeOpacity={0.7}
+                label={{ value: line.label.length > 18 ? `${line.label.slice(0, 17)}…` : line.label, position: 'insideTopLeft', fill: 'var(--dp-accent)', fontSize: 11 }}
+              />
+            ))}
 
             <Area
               yAxisId="left"

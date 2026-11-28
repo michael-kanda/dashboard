@@ -7,6 +7,7 @@ import { loadProjectPageData } from '@/lib/project-page-data';
 import { resolveShareLink } from '@/lib/share-links';
 import { GUEST_ROLE } from '@/lib/share-link-token';
 import GuestPrintButton from './GuestPrintButton';
+import { loadProjectExtras } from '@/lib/project-extras';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,8 @@ export default async function SharedProjectPage(
   }
 
   const { projectUser, dashboardData, indexingStatus } = data;
+  // Gastansicht: Markierungen und Ziele nur lesen
+  const { events, goals } = await loadProjectExtras(projectUser, dateRange, dashboardData, null);
   const expiresLabel = link.expiresAt.toLocaleString('de-AT', {
     timeZone: 'Europe/Vienna',
     day: '2-digit',
@@ -96,6 +99,8 @@ export default async function SharedProjectPage(
         dashboardInfoText={projectUser.dashboard_info_text || null}
         dataMaxEnabled={false}
         indexingStatus={indexingStatus}
+        events={events}
+        goals={goals}
       />
     </>
   );
