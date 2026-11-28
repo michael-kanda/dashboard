@@ -36,18 +36,8 @@ const toPosix = (file) => relative(workspace, file).split(sep).join('/');
 // grosse Dateien stehen mit ihrer aktuellen Zeilenzahl in der Baseline und duerfen
 // nicht weiter wachsen. Wer eine davon verkleinert, senkt hier den Wert mit.
 const MAX_LINES = 600;
-const lineBaseline = new Map([
-  ['src/components/LocalSeoMapWidget.tsx', 852],
-  ['src/lib/google/gsc.ts', 832],
-  ['src/lib/google-data-loader.ts', 790],
-  ['src/components/IndexingStatusWidget.tsx', 798],
-  ['src/lib/google/ads.ts', 706],
-  ['src/lib/google/ga4.ts', 683],
-  ['src/components/AiTrafficDetailCardV2.tsx', 674],
-  ['src/app/api/ai/analyze/route.ts', 647],
-  ['src/components/charts/LandingPageChart.tsx', 613],
-  ['src/components/GoogleAdsWidget.tsx', 602],
-]);
+// Ausnahmen für Altdateien über MAX_LINES; seit der Aufteilung (2026-11) keine mehr.
+const lineBaseline = new Map([]);
 const shrunk = [];
 
 function countLines(content) {
