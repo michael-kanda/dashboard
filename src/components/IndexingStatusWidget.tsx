@@ -1,19 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  Clock3,
-  Download,
-  ExternalLink,
-  Info,
-  MinusCircle,
-  RefreshCw,
-  Search,
-  XCircle,
-} from 'lucide-react';
 import { CATEGORY_LABELS, INDEXED_RECHECK_DAYS } from '@/lib/indexing-status-constants';
 import type {
   IndexingStatusRow,
@@ -23,6 +10,19 @@ import type {
 } from '@/lib/indexing-status';
 import { readIndexingStatusResponse } from '@/lib/indexing-response';
 import { Spinner } from '@/components/ui/Spinner';
+import {
+  ArrowClockwise,
+  BoxArrowUpRight,
+  CheckCircle,
+  ChevronDown,
+  Clock,
+  DashCircle,
+  Download,
+  ExclamationCircle,
+  InfoCircle,
+  Search,
+  XCircle,
+} from 'react-bootstrap-icons';
 
 const NOTICE_CLASS = 'mt-4 rounded-md border border-border bg-warning-bg px-3 py-2 text-xs text-warning';
 
@@ -72,28 +72,28 @@ function StatusBadge({ row }: { row: IndexingStatusRow }) {
   if (row.status === 'indexed' && !row.hasCanonicalIssue) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-success">
-        <CheckCircle2 size={14} /> Indexiert
+        <CheckCircle size={14} /> Indexiert
       </span>
     );
   }
   if (row.status === 'pending') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
-        <Clock3 size={14} /> Ausstehend
+        <Clock size={14} /> Ausstehend
       </span>
     );
   }
   if (row.isIntentional) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted dark:text-muted">
-        <MinusCircle size={14} /> {CATEGORY_LABELS[row.category]}
+        <DashCircle size={14} /> {CATEGORY_LABELS[row.category]}
       </span>
     );
   }
   if (row.hasCanonicalIssue) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-warning">
-        <AlertCircle size={14} /> Canonical prüfen
+        <ExclamationCircle size={14} /> Canonical prüfen
       </span>
     );
   }
@@ -389,7 +389,7 @@ export default function IndexingStatusWidget({
                 aria-label="Datenbasis und Abweichung zur Search Console"
                 className="text-muted transition-colors hover:text-heading"
               >
-                <Info size={14} />
+                <InfoCircle size={14} />
               </button>
             </div>
             {data.lastSyncedAt && (
@@ -439,7 +439,7 @@ export default function IndexingStatusWidget({
                     disabled={showSyncProgress}
                     className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-subtle bg-surface px-3 text-xs font-semibold text-body transition-colors hover:bg-surface-secondary disabled:cursor-wait disabled:opacity-60"
                   >
-                    {showSyncProgress ? <Spinner size={15} /> : <RefreshCw size={15} />}
+                    {showSyncProgress ? <Spinner size={15} /> : <ArrowClockwise size={15} />}
                     {syncButtonLabel}
                   </button>
                 )}
@@ -758,7 +758,7 @@ export default function IndexingStatusWidget({
                         title={row.url}
                       >
                         <span className="truncate">{getUrlLabel(row.url)}</span>
-                        <ExternalLink size={13} className="shrink-0" />
+                        <BoxArrowUpRight size={13} className="shrink-0" />
                       </a>
                     </td>
                     <td className="px-4 py-3">

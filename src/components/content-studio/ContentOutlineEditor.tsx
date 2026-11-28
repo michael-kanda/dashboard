@@ -1,7 +1,12 @@
 'use client';
 
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import type { ContentOutline, ContentOutlineSection } from '@/lib/content-studio/types';
+import {
+  ArrowDown,
+  ArrowUp,
+  Plus,
+  Trash,
+} from 'react-bootstrap-icons';
 
 type Props = {
   outline: ContentOutline;
@@ -76,7 +81,7 @@ export default function ContentOutlineEditor({ outline, onChange }: Props) {
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => moveSection(index, -1)} disabled={index === 0} title="Nach oben" className="p-2 text-muted hover:text-heading disabled:opacity-25"><ArrowUp size={16} /></button>
                 <button type="button" onClick={() => moveSection(index, 1)} disabled={index === outline.sections.length - 1} title="Nach unten" className="p-2 text-muted hover:text-heading disabled:opacity-25"><ArrowDown size={16} /></button>
-                <button type="button" onClick={() => onChange({ ...outline, sections: outline.sections.filter((_, current) => current !== index) })} title="Entfernen" className="p-2 text-muted hover:text-rose-500"><Trash2 size={16} /></button>
+                <button type="button" onClick={() => onChange({ ...outline, sections: outline.sections.filter((_, current) => current !== index) })} title="Entfernen" className="p-2 text-muted hover:text-rose-500"><Trash size={16} /></button>
               </div>
             </div>
           ))}

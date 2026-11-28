@@ -77,7 +77,7 @@ const nextConfig = {
     'google-auth-library',
   ],
   experimental: {
-    optimizePackageImports: ['react-bootstrap-icons', 'lucide-react'],
+    optimizePackageImports: ['react-bootstrap-icons'],
   },
   // Turbopack (Standard ab Next 16): canvas wird von PDF-Bibliotheken optional angefragt,
   // wird aber nicht gebraucht. Ohne Sentry-Build ersetzt ein Stub das Sentry-Paket.

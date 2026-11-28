@@ -2,11 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { MapPin, Save, X } from 'lucide-react';
 import type { LocalSeoData, LocalSeoLocationData } from '@/lib/dashboard-shared';
 import austriaGeoJson from '@/data/austria-bundeslaender.json';
 import { latLngToAustriaMapUnits } from '@/lib/austria-map-projection';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
+import {
+  Floppy,
+  GeoAltFill,
+  X,
+} from 'react-bootstrap-icons';
 
 interface LocalSeoMapWidgetProps {
   data?: LocalSeoData;
@@ -460,7 +464,7 @@ export default function LocalSeoMapWidget({
                   onClick={startPinEditing}
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-md border border-border-subtle bg-surface px-3 text-xs font-medium text-body hover:bg-surface-tertiary"
                 >
-                  <MapPin size={15} />
+                  <GeoAltFill size={15} />
                   Standorte bearbeiten
                 </button>
               ) : (
@@ -471,7 +475,7 @@ export default function LocalSeoMapWidget({
                     disabled={isSavingPins}
                     className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-surface-tertiary dark:text-heading dark:hover:bg-surface"
                   >
-                    <Save size={15} />
+                    <Floppy size={15} />
                     {isSavingPins ? 'Speichern…' : 'Position speichern'}
                   </button>
                   <button

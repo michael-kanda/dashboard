@@ -2,9 +2,13 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Rocket, AlertTriangle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AiTrafficExtendedData } from '@/lib/ai-traffic-extended-v2';
+import {
+  ExclamationTriangle,
+  RocketTakeoff,
+  X,
+} from 'react-bootstrap-icons';
 
 interface AiTrafficAnomalyBannerProps {
   data?: AiTrafficExtendedData;
@@ -136,7 +140,7 @@ export default function AiTrafficAnomalyBanner({
     <div className={cn('space-y-1.5', className)}>
       {visible.map((a) => {
         const isSpike = a.type === 'spike';
-        const Icon = isSpike ? Rocket : AlertTriangle;
+        const Icon = isSpike ? RocketTakeoff : ExclamationTriangle;
         const colorClasses = isSpike
           ? 'bg-success-bg border-border text-success'
           : 'bg-warning-bg border-border text-warning';

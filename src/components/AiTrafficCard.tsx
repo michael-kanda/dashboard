@@ -3,7 +3,6 @@
 
 import React, { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { AlertTriangle, Minus, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AiTrafficCardProps } from '@/types/ai-traffic';
 import SourceMiniSparkline from '@/components/SourceMiniSparkline';
@@ -11,6 +10,11 @@ import AiTrafficAnomalyBanner from '@/components/AiTrafficAnomalyBanner';
 import AiTrafficTopQuestions, { type TopQuestionItem } from '@/components/AiTrafficTopQuestions';
 import { useAiTrafficExtended } from '@/hooks/useAiTrafficExtended';
 import { formatReportingPeriod } from '@/lib/reporting-period';
+import {
+  Dash,
+  ExclamationTriangle,
+  Plus,
+} from 'react-bootstrap-icons';
 
 const AiTrafficModelTrendChart = dynamic(
   () => import('@/components/AiTrafficModelTrendChart'),
@@ -198,7 +202,7 @@ export default function AiTrafficCard({
       {/* Fehler-Zustand */}
       {error ? (
         <div className="flex-1 flex flex-col items-center justify-center text-center my-4">
-          <AlertTriangle className="text-danger w-8 h-8 mb-3" />
+          <ExclamationTriangle className="text-danger w-8 h-8 mb-3" />
           <p className="text-sm text-danger font-semibold">Fehler bei {sourceName}-Daten</p>
           <p className="text-xs text-muted mt-1" title={error}>
             Die KI-Traffic-Daten konnten nicht geladen werden.
@@ -389,7 +393,7 @@ export default function AiTrafficCard({
                   className="widget-control group w-full py-2 px-4 bg-surface hover:bg-surface-tertiary border border-border text-body rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface"
                 >
                   KI-Traffic Analyse
-                  {detailOpen ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  {detailOpen ? <Dash className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                 </button>
                 <button
                   type="button"
@@ -398,7 +402,7 @@ export default function AiTrafficCard({
                   className="widget-control group w-full py-2 px-4 bg-surface hover:bg-surface-tertiary border border-border text-body rounded-md transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface"
                 >
                   Fragen-Radar
-                  {promptTrackingOpen ? <Minus className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                  {promptTrackingOpen ? <Dash className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                 </button>
               </div>
             </div>

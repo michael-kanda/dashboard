@@ -13,9 +13,12 @@ import {
 } from 'recharts';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ArrowLeftRight, Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAiTrafficExtended } from '@/hooks/useAiTrafficExtended';
+import {
+  ArrowLeftRight,
+  Funnel,
+} from 'react-bootstrap-icons';
 
 // ============================================================================
 // KI-MODELL KONFIGURATION (Farben + Labels, zentral)
@@ -240,7 +243,7 @@ export default function AiTrafficModelTrendChart({
               ))}
             </select>
             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-faint group-hover:text-purple-500 transition-colors">
-              <Filter size={11} />
+              <Funnel size={11} />
             </div>
           </div>
 

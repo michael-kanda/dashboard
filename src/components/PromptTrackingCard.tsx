@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Download, Search, WandSparkles, X, AlertCircle } from 'lucide-react';
 import type {
   ProjectDashboardData,
   PromptTrackingResult,
@@ -25,6 +24,13 @@ import {
   KpiTile,
   PromptRow,
 } from '@/components/prompt-tracking/PromptTrackingWidgets';
+import {
+  Download,
+  ExclamationCircle,
+  Magic,
+  Search,
+  X,
+} from 'react-bootstrap-icons';
 
 interface PromptTrackingCardProps {
   data?: PromptTrackingResult;
@@ -209,7 +215,7 @@ export default function PromptTrackingCard({
             className="widget-control flex items-center gap-2 px-3 py-1.5 rounded-md border border-border text-body bg-surface hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition print:hidden"
             title={!canCluster ? `Mindestens ${MIN_QUERIES_FOR_AI} Queries nötig` : `${queriesForAi.length} Queries analysieren`}
           >
-            {isClustering ? <><Spinner size={16} className="" />Analysiere...</> : <><WandSparkles className="w-4 h-4" />Mit AI clustern</>}
+            {isClustering ? <><Spinner size={16} className="" />Analysiere...</> : <><Magic className="w-4 h-4" />Mit AI clustern</>}
           </button>
           )}
           <button
@@ -278,7 +284,7 @@ export default function PromptTrackingCard({
 
       {clusterError && (
         <div className="mb-5 rounded-lg border border-border bg-danger-bg p-4 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
+          <ExclamationCircle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="text-sm font-medium text-red-900">KI-Analyse fehlgeschlagen</p>
             <p className="text-xs text-danger mt-0.5">{clusterError}</p>

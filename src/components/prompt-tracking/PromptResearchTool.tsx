@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { WandSparkles, Copy, ClipboardCheck } from 'lucide-react';
 import type { ProjectDashboardData, PromptTrackingResult } from '@/lib/dashboard-shared';
 import {
   type ResearchOpportunity,
@@ -15,6 +14,11 @@ import {
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
 import { Spinner } from '@/components/ui/Spinner';
 import { errorFields } from '@/lib/errors';
+import {
+  ClipboardCheck,
+  Copy,
+  Magic,
+} from 'react-bootstrap-icons';
 
 // ════════════════════════════════════════════════════════════════════
 // Admin-only Prompt Research Tool
@@ -138,7 +142,7 @@ export function PromptResearchTool({
             disabled={isGeneratingResearch}
             className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border border-border bg-surface text-body hover:bg-surface-tertiary disabled:opacity-50 disabled:cursor-not-allowed transition"
           >
-            {isGeneratingResearch ? <Spinner size={14} className="" /> : <WandSparkles className="w-3.5 h-3.5" />}
+            {isGeneratingResearch ? <Spinner size={14} className="" /> : <Magic className="w-3.5 h-3.5" />}
             Mit DataMax generieren
           </button>
           <button

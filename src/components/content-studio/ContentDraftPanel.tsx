@@ -2,9 +2,19 @@
 
 import { useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import { Braces, CheckCircle2, Clipboard, Code2, Download, Edit3, Eye, Save, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import type { ContentBrief, ContentOutline, ContentQualityCheck, InternalLinkCandidate } from '@/lib/content-studio/types';
+import {
+  Braces,
+  CheckCircle,
+  Clipboard,
+  Code,
+  Download,
+  Eye,
+  Floppy,
+  PencilSquare,
+  XCircle,
+} from 'react-bootstrap-icons';
 
 type Props = {
   draft: string;
@@ -88,12 +98,12 @@ export default function ContentDraftPanel({ draft, brief, outline, selectedLinks
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-4">
           <div className="flex rounded border border-border p-0.5">
             <button type="button" onClick={() => setView('preview')} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold ${view === 'preview' ? 'bg-surface-secondary text-heading' : 'text-muted'}`}><Eye size={14} /> Vorschau</button>
-            <button type="button" onClick={() => setView('edit')} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold ${view === 'edit' ? 'bg-surface-secondary text-heading' : 'text-muted'}`}><Edit3 size={14} /> Bearbeiten</button>
+            <button type="button" onClick={() => setView('edit')} className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold ${view === 'edit' ? 'bg-surface-secondary text-heading' : 'text-muted'}`}><PencilSquare size={14} /> Bearbeiten</button>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => { navigator.clipboard.writeText(draft); toast.success('Entwurf kopiert.'); }} className="rounded border border-border p-2 text-muted hover:text-heading" title="Markdown kopieren"><Clipboard size={16} /></button>
             <button type="button" onClick={() => downloadFile('content-entwurf.md', draft, 'text/markdown;charset=utf-8')} className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-2 text-xs font-semibold text-heading"><Download size={14} /> Markdown</button>
-            <button type="button" onClick={exportHtml} className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-2 text-xs font-semibold text-heading"><Code2 size={14} /> HTML</button>
+            <button type="button" onClick={exportHtml} className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-2 text-xs font-semibold text-heading"><Code size={14} /> HTML</button>
             <button type="button" onClick={exportSchema} className="inline-flex items-center gap-1.5 rounded border border-border px-3 py-2 text-xs font-semibold text-heading"><Braces size={14} /> Schema</button>
           </div>
         </div>
@@ -112,7 +122,7 @@ export default function ContentDraftPanel({ draft, brief, outline, selectedLinks
           <div className="mt-4 space-y-3">
             {checks.map((check) => (
               <div key={check.key} className="flex items-start gap-2">
-                {check.passed ? <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />}
+                {check.passed ? <CheckCircle size={16} className="mt-0.5 shrink-0 text-success" /> : <XCircle size={16} className="mt-0.5 shrink-0 text-rose-500" />}
                 <div>
                   <div className="text-xs font-semibold text-heading">{check.label}</div>
                   <div className="text-12 text-muted">{check.value}</div>
@@ -125,7 +135,7 @@ export default function ContentDraftPanel({ draft, brief, outline, selectedLinks
           <h3 className="text-sm font-semibold text-heading">Redaktionsplan</h3>
           <p className="mt-2 text-xs leading-5 text-muted">Speichert den aktuellen Entwurf als offene Landingpage beziehungsweise Artikel und legt gleichzeitig eine Version im Content-Verlauf an.</p>
           <button type="button" onClick={onSave} disabled={saving} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded bg-accent-solid px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-solid disabled:opacity-50">
-            <Save size={16} /> {saving ? 'Speichert…' : 'Entwurf speichern'}
+            <Floppy size={16} /> {saving ? 'Speichert…' : 'Entwurf speichern'}
           </button>
         </section>
       </aside>

@@ -1,7 +1,13 @@
 'use client';
 
-import { AlertTriangle, Check, Database, Link2, Search } from 'lucide-react';
 import type { ContentContext, InternalLinkCandidate } from '@/lib/content-studio/types';
+import {
+  Check2,
+  Database,
+  ExclamationTriangle,
+  Link45deg,
+  Search,
+} from 'react-bootstrap-icons';
 
 type Props = {
   context: ContentContext;
@@ -98,7 +104,7 @@ export default function ContentContextPanel({ context, selectedLinks, onSelected
 
         <section className="rounded-lg bg-surface p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Link2 size={18} className="text-success" />
+            <Link45deg size={18} className="text-success" />
             <div>
               <h3 className="font-semibold text-heading">Interne Verlinkung</h3>
               <p className="text-xs text-muted">Als Linkziel im Entwurf und als mögliche Linkquelle zur Zielseite</p>
@@ -116,7 +122,7 @@ export default function ContentContextPanel({ context, selectedLinks, onSelected
                     className={`flex w-full items-start gap-3 rounded border p-3 text-left transition-colors ${selected ? 'border-border bg-accent-tint' : 'border-border-subtle bg-surface-secondary hover:bg-surface'}`}
                   >
                     <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selected ? 'border-accent bg-accent-solid text-white' : 'border-border'}`}>
-                      {selected && <Check size={12} />}
+                      {selected && <Check2 size={12} />}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-heading">{candidate.label}</span>
@@ -163,7 +169,7 @@ export default function ContentContextPanel({ context, selectedLinks, onSelected
         <section className="grid gap-4 rounded-lg bg-surface p-5 lg:grid-cols-2">
           <div>
             <div className="mb-2 flex items-center gap-2">
-              <AlertTriangle size={17} className="text-warning" />
+              <ExclamationTriangle size={17} className="text-warning" />
               <h3 className="text-sm font-semibold text-heading">Überschneidungen prüfen</h3>
             </div>
             {context.cannibalizationCandidates.length > 0 ? (
@@ -184,7 +190,7 @@ export default function ContentContextPanel({ context, selectedLinks, onSelected
                 {context.notes.map((note) => <li key={note}>{note}</li>)}
               </ul>
             ) : (
-              <p className="flex items-center gap-2 text-sm text-secondary"><Check size={15} className="text-success" /> Alle vorgesehenen Quellen verfügbar.</p>
+              <p className="flex items-center gap-2 text-sm text-secondary"><Check2 size={15} className="text-success" /> Alle vorgesehenen Quellen verfügbar.</p>
             )}
           </div>
         </section>
