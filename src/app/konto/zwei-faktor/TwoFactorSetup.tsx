@@ -36,6 +36,12 @@ async function post(body: Record<string, string>) {
   return result;
 }
 
+async function fetchTwoFactorStatus() {
+  const response = await fetch('/api/account/two-factor', { cache: 'no-store' });
+  const result = await response.json().catch(() => null);
+  return { ok: response.ok, result };
+}
+
 export default function TwoFactorSetup({ setupRequired }: { setupRequired: boolean }) {
   const [step, setStep] = useState<Step>('loading');
   const [status, setStatus] = useState<Status | null>(null);
@@ -45,21 +51,21 @@ export default function TwoFactorSetup({ setupRequired }: { setupRequired: boole
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const loadStatus = useCallback(async () => {
-    const response = await fetch('/api/account/two-factor', { cache: 'no-store' });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result) {
-      setError(result?.message || 'Status konnte nicht geladen werden.');
+  // Status holen (ohne State) und danach übernehmen; so setzt der Effect nichts direkt.
+  const applyStatus = useCallback((loaded: { ok: boolean; result: (Status & { message?: string }) | null }) => {
+    if (!loaded.ok || !loaded.result) {
+      setError(loaded.result?.message || 'Status konnte nicht geladen werden.');
       setStep('overview');
       return;
     }
-    setStatus(result);
+    setStatus(loaded.result);
     setStep('overview');
   }, []);
+  const loadStatus = useCallback(async () => applyStatus(await fetchTwoFactorStatus()), [applyStatus]);
 
   useEffect(() => {
-    void loadStatus();
-  }, [loadStatus]);
+    void fetchTwoFactorStatus().then(applyStatus);
+  }, [applyStatus]);
 
   const run = async (action: () => Promise<void>) => {
     setError('');

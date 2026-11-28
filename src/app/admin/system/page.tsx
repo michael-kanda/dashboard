@@ -67,6 +67,18 @@ type SystemStatusResponse = {
   cache: { count: number | string };
 };
 
+/** JSON einer Admin-Schnittstelle; null bei Fehler (requireOk: nur bei erfolgreicher Antwort). */
+async function fetchJson<T>(url: string, requireOk = false): Promise<T | null> {
+  try {
+    const res = await fetch(url);
+    if (requireOk && !res.ok) return null;
+    return (await res.json()) as T;
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
 export default function SystemHealthPage() {
   const [status, setStatus] = useState<SystemStatusResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,68 +91,82 @@ export default function SystemHealthPage() {
   // --- WARTUNGSMODUS STATE ---
   const [maintenanceUsers, setMaintenanceUsers] = useState<UserStatus[]>([]);
   const [maintenanceCount, setMaintenanceCount] = useState(0);
-  const [isLoadingMaintenance, setIsLoadingMaintenance] = useState(false);
+  const [isLoadingMaintenance, setIsLoadingMaintenance] = useState(true);
   const [togglingMaintId, setTogglingMaintId] = useState<string | null>(null);
 
   // --- KI-TOOL STATE ---
   const [kiToolUsers, setKiToolUsers] = useState<UserStatus[]>([]);
   const [kiToolDisabledCount, setKiToolDisabledCount] = useState(0);
-  const [isLoadingKiTool, setIsLoadingKiTool] = useState(false);
+  const [isLoadingKiTool, setIsLoadingKiTool] = useState(true);
   const [togglingKiId, setTogglingKiId] = useState<string | null>(null);
 
   // --- DATAMAX CHAT STATE (NEU) ---
   const [dataMaxUsers, setDataMaxUsers] = useState<UserStatus[]>([]);
   const [dataMaxDisabledCount, setDataMaxDisabledCount] = useState(0);
-  const [isLoadingDataMax, setIsLoadingDataMax] = useState(false);
+  const [isLoadingDataMax, setIsLoadingDataMax] = useState(true);
   const [togglingDataMaxId, setTogglingDataMaxId] = useState<string | null>(null);
 
   // --- FETCHERS ---
+  // Laden (fetchJson, ohne State) und Übernehmen (apply…) getrennt: Der erste Abruf im Effect
+  // setzt so keinen State direkt; Ladeanzeigen starten über den Anfangszustand.
+  const applyStatus = useCallback((data: SystemStatusResponse | null) => {
+    if (data) setStatus(data);
+    setIsLoading(false);
+  }, []);
+
+  const applyMaintenance = useCallback((data: { users?: UserStatus[]; count?: number } | null) => {
+    if (data) {
+      setMaintenanceUsers(data.users || []);
+      setMaintenanceCount(data.count || 0);
+    }
+    setIsLoadingMaintenance(false);
+  }, []);
+
+  const applyKiTool = useCallback((data: { users?: UserStatus[]; disabledCount?: number } | null) => {
+    if (data) {
+      setKiToolUsers(data.users || []);
+      setKiToolDisabledCount(data.disabledCount || 0);
+    }
+    setIsLoadingKiTool(false);
+  }, []);
+
+  const applyDataMax = useCallback((data: { users?: UserStatus[]; disabledCount?: number } | null) => {
+    if (data) {
+      setDataMaxUsers(data.users || []);
+      setDataMaxDisabledCount(data.disabledCount || 0);
+    }
+    setIsLoadingDataMax(false);
+  }, []);
+
   // quiet: ohne Ladeansicht nachladen, z. B. nach dem Speichern des KI-Modells.
   const fetchStatus = async (quiet = false) => {
     if (!quiet) setIsLoading(true);
-    try {
-      const res = await fetch('/api/admin/system-status');
-      if (res.ok) setStatus(await res.json());
-    } catch (e) { console.error(e); } finally { if (!quiet) setIsLoading(false); }
+    const data = await fetchJson<SystemStatusResponse>('/api/admin/system-status', true);
+    if (data) setStatus(data);
+    if (!quiet) setIsLoading(false);
   };
 
   const fetchMaintenanceStatus = useCallback(async () => {
     setIsLoadingMaintenance(true);
-    try {
-      const res = await fetch('/api/admin/maintenance');
-      const data = await res.json();
-      setMaintenanceUsers(data.users || []);
-      setMaintenanceCount(data.count || 0);
-    } catch (e) { console.error(e); } finally { setIsLoadingMaintenance(false); }
-  }, []);
+    applyMaintenance(await fetchJson('/api/admin/maintenance'));
+  }, [applyMaintenance]);
 
   const fetchKiToolStatus = useCallback(async () => {
     setIsLoadingKiTool(true);
-    try {
-      const res = await fetch('/api/admin/ki-tool-settings');
-      const data = await res.json();
-      setKiToolUsers(data.users || []);
-      setKiToolDisabledCount(data.disabledCount || 0);
-    } catch (e) { console.error(e); } finally { setIsLoadingKiTool(false); }
-  }, []);
+    applyKiTool(await fetchJson('/api/admin/ki-tool-settings'));
+  }, [applyKiTool]);
 
-  // NEU: DataMax Fetcher
   const fetchDataMaxStatus = useCallback(async () => {
     setIsLoadingDataMax(true);
-    try {
-      const res = await fetch('/api/admin/datamax-settings');
-      const data = await res.json();
-      setDataMaxUsers(data.users || []);
-      setDataMaxDisabledCount(data.disabledCount || 0);
-    } catch (e) { console.error(e); } finally { setIsLoadingDataMax(false); }
-  }, []);
+    applyDataMax(await fetchJson('/api/admin/datamax-settings'));
+  }, [applyDataMax]);
 
   useEffect(() => {
-    fetchStatus();
-    fetchMaintenanceStatus();
-    fetchKiToolStatus();
-    fetchDataMaxStatus();
-  }, [fetchMaintenanceStatus, fetchKiToolStatus, fetchDataMaxStatus]);
+    void fetchJson<SystemStatusResponse>('/api/admin/system-status', true).then(applyStatus);
+    void fetchJson<{ users?: UserStatus[]; count?: number }>('/api/admin/maintenance').then(applyMaintenance);
+    void fetchJson<{ users?: UserStatus[]; disabledCount?: number }>('/api/admin/ki-tool-settings').then(applyKiTool);
+    void fetchJson<{ users?: UserStatus[]; disabledCount?: number }>('/api/admin/datamax-settings').then(applyDataMax);
+  }, [applyStatus, applyMaintenance, applyKiTool, applyDataMax]);
 
   // --- ACTIONS ---
 

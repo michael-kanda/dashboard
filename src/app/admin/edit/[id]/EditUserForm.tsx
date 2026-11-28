@@ -1,7 +1,7 @@
 // src/app/admin/edit/[id]/EditUserForm.tsx
 'use client';
 
-import { useState, FormEvent, useEffect, ChangeEvent } from 'react';
+import { useState, FormEvent, ChangeEvent } from 'react';
 import { User, ProjectLocation } from '@/types';
 import {
   normalizeDashboardWidgetVisibility,
@@ -33,7 +33,6 @@ import GoogleAdsSection from './sections/GoogleAdsSection';
 import SemrushSection from './sections/SemrushSection';
 import MonthlyReportSection from './sections/MonthlyReportSection';
 import ProjectEditTabs, { type ProjectSupportData } from './ProjectEditTabs';
-import { logger } from '@/lib/logger';
 
 const PROJECT_FORM_ID = 'projekt-bearbeiten-form';
 
@@ -50,38 +49,40 @@ interface EditUserFormProps {
   };
 }
 
+/** Formularwerte aus dem gespeicherten Benutzer. */
+function formDataFromUser(user: User) {
+  return {
+    email: user.email || '',
+    mandantId: user.mandant_id || '',
+    ansprache: user.ansprache || '',
+    permissions: user.permissions?.join(', ') || '',
+    domain: user.domain || '',
+    gscSiteUrl: user.gsc_site_url || '',
+    sitemapUrl: user.sitemap_url || '',
+    ga4PropertyId: user.ga4_property_id || '',
+    semrushProjectId: user.semrush_project_id || '',
+    semrushTrackingId: user.semrush_tracking_id || '',
+    semrushTrackingId02: user.semrush_tracking_id_02 || '',
+    googleAdsSheetId: user.google_ads_sheet_id || '',
+    ...analyticsFormFields(user),
+    favicon_url: user.favicon_url || '',
+    project_start_date: formatDateForInput(user.project_start_date),
+    project_duration_months: String(user.project_duration_months || 6),
+    project_timeline_active: Boolean(user.project_timeline_active),
+    settings_show_landingpages: user.settings_show_landingpages !== false,
+    settings_show_google_ads: Boolean(user.settings_show_google_ads),
+    settings_show_prompt_tracking: Boolean(user.settings_show_prompt_tracking),
+    maintenance_mode: Boolean(user.maintenance_mode),
+  };
+}
+
 export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projectTabs }: EditUserFormProps) {
-  const [formData, setFormData] = useState({
-    email: '',
-    mandantId: '',
-    ansprache: '',
-    permissions: '', 
-    domain: '',
-    gscSiteUrl: '',
-    sitemapUrl: '',
-    ga4PropertyId: '',
-    semrushProjectId: '',
-    semrushTrackingId: '',
-    semrushTrackingId02: '',
-    googleAdsSheetId: '',
-    analyticsSource: 'ga4' as 'ga4' | 'vercel',
-    vercelProjectId: '',
-    vercelTeamId: '',
-    vercelConversionEvents: '',
-    favicon_url: '',
-    project_start_date: '',    
-    project_duration_months: '6', 
-    project_timeline_active: false,
-    settings_show_landingpages: true,
-    settings_show_google_ads: false,
-    settings_show_prompt_tracking: false,
-    maintenance_mode: false, // NEU
-  });
+  const [formData, setFormData] = useState(() => formDataFromUser(user));
 
   const [password, setPassword] = useState('');
   // Feld erst auf Klick zeigen: sonst trägt der Browser das gespeicherte Login-Passwort ein.
   const [isChangingPassword, setIsChangingPassword] = useState(false);
-  const [projectLocations, setProjectLocations] = useState<ProjectLocation[]>([]);
+  const [projectLocations, setProjectLocations] = useState<ProjectLocation[]>(() => normalizeLocations(user.project_locations));
   const [widgetVisibility, setWidgetVisibility] = useState<DashboardWidgetVisibility>(
     normalizeDashboardWidgetVisibility(user.dashboard_widget_visibility, {
       landingPages: user.settings_show_landingpages,
@@ -93,48 +94,22 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  useEffect(() => {
-    if (user) {
-      logger.debug('[EditUserForm] useEffect - user.project_timeline_active:', user.project_timeline_active);
-      logger.debug('[EditUserForm] useEffect - user.maintenance_mode:', user.maintenance_mode);
-      
-      const newFormData = {
-        email: user.email || '',
-        mandantId: user.mandant_id || '',
-        ansprache: user.ansprache || '',
-        permissions: user.permissions?.join(', ') || '',
-        domain: user.domain || '',
-        gscSiteUrl: user.gsc_site_url || '',
-        sitemapUrl: user.sitemap_url || '',
-        ga4PropertyId: user.ga4_property_id || '',
-        semrushProjectId: user.semrush_project_id || '',
-        semrushTrackingId: user.semrush_tracking_id || '',
-        semrushTrackingId02: user.semrush_tracking_id_02 || '',
-        googleAdsSheetId: user.google_ads_sheet_id || '',
-        ...analyticsFormFields(user),
-        favicon_url: user.favicon_url || '',
-        project_start_date: formatDateForInput(user.project_start_date), 
-        project_duration_months: String(user.project_duration_months || 6),
-        project_timeline_active: Boolean(user.project_timeline_active),
-        settings_show_landingpages: user.settings_show_landingpages !== false,
-        settings_show_google_ads: Boolean(user.settings_show_google_ads),
-        settings_show_prompt_tracking: Boolean(user.settings_show_prompt_tracking),
-        maintenance_mode: Boolean(user.maintenance_mode), // NEU
-      };
-      
-      setFormData(newFormData);
-      setWidgetVisibility(normalizeDashboardWidgetVisibility(user.dashboard_widget_visibility, {
-        landingPages: user.settings_show_landingpages,
-        googleAds: user.settings_show_google_ads,
-        promptTracking: user.settings_show_prompt_tracking,
-      }));
-      setProjectLocations(normalizeLocations(user.project_locations));
-      setPassword('');
-      setIsChangingPassword(false);
-      setMessage('');
-      setSuccessMessage('');
-    }
-  }, [user]);
+  // Neue Benutzerdaten vom Server (z. B. nach dem Speichern): Formular beim Rendern angleichen
+  const [syncedUser, setSyncedUser] = useState(user);
+  if (user !== syncedUser) {
+    setSyncedUser(user);
+    setFormData(formDataFromUser(user));
+    setWidgetVisibility(normalizeDashboardWidgetVisibility(user.dashboard_widget_visibility, {
+      landingPages: user.settings_show_landingpages,
+      googleAds: user.settings_show_google_ads,
+      promptTracking: user.settings_show_prompt_tracking,
+    }));
+    setProjectLocations(normalizeLocations(user.project_locations));
+    setPassword('');
+    setIsChangingPassword(false);
+    setMessage('');
+    setSuccessMessage('');
+  }
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;

@@ -86,7 +86,9 @@ export default function ContentStudio() {
   const [selectedLinks, setSelectedLinks] = useState<InternalLinkCandidate[]>([]);
   const [outline, setOutline] = useState<ContentOutline | null>(null);
   const [draft, setDraft] = useState('');
-  const [versions, setVersions] = useState<SavedVersion[]>([]);
+  // Versionen gehören zu einem Projekt; bei anderem Projekt gilt die Liste als leer (abgeleitet, kein Effect).
+  const [versionState, setVersionState] = useState<{ projectId: string; versions: SavedVersion[] }>({ projectId: '', versions: [] });
+  const versions = versionState.projectId && versionState.projectId === brief.projectId ? versionState.versions : [];
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadingContext, setLoadingContext] = useState(false);
   const [generatingOutline, setGeneratingOutline] = useState(false);
@@ -116,16 +118,14 @@ export default function ContentStudio() {
   }, []);
 
   useEffect(() => {
-    if (!brief.projectId) {
-      setVersions([]);
-      return;
-    }
+    const projectId = brief.projectId;
+    if (!projectId) return;
     const loadVersions = async () => {
       try {
-        const response = await fetch(`/api/admin/content-studio/save?projectId=${brief.projectId}`);
+        const response = await fetch(`/api/admin/content-studio/save?projectId=${projectId}`);
         if (!response.ok) return;
         const data = await response.json();
-        setVersions(data.versions || []);
+        setVersionState({ projectId, versions: data.versions || [] });
       } catch (error) {
         console.error('[Content Studio] Versionen:', error);
       }
@@ -279,14 +279,14 @@ export default function ContentStudio() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Entwurf konnte nicht gespeichert werden.');
-      setVersions((current) => [{
+      setVersionState((current) => ({ projectId: brief.projectId, versions: [{
         id: data.version.id,
         inputs: { contentType: brief.contentType, targetUrl: brief.targetUrl, outline, internalLinks: selectedLinks },
         contentBrief: brief,
         resultText: draft,
         dataSources: context.dataSources,
         createdAt: data.version.createdAt,
-      }, ...current].slice(0, 20));
+      }, ...(current.projectId === brief.projectId ? current.versions : [])].slice(0, 20) }));
       toast.success('Entwurf im Redaktionsplan gespeichert.');
     } catch (error) {
       toast.error(errorMessage(error, 'Speichern fehlgeschlagen.'));

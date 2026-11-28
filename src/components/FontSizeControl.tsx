@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 // Persönliche Schriftgröße je Browser. Skaliert den Inhaltsbereich per CSS zoom (--dp-content-zoom),
 // weil die Schriftgrößen in px angegeben sind. layout.tsx setzt den Wert schon vor dem ersten Zeichnen.
@@ -20,20 +20,31 @@ function readStoredScale(): number {
   }
 }
 
+// Gespeicherte Größe als externer Zustand: Server und erstes Rendern zeigen 1, danach den
+// Wert aus localStorage; Änderungen in anderen Tabs kommen über das storage-Event.
+const SCALE_EVENT = 'datapeak-font-scale-change';
+function subscribe(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(SCALE_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(SCALE_EVENT, onChange);
+  };
+}
+
 export default function FontSizeControl() {
-  const [scale, setScale] = useState(1);
-  useEffect(() => setScale(readStoredScale()), []);
+  const scale = useSyncExternalStore(subscribe, readStoredScale, () => 1);
 
   const index = FONT_SCALE_STEPS.indexOf(scale as (typeof FONT_SCALE_STEPS)[number]);
   const change = (direction: -1 | 1) => {
     const next = FONT_SCALE_STEPS[Math.min(FONT_SCALE_STEPS.length - 1, Math.max(0, index + direction))];
-    setScale(next);
     applyFontScale(next);
     try {
       localStorage.setItem(FONT_SCALE_KEY, String(next));
     } catch {
-      // Ohne localStorage gilt die Größe nur bis zum Neuladen.
+      // Ohne localStorage bleibt die Anzeige bei der gespeicherten Größe, der Zoom gilt bis zum Neuladen.
     }
+    window.dispatchEvent(new Event(SCALE_EVENT));
   };
 
   const button =

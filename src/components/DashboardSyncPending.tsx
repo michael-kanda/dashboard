@@ -10,6 +10,13 @@ export default function DashboardSyncPending({ projectId, dateRange, backgroundO
   const router = useRouter();
   const [state, setState] = useState<'loading' | 'scheduled' | 'failed' | 'unavailable'>('loading');
   const [checkRevision, setCheckRevision] = useState(0);
+  // Anderes Projekt oder anderer Zeitraum: wieder „lädt“ (beim Rendern statt im Effect)
+  const syncKey = `${projectId}|${dateRange}`;
+  const [syncedKey, setSyncedKey] = useState(syncKey);
+  if (syncedKey !== syncKey) {
+    setSyncedKey(syncKey);
+    setState('loading');
+  }
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -17,7 +24,6 @@ export default function DashboardSyncPending({ projectId, dateRange, backgroundO
     let started = checkRevision > 0;
     let active = false;
     let stopped = false;
-    setState('loading');
     const url = `/api/projects/${projectId}/dashboard-sync`;
     const stop = (nextState: typeof state) => { stopped = true; setState(nextState); };
     const check = async () => {
@@ -64,7 +70,10 @@ export default function DashboardSyncPending({ projectId, dateRange, backgroundO
     <DashboardLoadingOverlay
       state={state}
       fallbackHref={fallbackRange ? `/projekt/${projectId}?range=${encodeURIComponent(fallbackRange)}` : undefined}
-      onCheck={() => setCheckRevision((current) => current + 1)}
+      onCheck={() => {
+        setState('loading');
+        setCheckRevision((current) => current + 1);
+      }}
     />
   );
 }

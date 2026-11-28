@@ -1,7 +1,7 @@
 // src/hooks/useAiTrafficExtended.ts
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { AiTrafficExtendedData } from '@/lib/ai-traffic-extended-v2';
 
 /**
@@ -67,91 +67,78 @@ async function fetchExtended(projectId: string | undefined, dateRange: string): 
   return { data: result.data || undefined };
 }
 
+interface ResolvedExtended {
+  data: AiTrafficExtendedData | undefined;
+  error: string | undefined;
+}
+
+/**
+ * Daten aus dem Cache, aus einem laufenden Abruf oder frisch vom Server (ohne React-State).
+ * null: Abruf abgebrochen, Ergebnis verwerfen.
+ */
+async function resolveExtended(projectId: string, dateRange: string): Promise<ResolvedExtended | null> {
+  const key = cacheKey(projectId, dateRange);
+  const cached = cache.get(key);
+  const now = Date.now();
+
+  // Frischer Cache → sofort liefern, kein Fetch
+  if (cached?.data !== undefined && now - cached.timestamp < CACHE_TTL_MS) {
+    return { data: cached.data || undefined, error: undefined };
+  }
+  // Kontingent erschöpft oder vorübergehend nicht verfügbar → bis zum Ablauf nicht erneut fragen
+  if (cached?.retryAfterMs && now - cached.timestamp < Math.max(cached.retryAfterMs, QUOTA_CACHE_TTL_MS)) {
+    return { data: undefined, error: undefined };
+  }
+  // Laufender Fetch → an Promise hängen
+  if (cached?.promise) {
+    try {
+      const result = await cached.promise;
+      return { data: result.data || undefined, error: undefined };
+    } catch (err) {
+      if (isAbortError(err)) return null;
+      return { data: undefined, error: err instanceof Error ? err.message : 'Unbekannter Fehler' };
+    }
+  }
+
+  // Frischer Fetch
+  const promise = fetchExtended(projectId, dateRange);
+  cache.set(key, { promise, timestamp: now });
+  try {
+    const result = await promise;
+    const cacheEntry: CacheEntry = { timestamp: Date.now() };
+    if (result.data !== undefined) cacheEntry.data = result.data;
+    if (result.data === null) cacheEntry.retryAfterMs = result.retryAfterMs ?? TRANSIENT_CACHE_TTL_MS;
+    cache.set(key, cacheEntry);
+    return { data: result.data || undefined, error: undefined };
+  } catch (err) {
+    if (isAbortError(err)) {
+      cache.delete(key);
+      return null;
+    }
+    const msg = err instanceof Error ? err.message : 'Unbekannter Fehler';
+    cache.set(key, { error: msg, timestamp: Date.now() });
+    return { data: undefined, error: msg };
+  }
+}
+
 export function useAiTrafficExtended(projectId: string | undefined, dateRange: string) {
   const demoData = useContext(AiTrafficExtendedDemoContext);
-  const [data, setData] = useState<AiTrafficExtendedData | undefined>(demoData ?? undefined);
-  const [isLoading, setIsLoading] = useState(!demoData && Boolean(projectId));
-  const [error, setError] = useState<string | undefined>(undefined);
-
-  const load = useCallback(async (force = false) => {
-    if (demoData) {
-      setData(demoData);
-      setError(undefined);
-      setIsLoading(false);
-      return;
-    }
-    if (!projectId) {
-      setData(undefined);
-      setError(undefined);
-      setIsLoading(false);
-      return;
-    }
-
-    const key = cacheKey(projectId, dateRange);
-    const cached = cache.get(key);
-    const now = Date.now();
-
-    // Frischer Cache → sofort liefern, kein Fetch
-    if (!force && cached?.data !== undefined && now - cached.timestamp < CACHE_TTL_MS) {
-      setData(cached.data || undefined);
-      setError(undefined);
-      setIsLoading(false);
-      return;
-    }
-
-    if (!force && cached?.retryAfterMs && now - cached.timestamp < Math.max(cached.retryAfterMs, QUOTA_CACHE_TTL_MS)) {
-      setData(undefined);
-      setError(undefined);
-      setIsLoading(false);
-      return;
-    }
-
-    // Laufender Fetch → an Promise hängen
-    if (!force && cached?.promise) {
-      setIsLoading(true);
-      try {
-        const result = await cached.promise;
-        setData(result.data || undefined);
-        setError(undefined);
-      } catch (err) {
-        if (isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : 'Unbekannter Fehler');
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // Frischer Fetch
-    setIsLoading(true);
-    setError(undefined);
-    const promise = fetchExtended(projectId, dateRange);
-    cache.set(key, { promise, timestamp: now });
-
-    try {
-      const result = await promise;
-      const cacheEntry: CacheEntry = { timestamp: Date.now() };
-      if (result.data !== undefined) cacheEntry.data = result.data;
-      if (result.data === null) cacheEntry.retryAfterMs = result.retryAfterMs ?? TRANSIENT_CACHE_TTL_MS;
-      cache.set(key, cacheEntry);
-      setData(result.data || undefined);
-      setError(undefined);
-    } catch (err) {
-      if (isAbortError(err)) {
-        cache.delete(key);
-        return;
-      }
-      const msg = err instanceof Error ? err.message : 'Unbekannter Fehler';
-      cache.set(key, { error: msg, timestamp: Date.now() });
-      setError(msg);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [projectId, dateRange, demoData]);
+  const key = projectId ? cacheKey(projectId, dateRange) : null;
+  // Ergebnis mit dem Schlüssel, für den es geladen wurde; „lädt“ heißt: passt noch nicht zum aktuellen.
+  const [loaded, setLoaded] = useState<(ResolvedExtended & { key: string }) | null>(null);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (demoData || !projectId || !key) return;
+    let active = true;
+    void resolveExtended(projectId, dateRange).then((result) => {
+      if (active && result) setLoaded({ key, ...result });
+    });
+    return () => { active = false; };
+  }, [demoData, projectId, dateRange, key]);
 
-  return { data, isLoading, error, refresh: () => load(true) };
+  if (demoData) return { data: demoData, isLoading: false, error: undefined };
+  if (!key) return { data: undefined, isLoading: false, error: undefined };
+  const current = loaded?.key === key ? loaded : null;
+  // Während ein neuer Zeitraum lädt, bleiben die bisherigen Daten sichtbar (wie zuvor)
+  return { data: current ? current.data : loaded?.data, isLoading: !current, error: current?.error };
 }

@@ -284,13 +284,18 @@ export default function LocalSeoMapWidget({
     [displayLocations]
   );
 
-  useEffect(() => {
+  // Neue Standorte (z. B. nach dem Speichern der Pins): Anzeige und Auswahl beim Rendern angleichen
+  // Verglichen wird die Liste aus den Props (stabile Referenz), nicht das jedes Mal neue [] als Ersatz.
+  const sourceLocations = data?.locations;
+  const [syncedLocations, setSyncedLocations] = useState(sourceLocations);
+  if (syncedLocations !== sourceLocations) {
+    setSyncedLocations(sourceLocations);
     setDisplayLocations(locations);
     setSelectedId((current) => current && locations.some((location) => location.id === current)
       ? current
       : locations[0]?.id
     );
-  }, [locations]);
+  }
 
   useEffect(() => {
     const controller = new AbortController();

@@ -1,7 +1,7 @@
 // src/components/prompt-tracking/PromptResearchTool.tsx
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { ProjectDashboardData, PromptTrackingResult } from '@/lib/dashboard-shared';
 import {
   type ResearchOpportunity,
@@ -60,9 +60,12 @@ export function PromptResearchTool({
   );
   const displayedOpportunities = dataMaxOpportunities ?? opportunities;
 
-  useEffect(() => {
+  // Andere Einstellungen: DataMax-Vorschläge verwerfen (beim Rendern, ohne Effect)
+  const [syncedSetup, setSyncedSetup] = useState(setup);
+  if (setup !== syncedSetup) {
+    setSyncedSetup(setup);
     setDataMaxOpportunities(null);
-  }, [setup]);
+  }
 
   const handleCopy = async () => {
     const text = displayedOpportunities

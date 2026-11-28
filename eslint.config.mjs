@@ -21,12 +21,6 @@ const eslintConfig = [
       // Altbestand: ca. 180 Vorkommen. Als Warnung gefuehrt, damit `npm run lint`
       // gruen ist; --max-warnings in package.json verhindert neue Vorkommen.
       "@typescript-eslint/no-explicit-any": "warn",
-      // Neu mit eslint-config-next 16 (React-Compiler-Regeln von eslint-plugin-react-hooks 7).
-      // Alle aktiv bis auf set-state-in-effect: Die 26 Stellen im Bestand sind bewusste Muster
-      // (Daten beim Öffnen laden, Browserwerte wie Theme oder Schriftgröße erst nach dem
-      // Hydrieren lesen, Entwürfe bei geänderter Vorgabe zurücksetzen). Ein Umbau brächte
-      // wenig und ließe sich in den Bereichen hinter dem Login nur schwer prüfen.
-      "react-hooks/set-state-in-effect": "off",
     },
   },
   {
