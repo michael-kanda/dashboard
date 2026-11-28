@@ -61,7 +61,12 @@ function ColorInput({
   onReset: () => void;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // Neue Vorgabe von außen (z. B. Zurücksetzen): Entwurf beim Rendern angleichen
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
+    setDraft(value);
+  }
   const invalid = normalizeHex(draft) === null;
 
   return (

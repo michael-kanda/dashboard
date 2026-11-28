@@ -1,16 +1,16 @@
 import {
   Activity,
-  BarChart3,
-  Bot,
+  BarChartLine,
   ChevronDown,
-  Gauge,
+  Gear,
   Globe2,
-  LayoutDashboard,
-  LineChart,
+  GraphUp,
+  Grid1x2,
+  Robot,
   Search,
-  Settings,
-  Sparkles,
-} from 'lucide-react';
+  Speedometer2,
+  Stars,
+} from 'react-bootstrap-icons';
 
 const kpis = [
   { label: 'Impressionen', value: '28.934', change: '+22,3%', tone: 'text-blue-600' },
@@ -29,11 +29,11 @@ const channels = [
 const bars = [48, 58, 44, 70, 62, 74, 68, 86, 79, 92, 83, 96];
 
 const navigation = [
-  [Gauge, 'Übersicht', true],
-  [LineChart, 'Verlauf & Analyse', false],
-  [Bot, 'KI-Traffic', false],
+  [Speedometer2, 'Übersicht', true],
+  [GraphUp, 'Verlauf & Analyse', false],
+  [Robot, 'KI-Traffic', false],
   [Search, 'Keywords', false],
-  [Settings, 'Einstellungen', false],
+  [Gear, 'Einstellungen', false],
 ] as const;
 
 export default function PreviewPage() {
@@ -43,7 +43,7 @@ export default function PreviewPage() {
         <aside className="hidden w-72 shrink-0 border-r border-slate-200 bg-white px-5 py-6 lg:block">
           <div className="mb-10 flex items-center gap-3">
             <div className="grid h-10 w-10 place-items-center rounded-lg bg-[#188bdb] text-white">
-              <LayoutDashboard size={20} />
+              <Grid1x2 size={20} />
             </div>
             <div>
               <div className="text-lg font-bold tracking-tight">DataPeak</div>
@@ -106,7 +106,7 @@ export default function PreviewPage() {
                     <h2 className="text-base font-bold">Performance Verlauf</h2>
                     <p className="text-sm text-slate-500">Klicks, Impressionen und Nutzer im Vergleich</p>
                   </div>
-                  <BarChart3 className="text-slate-400" size={20} />
+                  <BarChartLine className="text-slate-400" size={20} />
                 </div>
                 <div className="flex h-72 items-end gap-3">
                   {bars.map((height, index) => (
@@ -124,7 +124,7 @@ export default function PreviewPage() {
                     <h2 className="text-base font-bold">Traffic Quellen</h2>
                     <p className="text-sm text-slate-500">Anteile nach Channel</p>
                   </div>
-                  <Sparkles className="text-[#188bdb]" size={20} />
+                  <Stars className="text-[#188bdb]" size={20} />
                 </div>
                 <div className="space-y-4">
                   {channels.map(([label, value, color]) => (
@@ -148,7 +148,7 @@ export default function PreviewPage() {
                   <h2 className="text-base font-bold">KI-Traffic & Top Landingpages</h2>
                   <p className="text-sm text-slate-500">Kompakte Arbeitsansicht für Analyse und Optimierung</p>
                 </div>
-                <Bot className="text-indigo-500" size={22} />
+                <Robot className="text-indigo-500" size={22} />
               </div>
               <div className="grid gap-3 md:grid-cols-3">
                 {['ChatGPT: 88 Sessions', 'Perplexity: 41 Sessions', 'Google Gemini: 29 Sessions'].map((item) => (

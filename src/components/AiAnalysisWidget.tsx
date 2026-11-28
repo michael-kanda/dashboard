@@ -47,12 +47,11 @@ export default function AiAnalysisWidget({
   const [error, setError] = useState<Error | null>(null);
   const [isPrefetched, setIsPrefetched] = useState(false);
   
-  // Dynamischer Teaser Text
-  const [teaserText, setTeaserText] = useState('');
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const generateTeaser = (rangeLabelText: string) => {
+  // Teaser je Projekt und Zeitraum fest gewählt (statt Zufall), damit er beim Rendern berechnet werden kann
+  const generateTeaser = (rangeLabelText: string, seed: string) => {
     const teasers = [
       `Der Datensatz für ${rangeLabelText} ist vollständig importiert und wartet auf Sie. Soll ich die Auswertung jetzt starten?`,
       `Wollen wir herausfinden, welche Themengebiete nicht nur Besucher anlocken, sondern sie auch zu Kunden machen?`,
@@ -61,38 +60,39 @@ export default function AiAnalysisWidget({
       `Soll ich prüfen, bei welchen Suchanfragen die Besucher am längsten auf Ihrer Seite verweilen und wirklich lesen?`,
       `Die Daten liegen vor. Soll ich identifizieren, welche Landingpages das Interesse der Google-Nutzer am besten in Handlungen verwandeln?`
     ];
-    return teasers[Math.floor(Math.random() * teasers.length)];
+    const hash = Array.from(seed).reduce((total, char) => (total * 31 + char.charCodeAt(0)) >>> 0, 7);
+    return teasers[hash % teasers.length];
   };
 
   const rangeLabel = getRangeLabel(dateRange).toLowerCase();
 
-  useEffect(() => {
+  const teaserText = projectId ? generateTeaser(getRangeLabel(dateRange), `${projectId}|${dateRange}`) : '';
+
+  // Anderes Projekt, anderer Zeitraum oder andere Ansicht: Analyse beim Rendern zurücksetzen
+  const analysisKey = `${projectId ?? ''}|${dateRange}|${customerView ? 'kunde' : 'admin'}`;
+  const [syncedAnalysisKey, setSyncedAnalysisKey] = useState(analysisKey);
+  if (syncedAnalysisKey !== analysisKey) {
+    setSyncedAnalysisKey(analysisKey);
     setStatusContent('');
     setAnalysisContent('');
     setError(null);
     setIsStreamComplete(false);
     setIsPrefetched(false);
-    setTeaserText('');
+  }
 
-    const prefetchData = async () => {
-      if (!projectId) return;
-      
-      setTeaserText(generateTeaser(getRangeLabel(dateRange)));
-
-      logger.debug(`[AI Widget] 🚀 Starte Pre-Fetching für Zeitraum: ${dateRange}`);
-      try {
-        await fetch(`/api/projects/${projectId}?dateRange=${dateRange}`, {
-          priority: 'low'
-        });
-        
+  // Daten vorab laden, damit die Analyse schneller startet
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    logger.debug(`[AI Widget] 🚀 Starte Pre-Fetching für Zeitraum: ${dateRange}`);
+    fetch(`/api/projects/${projectId}?dateRange=${dateRange}`, { priority: 'low' })
+      .then(() => {
+        if (!active) return;
         setIsPrefetched(true);
         logger.debug('[AI Widget] ✅ Pre-Fetching abgeschlossen.');
-      } catch (e) {
-        console.warn('[AI Widget] Pre-Fetching fehlgeschlagen (nicht kritisch):', e);
-      }
-    };
-
-    prefetchData();
+      })
+      .catch((e) => console.warn('[AI Widget] Pre-Fetching fehlgeschlagen (nicht kritisch):', e));
+    return () => { active = false; };
   }, [projectId, dateRange, customerView]);
 
   const handleAnalyze = async () => {

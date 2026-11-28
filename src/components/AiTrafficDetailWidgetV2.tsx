@@ -14,75 +14,90 @@ export interface AiTrafficDetailWidgetV2Props {
   className?: string;
 }
 
+interface DetailResult {
+  data?: AiTrafficExtendedData;
+  reportingPeriod?: ReportingPeriod;
+  error?: string;
+}
+
+/** Lädt die KI-Traffic-Details (ohne React-State); Fehler kommen als error zurück. */
+async function fetchDetail(projectId: string | undefined, dateRange: string): Promise<DetailResult> {
+  try {
+    const params = new URLSearchParams({ dateRange });
+    if (projectId) {
+      params.set('projectId', projectId);
+    }
+
+    const url = `/api/ai-traffic-detail-v2?${params.toString()}`;
+    logger.debug('[AiTrafficDetailWidgetV2] Fetching:', url);
+
+    const response = await fetch(url);
+
+    // Fehlerbehandlung für nicht-JSON Antworten (z.B. 404 oder 500 HTML Seiten)
+    const contentType = response.headers.get("content-type");
+    if (!contentType || !contentType.includes("application/json")) {
+      const text = await response.text();
+      console.error('[AiTrafficDetailWidgetV2] Ungültige Antwort:', text.substring(0, 100));
+      throw new Error(`Server lieferte kein JSON (Status: ${response.status})`);
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.error || `HTTP ${response.status}`);
+    }
+
+    if (!result.data && (result.transient || result.quotaLimited)) {
+      throw new Error(result.error || 'KI-Traffic-Daten werden gerade aktualisiert.');
+    }
+
+    logger.debug('[AiTrafficDetailWidgetV2] Data received:', result.data ? 'OK' : 'null');
+    const period = result.meta?.currentPeriod;
+    return {
+      data: result.data || undefined,
+      reportingPeriod: period?.start && period?.end ? { from: period.start, to: period.end } : undefined,
+    };
+  } catch (err) {
+    console.error('[AiTrafficDetailWidgetV2] Fetch Error:', err);
+    return { error: err instanceof Error ? err.message : 'Unbekannter Fehler' };
+  }
+}
+
 export default function AiTrafficDetailWidgetV2({
   projectId,
   dateRange = '30d',
   className
 }: AiTrafficDetailWidgetV2Props) {
-  const [data, setData] = useState<AiTrafficExtendedData | undefined>(undefined);
-  const [reportingPeriod, setReportingPeriod] = useState<ReportingPeriod | undefined>();
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | undefined>(undefined);
-
-  const fetchData = useCallback(async () => {
-    setIsLoading(true);
-    setError(undefined);
-
-    try {
-      const params = new URLSearchParams({ dateRange });
-      if (projectId) {
-        params.set('projectId', projectId);
-      }
-
-      const url = `/api/ai-traffic-detail-v2?${params.toString()}`;
-      logger.debug('[AiTrafficDetailWidgetV2] Fetching:', url);
-      
-      const response = await fetch(url);
-      
-      // Fehlerbehandlung für nicht-JSON Antworten (z.B. 404 oder 500 HTML Seiten)
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-         const text = await response.text();
-         console.error('[AiTrafficDetailWidgetV2] Ungültige Antwort:', text.substring(0, 100));
-         throw new Error(`Server lieferte kein JSON (Status: ${response.status})`);
-      }
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || `HTTP ${response.status}`);
-      }
-
-      if (!result.data && (result.transient || result.quotaLimited)) {
-        throw new Error(result.error || 'KI-Traffic-Daten werden gerade aktualisiert.');
-      }
-
-      logger.debug('[AiTrafficDetailWidgetV2] Data received:', result.data ? 'OK' : 'null');
-      setData(result.data || undefined);
-      const period = result.meta?.currentPeriod;
-      setReportingPeriod(period?.start && period?.end
-        ? { from: period.start, to: period.end }
-        : undefined);
-      
-    } catch (err) {
-      console.error('[AiTrafficDetailWidgetV2] Fetch Error:', err);
-      setError(err instanceof Error ? err.message : 'Unbekannter Fehler');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [projectId, dateRange]);
+  const requestKey = `${projectId ?? ''}|${dateRange}`;
+  // Ergebnis mit dem Schlüssel, für den es geladen wurde; „lädt“ heißt: passt noch nicht zum aktuellen.
+  const [result, setResult] = useState<(DetailResult & { key: string }) | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    void fetchDetail(projectId, dateRange).then((next) => {
+      if (active) setResult({ key: requestKey, ...next });
+    });
+    return () => { active = false; };
+  }, [projectId, dateRange, requestKey]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    const next = await fetchDetail(projectId, dateRange);
+    setResult({ key: requestKey, ...next });
+    setRefreshing(false);
+  }, [projectId, dateRange, requestKey]);
+
+  const current = result?.key === requestKey ? result : null;
 
   return (
     <AiTrafficDetailCardV2
-      data={data}
-      isLoading={isLoading}
-      reportingPeriod={reportingPeriod}
-      error={error}
-      onRefresh={fetchData}
+      // Bisherige Daten bleiben sichtbar, während ein anderer Zeitraum lädt (wie zuvor)
+      data={current ? current.data : result?.data}
+      isLoading={!current || refreshing}
+      reportingPeriod={current ? current.reportingPeriod : result?.reportingPeriod}
+      error={current?.error}
+      onRefresh={refresh}
       className={className}
     />
   );

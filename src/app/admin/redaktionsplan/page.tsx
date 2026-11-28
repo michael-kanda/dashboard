@@ -69,6 +69,26 @@ const formatDateOnly = (dateString?: string | null) => {
   return new Date(dateString).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
+async function fetchLandingpages(userId: string): Promise<{ data: Landingpage[] } | { error: string }> {
+  try {
+    const response = await fetch(`/api/users/${userId}/landingpages`);
+    if (!response.ok) throw new Error('Fehler beim Laden');
+    return { data: (await response.json()) as Landingpage[] };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Fehler' };
+  }
+}
+
+async function fetchCustomerProjects(): Promise<User[] | null> {
+  try {
+    const response = await fetch('/api/users?onlyCustomers=true');
+    if (!response.ok) return null;
+    return (await response.json()) as User[];
+  } catch {
+    return null;
+  }
+}
+
 // Interne Komponente
 function RedaktionsplanContent() {
   const { data: session, status: authStatus } = useSession();
@@ -80,7 +100,7 @@ function RedaktionsplanContent() {
   const [selectedProject, setSelectedProject] = useState<string>(initialProjectId || '');
   const [landingpages, setLandingpages] = useState<Landingpage[]>([]);
   const [filterStatus, setFilterStatus] = useState<LandingpageStatus | 'alle'>('alle');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(Boolean(initialProjectId));
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
   const [message, setMessage] = useState('');
   
@@ -92,47 +112,51 @@ function RedaktionsplanContent() {
   const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  // Laden (fetchLandingpages, ohne State) und Übernehmen getrennt, damit Effects keinen State direkt setzen.
+  const applyLandingpages = useCallback((result: { data: Landingpage[] } | { error: string }) => {
+    if ('error' in result) {
+      setMessage(result.error);
+      setLandingpages([]);
+    } else {
+      setLandingpages(result.data);
+    }
+    setIsLoading(false);
+  }, []);
+
   const loadLandingpages = useCallback(async (userId: string) => {
     setIsLoading(true);
     setMessage('');
-    try {
-      const response = await fetch(`/api/users/${userId}/landingpages`);
-      if (!response.ok) throw new Error('Fehler beim Laden');
-      const data: Landingpage[] = await response.json();
-      setLandingpages(data);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Fehler');
-      setLandingpages([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    applyLandingpages(await fetchLandingpages(userId));
+  }, [applyLandingpages]);
 
+  // Projekt aus dem Link (?id=) beim Öffnen laden
   useEffect(() => {
-    if (selectedProject) loadLandingpages(selectedProject);
-    else setLandingpages([]);
+    if (!initialProjectId) return;
+    void fetchLandingpages(initialProjectId).then(applyLandingpages);
+  }, [initialProjectId, applyLandingpages]);
+
+  // Projektwechsel: Filter zurücksetzen und Liste laden (im Handler statt im Effect)
+  const selectProject = (projectId: string) => {
+    setSelectedProject(projectId);
     setFilterStatus('alle');
-  }, [selectedProject, loadLandingpages]);
+    if (projectId) void loadLandingpages(projectId);
+    else setLandingpages([]);
+  };
 
   const filteredPages = useMemo(
     () => (filterStatus === 'alle' ? landingpages : landingpages.filter(lp => lp.status === filterStatus)),
     [filterStatus, landingpages],
   );
 
-  const loadProjects = async () => {
-    setIsLoadingProjects(true);
-    try {
-      const response = await fetch('/api/users?onlyCustomers=true');
-      if (!response.ok) throw new Error('Fehler');
-      const data: User[] = await response.json();
-      setProjects(data);
-    } catch { setMessage('Fehler beim Laden der Projekte'); } finally { setIsLoadingProjects(false); }
-  };
+  const applyProjects = useCallback((data: User[] | null) => {
+    if (data) setProjects(data);
+    else setMessage('Fehler beim Laden der Projekte');
+    setIsLoadingProjects(false);
+  }, []);
 
   useEffect(() => {
-    if (authStatus === 'authenticated') loadProjects();
-  }, [authStatus]);
-
+    if (authStatus === 'authenticated') void fetchCustomerProjects().then(applyProjects);
+  }, [authStatus, applyProjects]);
 
   const updateStatus = async (landingpageId: number, newStatus: LandingpageStatus) => {
     const now = new Date().toISOString();
@@ -272,7 +296,7 @@ const handleGscRefresh = async () => {
           <select
             id="projectSelect"
             value={selectedProject}
-            onChange={(e) => setSelectedProject(e.target.value)}
+            onChange={(e) => selectProject(e.target.value)}
             disabled={isLoadingProjects}
             className={`${inputClasses} min-w-[240px]`}
           >

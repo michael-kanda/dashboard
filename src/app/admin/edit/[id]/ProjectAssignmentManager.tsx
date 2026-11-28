@@ -1,7 +1,7 @@
 // src/app/admin/edit/[id]/ProjectAssignmentManager.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { User } from '@/types';
 import { Pencil, CheckCircle } from 'react-bootstrap-icons';
 import { Spinner } from '@/components/ui/Spinner';
@@ -29,17 +29,20 @@ export default function ProjectAssignmentManager({
   user, 
   availableProjects 
 }: ProjectAssignmentManagerProps) {
-  const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
+  const assignedProjects = user?.assigned_projects;
+  const [selectedProjects, setSelectedProjects] = useState<string[]>(
+    () => (Array.isArray(assignedProjects) ? assignedProjects.map(ap => ap.project_id) : []),
+  );
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
-  // Lade die aktuellen Zuweisungen beim Mount
-  useEffect(() => {
-    if (user?.assigned_projects && Array.isArray(user.assigned_projects)) {
-      setSelectedProjects(user.assigned_projects.map(ap => ap.project_id));
-    }
-  }, [user?.assigned_projects]);
+  // Neue Zuweisungen vom Server: Auswahl beim Rendern angleichen
+  const [syncedAssigned, setSyncedAssigned] = useState(assignedProjects);
+  if (assignedProjects !== syncedAssigned) {
+    setSyncedAssigned(assignedProjects);
+    if (Array.isArray(assignedProjects)) setSelectedProjects(assignedProjects.map(ap => ap.project_id));
+  }
 
   const handleToggleProject = (projectId: string) => {
     setSelectedProjects(prev => 

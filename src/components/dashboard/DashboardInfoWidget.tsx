@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Check2, PencilSquare, X } from 'react-bootstrap-icons';
 import { resolveDashboardInfoText } from './dashboard-info-text';
 
@@ -22,13 +22,16 @@ export default function DashboardInfoWidget({
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
 
-  useEffect(() => {
-    const nextText = resolveDashboardInfoText(initialText);
-    setInfoText(nextText);
-    setDraftText(nextText);
+  // Anderes Projekt oder neuer Text vom Server: Anzeige und Entwurf beim Rendern zurücksetzen
+  const sourceKey = `${projectId ?? ''}|${initialText ?? ''}`;
+  const [syncedKey, setSyncedKey] = useState(sourceKey);
+  if (sourceKey !== syncedKey) {
+    setSyncedKey(sourceKey);
+    setInfoText(resolvedInitialText);
+    setDraftText(resolvedInitialText);
     setIsEditing(false);
     setSaveError('');
-  }, [initialText, projectId]);
+  }
 
   const save = async () => {
     if (!projectId) return;

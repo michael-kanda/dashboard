@@ -1,7 +1,7 @@
 // src/components/KpiTrendChart.tsx
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -262,14 +262,13 @@ export default function KpiTrendChart({
     ? (comparison?.chartSeries as Record<string, ChartPoint[] | undefined> | undefined)?.[activeKpi]
     : undefined;
 
-  // Beim Umschalten auf Vorjahr die Vorjahreslinie zeigen, beim Zurückschalten entfernen.
-  useEffect(() => {
-    setCompareKpi((current) => {
-      if (isYearOverYearMode && current === 'none') return YEAR_OVER_YEAR;
-      if (!isYearOverYearMode && current === YEAR_OVER_YEAR) return 'none';
-      return current;
-    });
-  }, [isYearOverYearMode]);
+  // Beim Umschalten auf Vorjahr die Vorjahreslinie zeigen, beim Zurückschalten entfernen (beim Rendern).
+  const [syncedYearOverYear, setSyncedYearOverYear] = useState(isYearOverYearMode);
+  if (syncedYearOverYear !== isYearOverYearMode) {
+    setSyncedYearOverYear(isYearOverYearMode);
+    if (isYearOverYearMode && compareKpi === 'none') setCompareKpi(YEAR_OVER_YEAR);
+    if (!isYearOverYearMode && compareKpi === YEAR_OVER_YEAR) setCompareKpi('none');
+  }
 
   const chartData = useMemo(() => {
     if (!allChartData) return [];

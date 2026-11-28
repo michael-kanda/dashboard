@@ -33,12 +33,14 @@ export default function NewPasswordForm() {
   useEffect(() => {
     const value = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '';
     window.history.replaceState(null, '', window.location.pathname);
-    if (!value) {
-      setStep('invalid');
-      return;
-    }
-    setToken(value);
-    void postReset({ token: value }).then((result) => {
+    // Ohne Token gar nicht erst fragen; Zustand erst nach der Prüfung setzen
+    const check = value ? postReset({ token: value }) : Promise.resolve(null);
+    void check.then((result) => {
+      if (!result) {
+        setStep('invalid');
+        return;
+      }
+      setToken(value);
       if (result.ok) setStep('form');
       else {
         setError(result.message);

@@ -33,15 +33,14 @@ function CountUp({ value, animate }: { value: number; animate: boolean }) {
 
   useEffect(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!animate || reduce) {
-      setShown(value);
-      setCounting(true);
-      return;
-    }
     const start = performance.now();
-    setShown(0);
-    setCounting(true);
+    // Alle Updates im Animationsframe, nicht direkt im Effect
     const step = (now: number) => {
+      setCounting(true);
+      if (!animate || reduce) {
+        setShown(value);
+        return;
+      }
       const p = Math.min(1, (now - start) / COUNT_MS);
       setShown(value * (1 - (1 - p) ** 3));
       if (p < 1) frame.current = requestAnimationFrame(step);

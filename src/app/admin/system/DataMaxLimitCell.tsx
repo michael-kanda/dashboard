@@ -2,7 +2,7 @@
 
 // Eigenes DataMax-Tageslimit für einen Benutzer bzw. ein Projekt.
 // Leer = Standard nach Rolle; gespeichert wird beim Verlassen des Feldes oder mit Enter.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 import { DATAMAX_DAILY_LIMITS, DATAMAX_LIMIT_RANGE } from '@/lib/datamax-quota-limits';
 
@@ -18,9 +18,12 @@ export default function DataMaxLimitCell({ userId, email, role, value, onSaved }
   const [draft, setDraft] = useState(value ? String(value) : '');
   const [isSaving, setIsSaving] = useState(false);
 
-  useEffect(() => {
+  // Neuer gespeicherter Wert: Entwurf beim Rendern angleichen
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
     setDraft(value ? String(value) : '');
-  }, [value]);
+  }
 
   if (role === 'SUPERADMIN') {
     return <span className="text-13 text-muted">unbegrenzt</span>;

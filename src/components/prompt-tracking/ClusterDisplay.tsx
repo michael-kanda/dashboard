@@ -2,7 +2,6 @@
 'use client';
 
 import React from 'react';
-import { WandSparkles, X, ChevronDown, ChevronUp, Lightbulb, FileText } from 'lucide-react';
 import type { PromptQueryData } from '@/lib/dashboard-shared';
 import {
   type PromptClusterApiResponse,
@@ -10,6 +9,14 @@ import {
   INTENT_LABELS,
 } from '@/lib/prompt-cluster-schema';
 import { buildMarkdown } from '@/lib/prompt-tracking/format';
+import {
+  ChevronDown,
+  ChevronUp,
+  FileText,
+  Lightbulb,
+  Magic,
+  X,
+} from 'react-bootstrap-icons';
 
 interface ClusterDisplayProps {
   result: PromptClusterApiResponse;
@@ -38,7 +45,7 @@ export function ClusterDisplay({
     <div className="mb-5 rounded-lg border border-border p-5">
       <div className="flex items-start justify-between gap-3 mb-4">
         <div className="flex items-center gap-2 flex-wrap">
-          <WandSparkles className="w-5 h-5 text-accent" />
+          <Magic className="w-5 h-5 text-accent" />
           <h4 className="widget-section-title text-heading">KI-Analyse: {clusters.length} Cluster erkannt</h4>
           <span className="text-xs text-muted">
             {meta.queriesAnalyzed} Queries · {(meta.elapsedMs / 1000).toFixed(1)}s · {meta.model}

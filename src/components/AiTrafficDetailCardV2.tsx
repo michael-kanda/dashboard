@@ -1,24 +1,14 @@
 // src/components/AiTrafficDetailCardV2.tsx
 'use client';
-
-import React, { useState, useMemo } from 'react';
-import { 
-  Bot, ArrowDown, ArrowUp, FileText, Search, XCircle, RefreshCcw,
-  TrendingUp, Users, Clock, ChevronDown, ChevronUp, AlertTriangle, Info,
-  ArrowRight, Target, BarChart3, Waypoints, MousePointerClick, CheckCircle2,
-  Sparkles,
-  // Intent Icons
-  BookOpen, ShoppingCart, Phone, Compass, Building2, Scale, Home, Activity
-} from 'lucide-react';
+import { useState, useMemo } from 'react';
 import { cn } from '@/lib/utils';
-import { 
-  ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid,
-  BarChart, Bar, Cell
-} from 'recharts';
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Cell } from 'recharts';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import type { AiTrafficExtendedData, IntentCategory } from '@/lib/ai-traffic-extended-v2';
+import type { AiTrafficExtendedData } from '@/lib/ai-traffic-extended-v2';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
+import { Activity, ArrowCounterclockwise, ArrowDown, ArrowUp, BarChartLine, Bullseye, ChevronDown, ChevronUp, Clock, Diagram3, ExclamationTriangle, FileText, GraphUpArrow, HandIndexThumb, InfoCircle, People, Robot, Search, Stars, XCircle } from 'react-bootstrap-icons';
+import { getIntentIcon, getSourceColor, getSourceLabel, formatDuration, TabButton, IntentCard, JourneyFlowCard } from './ai-traffic-detail/AiTrafficDetailParts';
 
 // ============================================================================
 // PROPS & TYPES
@@ -36,194 +26,6 @@ interface AiTrafficDetailCardV2Props {
 type ViewTab = 'overview' | 'intent' | 'journey' | 'pages' | 'sources';
 type SortField = 'sessions' | 'users' | 'avgEngagementTime' | 'bounceRate' | 'conversions' | 'engagementRate';
 type SortDirection = 'asc' | 'desc';
-
-// ============================================================================
-// ICON MAPPING
-// ============================================================================
-
-function getIntentIcon(iconName: string, size: number = 16): React.ReactNode {
-  const icons: Record<string, React.ReactNode> = {
-    'book-open': <BookOpen size={size} />,
-    'shopping-cart': <ShoppingCart size={size} />,
-    'phone': <Phone size={size} />,
-    'compass': <Compass size={size} />,
-    'building-2': <Building2 size={size} />,
-    'scale': <Scale size={size} />,
-    'file-text': <FileText size={size} />,
-    'home': <Home size={size} />,
-  };
-  return icons[iconName] || <FileText size={size} />;
-}
-
-// ============================================================================
-// KONSTANTEN
-// ============================================================================
-
-const AI_SOURCE_COLORS: Record<string, string> = {
-  'chatgpt.com': '#10a37f',
-  'claude.ai': '#d97706',
-  'perplexity.ai': '#6366f1',
-  'gemini.google.com': '#4285f4',
-  'copilot.microsoft.com': '#00a4ef',
-  'you.com': '#8b5cf6',
-  'poe.com': '#7c3aed',
-  'character.ai': '#ec4899',
-  'default': '#6b7280'
-};
-
-const AI_SOURCE_LABELS: Record<string, string> = {
-  'chatgpt.com': 'ChatGPT',
-  'claude.ai': 'Claude',
-  'perplexity.ai': 'Perplexity',
-  'gemini.google.com': 'Gemini',
-  'copilot.microsoft.com': 'Copilot',
-  'you.com': 'You.com',
-  'poe.com': 'Poe',
-  'character.ai': 'Character.AI'
-};
-
-// ============================================================================
-// HELPER FUNCTIONS
-// ============================================================================
-
-function getSourceColor(source: string): string {
-  const lowerSource = source.toLowerCase();
-  for (const [key, color] of Object.entries(AI_SOURCE_COLORS)) {
-    if (lowerSource.includes(key.split('.')[0])) return color;
-  }
-  return AI_SOURCE_COLORS.default;
-}
-
-function getSourceLabel(source: string): string {
-  const lowerSource = source.toLowerCase();
-  for (const [key, label] of Object.entries(AI_SOURCE_LABELS)) {
-    if (lowerSource.includes(key.split('.')[0])) return label;
-  }
-  return source;
-}
-
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)}s`;
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.round(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-// ============================================================================
-// SUB-KOMPONENTEN
-// ============================================================================
-
-const TabButton: React.FC<{
-  active: boolean; onClick: () => void; icon: React.ReactNode; label: string;
-}> = ({ active, onClick, icon, label }) => (
-  <button onClick={onClick} className={cn(
-    "flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-all",
-    active ? "bg-surface-tertiary text-heading" : "text-secondary hover:bg-surface-tertiary"
-  )}>
-    {icon}{label}
-  </button>
-);
-
-// Intent Card mit Interaktionsrate
-const IntentCard: React.FC<{
-  intent: IntentCategory; sessions: number; conversions: number;
-  conversionRate: number; avgEngagementTime: number; engagementRate: number;
-  percentage: number; topPages: Array<{ path: string; sessions: number }>;
-}> = ({ intent, sessions, conversions, conversionRate, engagementRate, percentage, topPages }) => (
-  <div className="p-4 rounded-xl border border-border-subtle hover:border-border transition-all bg-surface"
-    style={{ borderLeftColor: intent.color, borderLeftWidth: '4px' }}>
-    <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-2">
-        <span style={{ color: intent.color }}>{getIntentIcon(intent.icon, 20)}</span>
-        <span className="font-semibold text-heading">{intent.label}</span>
-      </div>
-      <span className="text-xs px-2 py-0.5 rounded-full font-medium"
-        style={{ backgroundColor: `${intent.color}20`, color: intent.color }}>
-        {percentage.toFixed(1)}%
-      </span>
-    </div>
-    <div className="grid grid-cols-2 gap-3 mb-3">
-      <div><div className="text-xs text-muted">Sessions</div>
-        <div className="widget-metric-sm text-heading">{sessions.toLocaleString('de-DE')}</div></div>
-      <div><div className="text-xs text-muted">Conversions</div>
-        <div className="widget-metric-sm text-heading">{conversions}</div></div>
-      <div><div className="text-xs text-muted">Conv. Rate</div>
-        <div className={cn("widget-metric-sm", conversionRate > 5 ? "text-success" : conversionRate > 2 ? "text-warning" : "text-secondary")}>
-          {conversionRate.toFixed(1)}%</div></div>
-      <div><div className="text-xs text-muted">Interaktionsrate</div>
-        <div className={cn("widget-metric-sm", engagementRate > 60 ? "text-success" : engagementRate > 40 ? "text-warning" : "text-secondary")}>
-          {engagementRate.toFixed(1)}%</div></div>
-    </div>
-    {topPages.length > 0 && (
-      <div className="pt-3 border-t border-border-subtle">
-        <div className="text-xs font-semibold text-muted mb-2">Top Seiten</div>
-        <div className="space-y-1">
-          {topPages.slice(0, 3).map((page, i) => (
-            <div key={i} className="flex items-center justify-between text-xs">
-              <span className="text-secondary truncate max-w-[70%]" title={page.path}>
-                {page.path === '/' ? '/ (Startseite)' : page.path}</span>
-              <span className="text-faint font-medium">{page.sessions}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
-  </div>
-);
-
-// Journey Card mit Interaktionsrate
-const JourneyFlowCard: React.FC<{
-  landingPage: string; totalSessions: number; conversionRate: number;
-  engagementRate: number; avgSessionDuration: number;
-  nextPages: Array<{ path: string; sessions: number; percentage: number }>;
-}> = ({ landingPage, totalSessions, conversionRate, engagementRate, avgSessionDuration, nextPages }) => (
-  <div className="p-4 rounded-xl border border-border-subtle bg-surface transition-all">
-    <div className="flex items-start justify-between mb-3">
-      <div className="flex-1 min-w-0">
-        <div className="text-xs text-muted mb-1">Einstiegsseite</div>
-        <div className="font-semibold text-heading truncate" title={landingPage}>
-          {landingPage === '/' ? '/ (Startseite)' : landingPage}</div>
-      </div>
-      <div className="text-right ml-4">
-        <div className="widget-metric-sm text-accent">{totalSessions}</div>
-        <div className="text-xs text-muted">Sessions</div>
-      </div>
-    </div>
-    <div className="flex items-center gap-4 mb-3 text-xs">
-      <div className="flex items-center gap-1">
-        <CheckCircle2 className="text-success" size={12} />
-        <span className="text-secondary">Conv: </span>
-        <span className="font-semibold">{conversionRate.toFixed(1)}%</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <Activity className="text-purple-500" size={12} />
-        <span className="text-secondary">Interaktion: </span>
-        <span className="font-semibold">{engagementRate.toFixed(1)}%</span>
-      </div>
-      <div className="flex items-center gap-1">
-        <Clock className="text-accent" size={12} />
-        <span className="text-secondary">Zeit: </span>
-        <span className="font-semibold">{formatDuration(avgSessionDuration)}</span>
-      </div>
-    </div>
-    {nextPages.length > 0 && (
-      <div className="pt-3 border-t border-border-subtle">
-        <div className="text-xs font-semibold text-muted mb-2 flex items-center gap-1">
-          <ArrowRight size={10} />Nächste Seiten</div>
-        <div className="space-y-2">
-          {nextPages.slice(0, 4).map((page, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <div className="h-1.5 rounded-full bg-purple-500" style={{ width: `${Math.max(page.percentage, 5)}%` }} />
-              <span className="text-xs text-secondary truncate flex-1" title={page.path}>
-                {page.path === '/' ? 'Startseite' : page.path}</span>
-              <span className="text-xs text-faint font-medium">{page.percentage.toFixed(0)}%</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    )}
-  </div>
-);
 
 // ============================================================================
 // HAUPTKOMPONENTE
@@ -290,10 +92,10 @@ export default function AiTrafficDetailCardV2({
   if (error) return (
     <div className={cn("dashboard-widget-surface rounded-2xl p-6", className)}>
       <div className="flex flex-col items-center justify-center text-center py-8">
-        <AlertTriangle className="text-danger w-12 h-12 mb-4" />
+        <ExclamationTriangle className="text-danger w-12 h-12 mb-4" />
         <h3 className="widget-title text-heading mb-2">Fehler beim Laden</h3>
         <p className="text-sm text-muted mb-4 max-w-md">{error}</p>
-        {onRefresh && <button onClick={onRefresh} className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"><RefreshCcw size={16} />Erneut versuchen</button>}
+        {onRefresh && <button onClick={onRefresh} className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"><ArrowCounterclockwise size={16} />Erneut versuchen</button>}
       </div>
     </div>
   );
@@ -302,7 +104,7 @@ export default function AiTrafficDetailCardV2({
   if (!data || data.totalSessions === 0) return (
     <div className={cn("dashboard-widget-surface rounded-2xl p-6", className)}>
       <div className="flex flex-col items-center justify-center text-center py-12">
-        <div className="w-16 h-16 rounded-2xl bg-accent-tint flex items-center justify-center mb-4"><Bot className="text-purple-400" size={32} /></div>
+        <div className="w-16 h-16 rounded-2xl bg-accent-tint flex items-center justify-center mb-4"><Robot className="text-purple-400" size={32} /></div>
         <h3 className="widget-title text-heading mb-2">Keine KI-Traffic Daten</h3>
         <p className="text-sm text-muted max-w-md">Im ausgewählten Zeitraum wurden keine Besuche von KI-Plattformen erfasst.</p>
       </div>
@@ -346,7 +148,7 @@ export default function AiTrafficDetailCardV2({
           <span className="text-muted">{formattedDateRange}</span>
           {onRefresh && <><span className="text-faint">•</span>
             <button onClick={onRefresh} className="text-body hover:text-heading font-medium flex items-center gap-1">
-              <RefreshCcw size={12} />Aktualisieren</button></>}
+              <ArrowCounterclockwise size={12} />Aktualisieren</button></>}
         </div>
       </div>
 
@@ -356,7 +158,7 @@ export default function AiTrafficDetailCardV2({
           <div className="py-5">
             <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
               <div className="bg-accent-tint rounded-xl p-4 border border-purple-200/60">
-                <div className="flex items-center gap-2 mb-1"><TrendingUp className="text-accent" size={16} />
+                <div className="flex items-center gap-2 mb-1"><GraphUpArrow className="text-accent" size={16} />
                   <span className="text-xs font-medium text-accent">Sessions</span></div>
                 <div className="flex items-baseline gap-2">
                   <span className="widget-metric text-purple-900">{data.totalSessions.toLocaleString('de-DE')}</span>
@@ -365,7 +167,7 @@ export default function AiTrafficDetailCardV2({
                 </div>
               </div>
               <div className="bg-accent-tint rounded-xl p-4 border border-indigo-200/60">
-                <div className="flex items-center gap-2 mb-1"><Users className="text-accent" size={16} />
+                <div className="flex items-center gap-2 mb-1"><People className="text-accent" size={16} />
                   <span className="text-xs font-medium text-accent">Nutzer</span></div>
                 <span className="widget-metric text-indigo-900">{data.totalUsers.toLocaleString('de-DE')}</span>
               </div>
@@ -381,12 +183,12 @@ export default function AiTrafficDetailCardV2({
                   {data.engagementRate.toFixed(1)}%</span>
               </div>
               <div className="bg-warning-bg rounded-xl p-4 border border-amber-200/60">
-                <div className="flex items-center gap-2 mb-1"><Target className="text-warning" size={16} />
+                <div className="flex items-center gap-2 mb-1"><Bullseye className="text-warning" size={16} />
                   <span className="text-xs font-medium text-warning">Conversions</span></div>
                 <span className="widget-metric text-amber-900">{data.conversions.toLocaleString('de-DE')}</span>
               </div>
               <div className="bg-accent-tint rounded-xl p-4 border border-blue-200/60">
-                <div className="flex items-center gap-2 mb-1"><BarChart3 className="text-accent" size={16} />
+                <div className="flex items-center gap-2 mb-1"><BarChartLine className="text-accent" size={16} />
                   <span className="text-xs font-medium text-accent">Ø Seiten/Session</span></div>
                 <span className="widget-metric text-blue-900">{data.userJourney.avgPagesPerSession.toFixed(1)}</span>
               </div>
@@ -395,11 +197,11 @@ export default function AiTrafficDetailCardV2({
 
           {/* TABS */}
           <div className="py-3 border-b border-border-subtle flex items-center gap-2 overflow-x-auto">
-            <TabButton active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<BarChart3 size={14} />} label="Übersicht" />
-            <TabButton active={activeTab === 'intent'} onClick={() => setActiveTab('intent')} icon={<Target size={14} />} label="Intent-Analyse" />
-            <TabButton active={activeTab === 'journey'} onClick={() => setActiveTab('journey')} icon={<Waypoints size={14} />} label="User-Journey" />
+            <TabButton active={activeTab === 'overview'} onClick={() => setActiveTab('overview')} icon={<BarChartLine size={14} />} label="Übersicht" />
+            <TabButton active={activeTab === 'intent'} onClick={() => setActiveTab('intent')} icon={<Bullseye size={14} />} label="Intent-Analyse" />
+            <TabButton active={activeTab === 'journey'} onClick={() => setActiveTab('journey')} icon={<Diagram3 size={14} />} label="User-Journey" />
             <TabButton active={activeTab === 'pages'} onClick={() => setActiveTab('pages')} icon={<FileText size={14} />} label="Alle Seiten" />
-            <TabButton active={activeTab === 'sources'} onClick={() => setActiveTab('sources')} icon={<Bot size={14} />} label="KI-Quellen" />
+            <TabButton active={activeTab === 'sources'} onClick={() => setActiveTab('sources')} icon={<Robot size={14} />} label="KI-Quellen" />
           </div>
 
           {/* TAB CONTENT */}
@@ -410,7 +212,7 @@ export default function AiTrafficDetailCardV2({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div>
                   <h3 className="widget-section-title text-strong mb-3 flex items-center gap-2">
-                    <TrendingUp size={14} className="text-purple-500" />Sessions-Trend</h3>
+                    <GraphUpArrow size={14} className="text-purple-500" />Sessions-Trend</h3>
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={trendData}>
@@ -428,7 +230,7 @@ export default function AiTrafficDetailCardV2({
                 </div>
                 <div>
                   <h3 className="widget-section-title text-strong mb-3 flex items-center gap-2">
-                    <Bot size={14} className="text-purple-500" />KI-Quellen</h3>
+                    <Robot size={14} className="text-purple-500" />KI-Quellen</h3>
                   <div className="h-48">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={sourceChartData} layout="vertical">
@@ -445,7 +247,7 @@ export default function AiTrafficDetailCardV2({
                 </div>
                 <div className="lg:col-span-2">
                   <h3 className="widget-section-title text-strong mb-3 flex items-center gap-2">
-                    <Target size={14} className="text-purple-500" />Intent-Verteilung</h3>
+                    <Bullseye size={14} className="text-purple-500" />Intent-Verteilung</h3>
                   <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                     {data.intentBreakdown.map((item, i) => (
                       <div key={i} className="p-3 rounded-lg border border-border-subtle hover:border-border transition-all cursor-pointer"
@@ -464,7 +266,7 @@ export default function AiTrafficDetailCardV2({
                 {data.userJourney.interactionEvents.length > 0 && (
                   <div className="lg:col-span-2">
                     <h3 className="widget-section-title text-strong mb-3 flex items-center gap-2">
-                      <MousePointerClick size={14} className="text-purple-500" />Interaktionen</h3>
+                      <HandIndexThumb size={14} className="text-purple-500" />Interaktionen</h3>
                     <div className="flex flex-wrap gap-2">
                       {data.userJourney.interactionEvents.slice(0, 10).map((event, i) => (
                         <div key={i} className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-tertiary text-sm">
@@ -606,7 +408,7 @@ export default function AiTrafficDetailCardV2({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="bg-surface-secondary rounded-xl p-5 border border-border-subtle">
                   <h3 className="widget-section-title text-strong mb-4 flex items-center gap-2">
-                    <BarChart3 size={14} className="text-purple-500" />Verteilung der KI-Quellen</h3>
+                    <BarChartLine size={14} className="text-purple-500" />Verteilung der KI-Quellen</h3>
                   <div className="h-64">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={sourceChartData} layout="vertical" margin={{ left: 20 }}>
@@ -623,7 +425,7 @@ export default function AiTrafficDetailCardV2({
                 </div>
                 <div>
                   <h3 className="widget-section-title text-strong mb-3 flex items-center gap-2">
-                    <Sparkles size={14} className="text-warning" />Performance nach Plattform</h3>
+                    <Stars size={14} className="text-warning" />Performance nach Plattform</h3>
                   <div className="overflow-hidden rounded-xl border border-border-subtle">
                     <table className="w-full">
                       <thead className="bg-surface-secondary text-xs text-muted">
@@ -662,7 +464,7 @@ export default function AiTrafficDetailCardV2({
           {/* FOOTER */}
           <div className="pt-4 border-t border-border-subtle">
             <div className="flex items-start gap-2 text-xs text-muted">
-              <Info size={14} className="text-faint mt-0.5 shrink-0" />
+              <InfoCircle size={14} className="text-faint mt-0.5 shrink-0" />
               <p><strong>Intent-Kategorisierung:</strong> Seiten werden automatisch anhand ihrer URL-Struktur kategorisiert.
                 Die User-Journey zeigt, welche Seiten nach dem KI-Einstieg besucht werden.</p>
             </div>

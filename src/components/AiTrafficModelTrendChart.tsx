@@ -1,7 +1,7 @@
 // src/components/AiTrafficModelTrendChart.tsx
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -13,9 +13,12 @@ import {
 } from 'recharts';
 import { format } from 'date-fns';
 import { de } from 'date-fns/locale';
-import { ArrowLeftRight, Filter } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAiTrafficExtended } from '@/hooks/useAiTrafficExtended';
+import {
+  ArrowLeftRight,
+  Funnel,
+} from 'react-bootstrap-icons';
 
 // ============================================================================
 // KI-MODELL KONFIGURATION (Farben + Labels, zentral)
@@ -122,10 +125,9 @@ export default function AiTrafficModelTrendChart({
 
   // Modell-Auswahl: Default = stärkstes Modell, Vergleich aus
   const [internalPrimary, setInternalPrimary] = useState<string>('');
-  const [compareModel, setCompareModel] = useState<string>('none');
+  const [compareChoice, setCompareChoice] = useState<string>('none');
 
   // Effektives Primary-Modell: extern > intern
-  const primaryModel = externalPrimaryModel || internalPrimary;
 
   const setPrimaryModel = (m: string) => {
     setInternalPrimary(m);
@@ -144,19 +146,10 @@ export default function AiTrafficModelTrendChart({
       .map(([source]) => source);
   }, [data]);
 
-  // Default-Modell setzen (stärkstes), sobald Daten da sind und nichts extern gesetzt ist
-  useEffect(() => {
-    if (!internalPrimary && !externalPrimaryModel && availableModels.length > 0) {
-      setInternalPrimary(availableModels[0]);
-    }
-  }, [availableModels, internalPrimary, externalPrimaryModel]);
-
-  // Wenn extern ein Modell gewählt wird, das auch nicht im Compare-Dropdown halten
-  useEffect(() => {
-    if (externalPrimaryModel && compareModel === externalPrimaryModel) {
-      setCompareModel('none');
-    }
-  }, [externalPrimaryModel, compareModel]);
+  // Ohne eigene Wahl: extern gesetztes Modell, sonst das stärkste (abgeleitet, kein Effect)
+  const primaryModel = externalPrimaryModel || internalPrimary || availableModels[0] || '';
+  // Extern gewähltes Modell nicht gleichzeitig als Vergleich zeigen
+  const compareModel = externalPrimaryModel && compareChoice === externalPrimaryModel ? 'none' : compareChoice;
 
   // -------- CHART-DATA (long → pivot) --------------------------------------
   const chartData = useMemo(() => {
@@ -240,7 +233,7 @@ export default function AiTrafficModelTrendChart({
               ))}
             </select>
             <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-faint group-hover:text-purple-500 transition-colors">
-              <Filter size={11} />
+              <Funnel size={11} />
             </div>
           </div>
 
@@ -251,7 +244,7 @@ export default function AiTrafficModelTrendChart({
             </div>
             <select
               value={compareModel}
-              onChange={(e) => setCompareModel(e.target.value)}
+              onChange={(e) => setCompareChoice(e.target.value)}
               className="appearance-none bg-surface border border-border text-secondary text-xs rounded-md focus:ring-purple-500 focus:border-purple-500 block w-full pl-7 pr-7 py-1.5 cursor-pointer transition-colors"
             >
               <option value="none">Kein Vergleich</option>

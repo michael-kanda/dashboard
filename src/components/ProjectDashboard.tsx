@@ -1,7 +1,7 @@
 // src/components/ProjectDashboard.tsx
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ActiveKpi } from '@/lib/dashboard-shared';
 import GlobalHeader from '@/components/GlobalHeader';
@@ -81,9 +81,12 @@ export default function ProjectDashboard({
     semrushTrackingId02,
   ]);
 
-  useEffect(() => {
+  // Neue Daten, neuer Zeitraum oder Ladestand: Hinweis „wird aktualisiert“ beim Rendern beenden
+  const [updateSource, setUpdateSource] = useState({ dateRange, snapshotData, isLoading });
+  if (updateSource.dateRange !== dateRange || updateSource.snapshotData !== snapshotData || updateSource.isLoading !== isLoading) {
+    setUpdateSource({ dateRange, snapshotData, isLoading });
     setIsUpdating(false);
-  }, [dateRange, snapshotData, isLoading]);
+  }
 
   const handleDateRangeChange = (range: ProjectDashboardProps['dateRange']) => {
     if (range === dateRange) return;

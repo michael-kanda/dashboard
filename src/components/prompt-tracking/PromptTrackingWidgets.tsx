@@ -3,10 +3,6 @@
 // Präsentations-Komponenten der Prompt-Tracking-Card (ohne eigenen State).
 
 import React from 'react';
-import {
-  Sparkles, ExternalLink, Info, TrendingUp, TrendingDown, Minus, MapPin,
-  MessageCircleQuestionMark,
-} from 'lucide-react';
 import type {
   PromptQueryData,
   PromptTrackingShareBucket,
@@ -14,6 +10,16 @@ import type {
   QuestionTypeDistribution,
 } from '@/lib/dashboard-shared';
 import { QUESTION_TYPE_LABELS, type QuestionType } from '@/lib/prompt-tracking/query-classifier';
+import {
+  BoxArrowUpRight,
+  ChatSquareText,
+  Dash,
+  GeoAltFill,
+  GraphDownArrow,
+  GraphUpArrow,
+  InfoCircle,
+  Stars,
+} from 'react-bootstrap-icons';
 
 // ════════════════════════════════════════════════════════════════════
 // ClassificationRow
@@ -44,10 +50,10 @@ export function ClassificationRow({
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
       <div className="rounded-md bg-surface-secondary p-3">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted mb-1">
-          <Sparkles className="w-3.5 h-3.5" />
+          <Stars className="w-3.5 h-3.5" />
           <span>Brand-Impressions</span>
           <span title={sourceTooltip} className="cursor-help ml-auto">
-            <Info className="w-3 h-3 opacity-60" />
+            <InfoCircle className="w-3 h-3 opacity-60" />
           </span>
         </div>
         <div className="text-base font-semibold tabular-nums text-heading">
@@ -64,13 +70,13 @@ export function ClassificationRow({
 
       <div className="rounded-md bg-surface-secondary p-3">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted mb-1">
-          <MapPin className="w-3.5 h-3.5" />
+          <GeoAltFill className="w-3.5 h-3.5" />
           <span>Geo-Impressions</span>
           <span
             title='Anteil der Prompt-Impressions mit Stadt-, Bundesland- oder Lokalbezug.'
             className="cursor-help ml-auto"
           >
-            <Info className="w-3 h-3 opacity-60" />
+            <InfoCircle className="w-3 h-3 opacity-60" />
           </span>
         </div>
         <div className="text-base font-semibold tabular-nums text-heading">
@@ -85,13 +91,13 @@ export function ClassificationRow({
 
       <div className="rounded-md bg-surface-secondary p-3">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted mb-1">
-          <MessageCircleQuestionMark className="w-3.5 h-3.5" />
+          <ChatSquareText className="w-3.5 h-3.5" />
           <span>Dominanter Frage-Typ</span>
           <span
             title="Welcher Frage-Typ in deinen Long-Tail-Queries dominiert."
             className="cursor-help ml-auto"
           >
-            <Info className="w-3 h-3 opacity-60" />
+            <InfoCircle className="w-3 h-3 opacity-60" />
           </span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -148,13 +154,13 @@ export function ShareTrendChart({ trend }: { trend: PromptTrackingShareBucket[] 
     <div className="mb-4 rounded-md bg-surface-secondary p-3">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
-          <Info className="w-3 h-3" />
+          <InfoCircle className="w-3 h-3" />
           Anteil prompt-Queries über Zeit
         </div>
         <div className="flex items-center gap-1 text-xs">
-          {direction === 'up' && <><TrendingUp className="w-3 h-3 text-success" /><span className="text-success font-medium">steigend</span></>}
-          {direction === 'down' && <><TrendingDown className="w-3 h-3 text-danger" /><span className="text-danger font-medium">fallend</span></>}
-          {direction === 'flat' && <><Minus className="w-3 h-3 text-muted" /><span className="text-muted">stabil</span></>}
+          {direction === 'up' && <><GraphUpArrow className="w-3 h-3 text-success" /><span className="text-success font-medium">steigend</span></>}
+          {direction === 'down' && <><GraphDownArrow className="w-3 h-3 text-danger" /><span className="text-danger font-medium">fallend</span></>}
+          {direction === 'flat' && <><Dash className="w-3 h-3 text-muted" /><span className="text-muted">stabil</span></>}
         </div>
       </div>
       <div className="flex items-end gap-1 h-20">
@@ -193,7 +199,7 @@ export function WordCountHistogram({ buckets }: { buckets: PromptWordCountBucket
   return (
     <div className="mb-4 rounded-md bg-surface-secondary p-3">
       <div className="flex items-center gap-1.5 mb-2 text-xs font-medium text-muted">
-        <Info className="w-3 h-3" />
+        <InfoCircle className="w-3 h-3" />
         Wortzahl-Verteilung
       </div>
       <div className="space-y-1.5">
@@ -221,12 +227,12 @@ export function KpiTile({ label, value, sub, delta, deltaSuffix = '', tooltip, h
     <div className={`rounded-lg border bg-surface p-3 relative ${highlight ? 'border-purple-300 ring-1 ring-purple-200' : 'border-border'}`}>
       <div className="flex items-center gap-1 text-xs text-muted">
         <span>{label}</span>
-        {tooltip && <span title={tooltip} className="cursor-help"><Info className="w-3 h-3 opacity-60" /></span>}
+        {tooltip && <span title={tooltip} className="cursor-help"><InfoCircle className="w-3 h-3 opacity-60" /></span>}
       </div>
       <div className="widget-metric-sm mt-0.5 text-heading">{value}</div>
       {delta !== undefined && (
         <div className={`text-12 mt-0.5 tabular-nums flex items-center gap-0.5 ${delta > 0 ? 'text-success' : delta < 0 ? 'text-danger' : 'text-muted'}`}>
-          {delta > 0 ? <TrendingUp className="w-3 h-3" /> : delta < 0 ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+          {delta > 0 ? <GraphUpArrow className="w-3 h-3" /> : delta < 0 ? <GraphDownArrow className="w-3 h-3" /> : <Dash className="w-3 h-3" />}
           {delta > 0 ? '+' : ''}{delta.toFixed(1)}{deltaSuffix} vs. Vorperiode
         </div>
       )}
@@ -241,7 +247,7 @@ export function PromptRow({ q }: { q: PromptQueryData }) {
     <tr className="border-b border-border-subtle hover:bg-surface-tertiary transition">
       <td className="px-2 py-2 max-w-[380px]">
         <div className="flex items-center gap-1.5">
-          {q.hasGeoReference && <MapPin className="w-3 h-3 text-success shrink-0" aria-label="Geo-Bezug" />}
+          {q.hasGeoReference && <GeoAltFill className="w-3 h-3 text-success shrink-0" aria-label="Geo-Bezug" />}
           <span className="truncate text-body" title={q.query}>{q.query}</span>
         </div>
       </td>
@@ -265,7 +271,7 @@ export function PromptRow({ q }: { q: PromptQueryData }) {
       <td className="px-2 py-2">
         {q.url && (
           <a href={q.url} target="_blank" rel="noopener noreferrer" className="text-muted hover:text-heading" title={q.url}>
-            <ExternalLink className="w-3.5 h-3.5" />
+            <BoxArrowUpRight className="w-3.5 h-3.5" />
           </a>
         )}
       </td>

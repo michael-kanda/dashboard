@@ -1,7 +1,7 @@
 // src/app/dashboard/freigabe/page.tsx
 'use client';
 
-import { useState, useEffect, useMemo, useRef, ReactNode, useCallback, type JSX } from 'react';
+import { useState, useEffect, useMemo, ReactNode, useCallback, type JSX } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import DateRangeSelector, { type DateRangeOption } from '@/components/DateRangeSelector';
@@ -75,6 +75,16 @@ const formatDateOnly = (dateString?: string | null) => {
   return new Date(dateString).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
+async function fetchUserLandingpages(userId: string): Promise<{ data: Landingpage[] } | { error: string }> {
+  try {
+    const response = await fetch(`/api/users/${userId}/landingpages`);
+    if (!response.ok) throw new Error('API-Fehler');
+    return { data: (await response.json()) as Landingpage[] };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : 'Fehler' };
+  }
+}
+
 export default function FreigabePage() {
   const { data: session, status: authStatus } = useSession();
   const router = useRouter();
@@ -90,34 +100,29 @@ export default function FreigabePage() {
   const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Spinner nur beim ersten Laden; danach im Hintergrund aktualisieren.
-  // (Früher hingen landingpages.length und message in den Abhängigkeiten: Nach dem ersten
-  // Laden entstand dadurch eine neue Funktion, und der Effect lud die Liste ein zweites Mal.)
-  const hasLoadedRef = useRef(false);
+  // Spinner nur beim ersten Laden (Anfangszustand), danach im Hintergrund aktualisieren.
+  // Laden (fetchUserLandingpages, ohne State) und Übernehmen getrennt: Der Effect setzt keinen State direkt.
   const userId = session?.user?.id;
+  const applyLandingpages = useCallback((result: { data: Landingpage[] } | { error: string }) => {
+    if ('error' in result) {
+      setMessage(result.error);
+    } else {
+      setLandingpages(result.data);
+      setMessage((current) => (current.startsWith('Starte') ? '' : current));
+    }
+    setIsLoading(false);
+  }, []);
+
   const loadLandingpages = useCallback(async () => {
     if (!userId) return;
-    if (!hasLoadedRef.current) setIsLoading(true);
-
-    try {
-      const response = await fetch(`/api/users/${userId}/landingpages`);
-      if (!response.ok) throw new Error('API-Fehler');
-      const data: Landingpage[] = await response.json();
-      setLandingpages(data);
-      hasLoadedRef.current = true;
-      setMessage((current) => (current.startsWith('Starte') ? '' : current));
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Fehler');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [userId]);
+    applyLandingpages(await fetchUserLandingpages(userId));
+  }, [userId, applyLandingpages]);
 
   useEffect(() => {
-    if (authStatus === 'authenticated' && session?.user?.id) {
-      loadLandingpages();
+    if (authStatus === 'authenticated' && userId) {
+      void fetchUserLandingpages(userId).then(applyLandingpages);
     }
-  }, [authStatus, session?.user?.id, loadLandingpages]);
+  }, [authStatus, userId, applyLandingpages]);
 
   const filteredPages = useMemo(
     () => (filterStatus === 'alle' ? landingpages : landingpages.filter(lp => lp.status === filterStatus)),

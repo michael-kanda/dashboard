@@ -1,16 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Database,
-  FileText,
-  History,
-  RefreshCw,
-  Sparkles,
-} from 'lucide-react';
 import { toast } from 'sonner';
 import ContentContextPanel from './ContentContextPanel';
 import ContentDraftPanel from './ContentDraftPanel';
@@ -23,6 +13,16 @@ import type {
   InternalLinkCandidate,
 } from '@/lib/content-studio/types';
 import { Spinner } from '@/components/ui/Spinner';
+import {
+  ArrowClockwise,
+  ArrowLeft,
+  ArrowRight,
+  Book,
+  ClockHistory,
+  Database,
+  FileText,
+  Stars,
+} from 'react-bootstrap-icons';
 
 type Project = {
   id: string;
@@ -86,7 +86,9 @@ export default function ContentStudio() {
   const [selectedLinks, setSelectedLinks] = useState<InternalLinkCandidate[]>([]);
   const [outline, setOutline] = useState<ContentOutline | null>(null);
   const [draft, setDraft] = useState('');
-  const [versions, setVersions] = useState<SavedVersion[]>([]);
+  // Versionen gehören zu einem Projekt; bei anderem Projekt gilt die Liste als leer (abgeleitet, kein Effect).
+  const [versionState, setVersionState] = useState<{ projectId: string; versions: SavedVersion[] }>({ projectId: '', versions: [] });
+  const versions = versionState.projectId && versionState.projectId === brief.projectId ? versionState.versions : [];
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadingContext, setLoadingContext] = useState(false);
   const [generatingOutline, setGeneratingOutline] = useState(false);
@@ -116,16 +118,14 @@ export default function ContentStudio() {
   }, []);
 
   useEffect(() => {
-    if (!brief.projectId) {
-      setVersions([]);
-      return;
-    }
+    const projectId = brief.projectId;
+    if (!projectId) return;
     const loadVersions = async () => {
       try {
-        const response = await fetch(`/api/admin/content-studio/save?projectId=${brief.projectId}`);
+        const response = await fetch(`/api/admin/content-studio/save?projectId=${projectId}`);
         if (!response.ok) return;
         const data = await response.json();
-        setVersions(data.versions || []);
+        setVersionState({ projectId, versions: data.versions || [] });
       } catch (error) {
         console.error('[Content Studio] Versionen:', error);
       }
@@ -279,14 +279,14 @@ export default function ContentStudio() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Entwurf konnte nicht gespeichert werden.');
-      setVersions((current) => [{
+      setVersionState((current) => ({ projectId: brief.projectId, versions: [{
         id: data.version.id,
         inputs: { contentType: brief.contentType, targetUrl: brief.targetUrl, outline, internalLinks: selectedLinks },
         contentBrief: brief,
         resultText: draft,
         dataSources: context.dataSources,
         createdAt: data.version.createdAt,
-      }, ...current].slice(0, 20));
+      }, ...(current.projectId === brief.projectId ? current.versions : [])].slice(0, 20) }));
       toast.success('Entwurf im Redaktionsplan gespeichert.');
     } catch (error) {
       toast.error(errorMessage(error, 'Speichern fehlgeschlagen.'));
@@ -358,7 +358,7 @@ export default function ContentStudio() {
                 <div>
                   <span className="mb-1.5 block text-xs font-semibold text-secondary">Inhaltstyp</span>
                   <div className="grid grid-cols-2 rounded border border-border p-1">
-                    {([['landingpage', 'Landingpage', FileText], ['article', 'Artikel', BookOpen]] as const).map(([value, label, Icon]) => (
+                    {([['landingpage', 'Landingpage', FileText], ['article', 'Artikel', Book]] as const).map(([value, label, Icon]) => (
                       <button key={value} type="button" onClick={() => updateBrief('contentType', value)} className={`flex h-9 items-center justify-center gap-2 rounded text-xs font-semibold ${brief.contentType === value ? 'bg-accent-solid text-white' : 'text-secondary hover:bg-surface-secondary'}`}><Icon size={15} /> {label}</button>
                     ))}
                   </div>
@@ -427,7 +427,7 @@ export default function ContentStudio() {
             </section>
 
             <aside className="rounded-lg bg-surface p-5">
-              <div className="flex items-center gap-2"><History size={17} className="text-muted" /><h2 className="text-sm font-semibold text-heading">Versionen</h2></div>
+              <div className="flex items-center gap-2"><ClockHistory size={17} className="text-muted" /><h2 className="text-sm font-semibold text-heading">Versionen</h2></div>
               <p className="mt-1 text-xs text-muted">Gespeicherte Entwürfe dieses Projekts</p>
               <div className="mt-4 max-h-[620px] space-y-2 overflow-auto">
                 {versions.length > 0 ? versions.map((version) => (
@@ -447,7 +447,7 @@ export default function ContentStudio() {
             <ContentContextPanel context={context} selectedLinks={selectedLinks} onSelectedLinksChange={setSelectedLinks} />
             <div className="mt-5 flex justify-between">
               <button type="button" onClick={() => setStep('setup')} className="inline-flex items-center gap-2 rounded border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-heading"><ArrowLeft size={16} /> Setup</button>
-              <button type="button" onClick={generateOutline} disabled={generatingOutline} className="inline-flex items-center gap-2 rounded bg-accent-solid px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-solid disabled:opacity-50">{generatingOutline ? <Spinner size={16} className="" /> : <Sparkles size={16} />} Gliederung erstellen</button>
+              <button type="button" onClick={generateOutline} disabled={generatingOutline} className="inline-flex items-center gap-2 rounded bg-accent-solid px-5 py-2.5 text-sm font-semibold text-white hover:bg-accent-solid disabled:opacity-50">{generatingOutline ? <Spinner size={16} className="" /> : <Stars size={16} />} Gliederung erstellen</button>
             </div>
           </>
         )}
@@ -467,7 +467,7 @@ export default function ContentStudio() {
             <ContentDraftPanel draft={draft} brief={brief} outline={outline} selectedLinks={selectedLinks} saving={saving} onDraftChange={setDraft} onSave={saveDraft} />
             <div className="mt-5 flex flex-wrap justify-between gap-3">
               <button type="button" onClick={() => setStep('outline')} className="inline-flex items-center gap-2 rounded border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-heading"><ArrowLeft size={16} /> Gliederung</button>
-              {context && <button type="button" onClick={generateDraft} disabled={generatingDraft} className="inline-flex items-center gap-2 rounded border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-heading"><RefreshCw size={15} /> Neu generieren</button>}
+              {context && <button type="button" onClick={generateDraft} disabled={generatingDraft} className="inline-flex items-center gap-2 rounded border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-heading"><ArrowClockwise size={15} /> Neu generieren</button>}
             </div>
           </>
         )}
