@@ -7,6 +7,10 @@ import type { ProjectDashboardViewModel } from './view-model';
 import ProjectTimelineWidget from '@/components/ProjectTimelineWidget';
 import AiAnalysisWidget from '@/components/AiAnalysisWidget';
 import LocalSeoMapWidget from '@/components/LocalSeoMapWidget';
+import ChartEventsPanel from './ChartEventsPanel';
+import ProjectGoalsWidget from './ProjectGoalsWidget';
+import type { ProjectEvent } from '@/lib/project-events';
+import type { GoalView } from '@/lib/project-goals';
 import {
   GoogleGenAiVisibilityCard,
   KpiTrendChart,
@@ -25,6 +29,10 @@ interface DashboardOverviewWidgetsProps {
   activeKpi: ActiveKpi;
   onActiveKpiChange: (kpi: ActiveKpi) => void;
   chartRef: RefObject<HTMLDivElement | null>;
+  events?: ProjectEvent[];
+  goals?: GoalView[];
+  canEditEvents?: boolean;
+  canEditGoals?: boolean;
 }
 
 export default function DashboardOverviewWidgets({
@@ -39,6 +47,10 @@ export default function DashboardOverviewWidgets({
   activeKpi,
   onActiveKpiChange,
   chartRef,
+  events = [],
+  goals = [],
+  canEditEvents = false,
+  canEditGoals = false,
 }: DashboardOverviewWidgetsProps) {
   return (
     <>
@@ -78,6 +90,8 @@ export default function DashboardOverviewWidgets({
         </div>
       )}
 
+      <ProjectGoalsWidget projectId={projectId} goals={goals} canEdit={canEditGoals} />
+
       {model.canShow('trend') && (
         <div id="section-verlauf" className="mt-8 scroll-mt-20 print-trend-chart" ref={chartRef}>
           <KpiTrendChart
@@ -89,7 +103,9 @@ export default function DashboardOverviewWidgets({
             kpiKeys={model.trendKpis}
             webSourceLabel={model.analyticsSource === 'vercel' ? 'Vercel' : undefined}
             comparison={model.comparison}
+            events={events}
           />
+          <ChartEventsPanel projectId={projectId} events={events} canEdit={canEditEvents} />
         </div>
       )}
 

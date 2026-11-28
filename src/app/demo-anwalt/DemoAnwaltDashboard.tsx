@@ -7,6 +7,7 @@ import type { DateRangeOption } from '@/components/DateRangeSelector';
 import { AiTrafficExtendedDemoContext } from '@/hooks/useAiTrafficExtended';
 import { demoAiTrafficExtended } from './demo-extras';
 import { demoData } from './demo-dashboard-data';
+import { demoEvents, demoGoals } from './demo-goals-events';
 
 export default function DemoAnwaltDashboard() {
   const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
@@ -39,6 +40,8 @@ export default function DemoAnwaltDashboard() {
         dashboardInfoText="Demo-Hinweis: Diese öffentliche Ansicht verwendet ausschließlich fiktive Werte für eine Rechtsanwaltskanzlei. Es werden keine echten Kunden- oder Google-Daten geladen. DataMax beantwortet in der Testversion bis zu 5 Fragen zu diesen Beispieldaten. Fragen zur Demo: michael@designare.at"
         dataMaxEnabled
         isDemo
+        events={demoEvents}
+        goals={demoGoals}
       />
     </AiTrafficExtendedDemoContext.Provider>
   );

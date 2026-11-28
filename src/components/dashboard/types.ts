@@ -5,6 +5,8 @@ import type {
 } from '@/lib/dashboard-shared';
 import type { ProjectIndexingStatus } from '@/lib/indexing-status';
 import type { DashboardWidgetVisibility } from '@/lib/dashboard-widget-visibility';
+import type { ProjectEvent } from '@/lib/project-events';
+import type { GoalView } from '@/lib/project-goals';
 
 export interface ProjectDashboardProps {
   data: ProjectDashboardData;
@@ -36,4 +38,8 @@ export interface ProjectDashboardProps {
   /** Öffentliche Demo: DataMax als Testversion mit 5 Fragen, keine KI-Knöpfe, die ein Projekt brauchen. */
   isDemo?: boolean;
   indexingStatus?: ProjectIndexingStatus;
+  /** Markierungen im Verlauf (Relaunch, Kampagnenstart …). */
+  events?: ProjectEvent[];
+  /** Ziele pro Projekt mit Fortschritt (30-Tage-Werte). */
+  goals?: GoalView[];
 }

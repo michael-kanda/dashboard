@@ -214,12 +214,22 @@ export default function DatenschutzPage() {
               Nachricht an Brevo übermittelt.
             </li>
             <li>
+              <strong>Markierungen, Ziele und Warnungen:</strong> Markierungen
+              im Verlaufsdiagramm (z.B. „Relaunch“) und Ziele speichern wir mit
+              Datum und dem Konto, das sie angelegt hat, solange das Projekt
+              besteht. Montags prüfen wir die Kennzahlen des Projekts automatisch
+              auf deutliche Einbrüche; Warnungen gehen per E-Mail (über Brevo)
+              nur an die zuständigen Betreuer und enthalten Domain und
+              zusammengefasste Kennzahlen.
+            </li>
+            <li>
               <strong>Monatsbericht per E-Mail:</strong> Ist er für ein Projekt
               eingeschaltet, senden wir am 1. jedes Monats die wichtigsten
               Kennzahlen der letzten 30 Tage an die Login-Adresse des Projekts
               und als Kopie an die zugewiesenen Betreuer. Eine kurze
               Einordnung schreibt DataMax; dafür gehen nur die
-              zusammengefassten Kennzahlen und die Domain an Google Gemini.
+              zusammengefassten Kennzahlen, vereinbarte Ziele und die Domain an
+              Google Gemini.
               Über den Link in jeder E-Mail können Sie sich abmelden; wir
               speichern dann nur einen nicht umkehrbaren Hashwert Ihrer
               Adresse, damit Sie keine weiteren Berichte erhalten. Den Bericht
