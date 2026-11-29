@@ -185,7 +185,7 @@ const FAQ = [
       },
       {
         q: 'Kann ich DataPeak vorher ansehen?',
-        a: 'Ja. Die Demo zeigt das echte DataPeak mit einer erfundenen Kanzlei als Beispiel, ohne Anmeldung. DataMax können Sie dort mit bis zu fünf Fragen ausprobieren.',
+        a: 'Ja. Die Demo zeigt das DataPeak-Dashboard mit einer erfundenen Kanzlei als Beispiel, ohne Anmeldung. DataMax können Sie dort mit bis zu fünf Fragen ausprobieren.',
       },
     ],
   },
