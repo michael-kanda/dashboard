@@ -67,6 +67,8 @@ const publicRoutes = new Set([
   // Kontaktformular der Landingpage: bewusst öffentlich, geschützt durch
   // Honeypot, Mindest-Ausfüllzeit und Begrenzung pro IP und Tag.
   'src/app/api/zugang-anfragen/route.ts',
+  // Sternebewertung im Footer: bewusst öffentlich, eine Stimme pro IP-Hash, Tagesobergrenze (src/lib/site-rating.ts)
+  'src/app/api/bewertung/route.ts',
   // Öffentliche Demo: ohne Anmeldung, begrenzt über demo_chat_usage (src/lib/demo-chat-quota.ts)
   'src/app/api/ai/demo-chat/route.ts',
   // „Passwort vergessen?“: gleiche Antwort für jede Adresse, begrenzt pro E-Mail und IP

@@ -26,10 +26,11 @@ import DashboardTour from '@/components/marketing/DashboardTour';
 import DataMaxChatPreview from '@/components/marketing/DataMaxChatPreview';
 import ProductPreview from '@/components/marketing/ProductPreview';
 import { MARKETING_ORIGIN, appOriginFor } from '@/lib/site-hosts';
+import { getRatingSummary, type RatingSummary } from '@/lib/site-rating';
 
 const PAGE_TITLE = 'DataPeak – SEO- und KI-Sichtbarkeit in einem Dashboard';
 const PAGE_DESCRIPTION =
-  'DataPeak bündelt Search Console, Analytics, Google Ads und KI-Traffic aus ChatGPT & Co. in einem Dashboard. Der KI-Assistent DataMax erklärt die Zahlen in Klartext.';
+  'DataPeak bündelt Search Console, Analytics, Google Ads und KI-Traffic aus ChatGPT & Co. in einem Dashboard. DataMax erklärt die Zahlen in Klartext.';
 const OG_IMAGE = `${MARKETING_ORIGIN}/og-datapeak.png`;
 
 export const metadata: Metadata = {
@@ -191,8 +192,8 @@ const FAQ = [
   },
 ];
 
-// Strukturierte Daten für Suchmaschinen: Organisation, Website, Software und FAQ.
-const STRUCTURED_DATA = {
+// Strukturierte Daten für Suchmaschinen: Organisation, Website, Software (mit den Sternen aus dem Footer) und FAQ.
+const buildStructuredData = (rating: RatingSummary | null) => ({
   '@context': 'https://schema.org',
   '@graph': [
     {
@@ -214,7 +215,10 @@ const STRUCTURED_DATA = {
     },
     {
       '@type': 'SoftwareApplication',
+      '@id': `${MARKETING_ORIGIN}/#software`,
       name: 'DataPeak',
+      image: OG_IMAGE,
+      screenshot: OG_IMAGE,
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web',
       url: `${MARKETING_ORIGIN}/`,
@@ -222,6 +226,15 @@ const STRUCTURED_DATA = {
       inLanguage: 'de-AT',
       publisher: { '@id': `${MARKETING_ORIGIN}/#organization` },
       featureList: FEATURES.map((feature) => feature.title.replace(/\.$/, '')),
+      ...(rating && {
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: rating.average,
+          ratingCount: rating.count,
+          bestRating: 5,
+          worstRating: 1,
+        },
+      }),
     },
     {
       '@type': 'FAQPage',
@@ -232,7 +245,7 @@ const STRUCTURED_DATA = {
       })),
     },
   ],
-};
+});
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -256,12 +269,13 @@ function SectionHeading({ eyebrow, title, lead }: { eyebrow: string; title: stri
 export default async function LandingPage() {
   const appOrigin = appOriginFor((await headers()).get('host'));
   const demoHref = `${appOrigin}/demo-anwalt`;
+  const structuredData = buildStructuredData(await getRatingSummary());
 
   return (
     <div className="text-body">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
       />
       {/* ── Hero ─────────────────────────────────────────── */}
       <section className="mx-auto grid max-w-[1120px] items-center gap-12 px-4 pb-20 pt-14 sm:px-6 md:pt-20 lg:grid-cols-[1fr_1.05fr]">
