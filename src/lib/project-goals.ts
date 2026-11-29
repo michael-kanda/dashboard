@@ -48,7 +48,8 @@ export function goalLabel(goal: Pick<StoredGoal, 'metric' | 'baselineValue' | 't
   const metric = GOAL_METRIC_LABELS[goal.metric];
   if (goal.baselineValue > 0) {
     const percent = ((goal.targetValue - goal.baselineValue) / goal.baselineValue) * 100;
-    return `${percent >= 0 ? '+' : '−'}${percentFormat.format(Math.abs(percent))} % ${metric} bis ${due}`;
+    // Geschütztes Leerzeichen vor %, damit „+15 %“ nie umbricht
+    return `${percent >= 0 ? '+' : '−'}${percentFormat.format(Math.abs(percent))}\u00a0% ${metric} bis ${due}`;
   }
   return `${percentFormat.format(goal.targetValue)} ${metric} bis ${due}`;
 }

@@ -100,7 +100,7 @@ const FEATURES = [
   { icon: ListCheck, title: 'Indexierungsstatus.', text: 'Welche Seiten Google kennt und wo es hakt.' },
   { icon: FileEarmarkBarGraphFill, title: 'PDF-Bericht.', text: 'Eine saubere Zusammenfassung auf Knopfdruck.' },
   { icon: EnvelopePaperFill, title: 'Monatsbericht per E-Mail.', text: 'Am 1. jedes Monats die wichtigsten Zahlen, kurz eingeordnet von DataMax.' },
-  { icon: Bullseye, title: 'Ziele mit Fortschritt.', text: 'Etwa +15 % Klicks bis Juni, mit Balken und Status im Dashboard.' },
+  { icon: Bullseye, title: 'Ziele mit Fortschritt.', text: 'Etwa +15 % Klicks bis Juni, mit Balken und Status im Dashboard.' },
   { icon: FlagFill, title: 'Markierungen im Verlauf.', text: 'Relaunch, Kampagne oder Messe als Linie im Diagramm.' },
   { icon: CalendarRange, title: 'Vergleich mit dem Vorjahr.', text: 'Dieselben Kalendertage ein Jahr zuvor, mit Vorjahreslinie im Verlauf.' },
 ];
@@ -152,7 +152,7 @@ const FAQ = [
       },
       {
         q: 'Kann ich Ziele festlegen?',
-        a: 'Ja, gemeinsam mit uns. Ziele wie „+15 % Klicks bis Juni“ zeigt das Dashboard mit Fortschrittsbalken, der Monatsbericht greift sie auf. Eigene Ereignisse wie einen Relaunch oder eine Kampagne tragen Sie selbst als Markierung im Verlauf ein.',
+        a: 'Ja, gemeinsam mit uns. Ziele wie „+15 % Klicks bis Juni“ zeigt das Dashboard mit Fortschrittsbalken, der Monatsbericht greift sie auf. Eigene Ereignisse wie einen Relaunch oder eine Kampagne tragen Sie selbst als Markierung im Verlauf ein.',
       },
       {
         q: 'Wer merkt, wenn die Zahlen einbrechen?',
