@@ -50,7 +50,7 @@ export default function ClosingCta({ demoHref }: { demoHref: string }) {
           </p>
           <h2 className="text-[calc(clamp(30px,4.2vw,44px)*var(--dp-fs-heading))] font-bold leading-[1.08] tracking-[-0.025em] text-heading">Sehen Sie selbst.</h2>
           <p className="mt-4 max-w-[440px] text-17 leading-[1.55] text-body">
-            Die Demo zeigt das echte DataPeak mit Beispieldaten, ohne Anmeldung. Für Ihr eigenes Projekt fragen Sie einfach einen Zugang an.
+            Die Demo zeigt das DataPeak-Dashboard mit Beispieldaten, ohne Anmeldung. Für Ihr eigenes Projekt fragen Sie einfach einen Zugang an.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a

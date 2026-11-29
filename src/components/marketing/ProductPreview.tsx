@@ -222,7 +222,7 @@ export default function ProductPreview() {
         </div>
       </div>
       <figcaption className="mt-3 text-13 leading-[1.5] text-muted">
-        Beispieldaten einer erfundenen Kanzlei. In der Demo sehen Sie das echte DataPeak.
+        Beispieldaten einer erfundenen Kanzlei. In der Demo sehen Sie das DataPeak-Dashboard.
       </figcaption>
     </figure>
   );
