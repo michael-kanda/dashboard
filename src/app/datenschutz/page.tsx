@@ -196,6 +196,19 @@ export default function DatenschutzPage() {
               gespeicherten Anfragen werden nach 180 Tagen gelöscht.
             </li>
             <li>
+              <strong>Sternebewertung (www.datapeak.at):</strong> Im Footer
+              können Sie DataPeak mit 1 bis 5 Sternen bewerten. Wir speichern
+              die Sternezahl und, damit jede Person nur einmal zählt, einen nicht
+              umkehrbaren Hashwert Ihrer IP-Adresse, nicht die IP-Adresse selbst
+              (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO, berechtigtes
+              Interesse an einer unverfälschten Bewertung). Nach 90 Tagen
+              ersetzen wir den Hashwert durch eine Zufallskennung; danach bleibt
+              nur die Sternezahl ohne Bezug zu Ihnen. Der Durchschnitt aller
+              Bewertungen wird auf der Seite und in den strukturierten Daten für
+              Suchmaschinen angezeigt. Ihre eigene Wahl merkt sich nur Ihr
+              Browser (lokaler Speicher), es wird kein Cookie gesetzt.
+            </li>
+            <li>
               <strong>Vercel Web Analytics (nur www.datapeak.at):</strong> Auf
               der öffentlichen Startseite messen wir mit Vercel Web Analytics
               anonymisiert, wie oft Seiten aufgerufen werden und woher Besucher

@@ -1,17 +1,17 @@
 // src/components/marketing/MarketingFooter.tsx
-// Zentrierter Footer: Logo, Links, Darstellung, Copyright mit Impressum und Datenschutz.
-import { headers } from 'next/headers';
+// Zentrierter Footer: Logo, Links, Darstellung und Bewertung, Copyright mit Impressum und Datenschutz.
 import { FooterLine } from '@/components/layout/Footer';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
-import { appOriginFor } from '@/lib/site-hosts';
+import { getRatingSummary } from '@/lib/site-rating';
 import DataPeakLogo from './DataPeakLogo';
 import { MARKETING_NAV } from './nav';
+import SiteRating from './SiteRating';
 
 const linkClass = 'dp-underline text-14 text-body hover:text-heading focus-visible:outline-none';
 
 export default async function MarketingFooter() {
-  const appOrigin = appOriginFor((await headers()).get('host'));
+  const ratingSummary = await getRatingSummary();
 
   return (
     <footer className="border-t border-border-subtle">
@@ -21,10 +21,12 @@ export default async function MarketingFooter() {
           {MARKETING_NAV.map((item) => (
             <a key={item.id} href={`/#${item.id}`} className={linkClass}>{item.label}</a>
           ))}
-          <a href={`${appOrigin}/demo-anwalt`} target="_blank" rel="noopener" className={linkClass}>Demo</a>
           <a href={HANDBOOK_PATH} download={HANDBOOK_FILENAME} className={linkClass}>Handbuch</a>
         </nav>
-        <ThemeSwitch />
+        <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
+          <ThemeSwitch />
+          <SiteRating initialSummary={ratingSummary} />
+        </div>
         <FooterLine className="text-center" />
       </div>
     </footer>
