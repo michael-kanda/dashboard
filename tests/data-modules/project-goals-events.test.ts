@@ -9,7 +9,7 @@ const goal: StoredGoal = {
 };
 
 test('Ziel-Beschriftung: Prozent bei Startwert, sonst absolut', () => {
-  assert.equal(goalLabel(goal), '+15 % Klicks bis Juni 2026');
+  assert.equal(goalLabel(goal), '+15\u00a0% Klicks bis Juni 2026');
   assert.equal(goalLabel({ ...goal, metric: 'conversions', baselineValue: 0, targetValue: 120 }), '120 Conversions bis Juni 2026');
   assert.equal(targetFromPercent(1000, 15), 1150);
 });
