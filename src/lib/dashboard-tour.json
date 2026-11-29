@@ -1,23 +1,39 @@
 [
   {
     "id": "ueberblick",
-    "sectionIds": ["section-kpis"],
+    "sectionIds": [
+      "section-kpis"
+    ],
     "label": "Überblick",
     "title": "Kennzahlen im Überblick",
     "text": "Acht Zahlen aus der Google-Suche und Google Analytics, jeweils mit dem Wert aus dem gleich langen Zeitraum davor.",
     "honest": "Analytics zählt nur Besucher, die dem Cookie-Banner zustimmen. Die Besucherzahlen sind deshalb meist niedriger als in Wirklichkeit."
   },
   {
+    "id": "ziele",
+    "sectionIds": [
+      "section-goals"
+    ],
+    "label": "Ziele",
+    "title": "Ziele",
+    "text": "Vereinbarte Ziele wie „+15 % Klicks bis Juni“ mit Fortschrittsbalken und Status. Gemessen wird an den letzten 30 Tagen, verglichen mit dem Wert beim Festlegen.",
+    "honest": "Ziele legen wir gemeinsam mit Ihnen fest. Ob ein Ziel erreicht wird, hängt auch von Saison und Wettbewerb ab, nicht nur von Maßnahmen auf der Website."
+  },
+  {
     "id": "verlauf",
-    "sectionIds": ["section-verlauf"],
+    "sectionIds": [
+      "section-verlauf"
+    ],
     "label": "Verlauf",
     "title": "Verlauf und Analyse",
-    "text": "Eine Kennzahl Tag für Tag, auf Wunsch mit einer zweiten zum Vergleich. Beim Darüberfahren zeigt jeder Tag Wetter und Feiertage.",
+    "text": "Eine Kennzahl Tag für Tag, auf Wunsch mit einer zweiten oder dem Vorjahr zum Vergleich. Beim Darüberfahren zeigt jeder Tag Wetter und Feiertage, eigene Markierungen wie ein Relaunch erscheinen als Linie.",
     "honest": "Das Wetter stammt für .at-Adressen aus Wien, sonst aus Berlin, nicht von Ihrem Standort."
   },
   {
     "id": "lokal",
-    "sectionIds": ["section-local-seo"],
+    "sectionIds": [
+      "section-local-seo"
+    ],
     "label": "Lokale Sichtbarkeit",
     "title": "Lokale Sichtbarkeit",
     "text": "Ihre Standorte auf einer Karte, mit Zahlen aus Suche und Analytics je Standort und dem Google-Unternehmensprofil.",
@@ -25,7 +41,9 @@
   },
   {
     "id": "google-ki",
-    "sectionIds": ["section-google-genai"],
+    "sectionIds": [
+      "section-google-genai"
+    ],
     "label": "Google-KI",
     "title": "Google GenAI Sichtbarkeit",
     "text": "Vorbereitet für Googles KI-Suche (AI Overviews und AI Mode): wie oft Ihre Seiten dort eingeblendet werden. Bis Google dafür eine Schnittstelle anbietet, steht hier ein Platzhalter, auch in der Demo.",
@@ -33,7 +51,9 @@
   },
   {
     "id": "ki-traffic",
-    "sectionIds": ["section-ki-traffic"],
+    "sectionIds": [
+      "section-ki-traffic"
+    ],
     "label": "KI-Traffic",
     "title": "KI-Traffic",
     "text": "Besuche aus ChatGPT, Perplexity, Gemini, Claude und anderen KI-Diensten, nach Quelle getrennt und mit Verlauf. Dazu das Fragen-Radar mit langen, fragenartigen Google-Suchen.",
@@ -41,7 +61,10 @@
   },
   {
     "id": "suche",
-    "sectionIds": ["section-top-queries", "section-landingpages"],
+    "sectionIds": [
+      "section-top-queries",
+      "section-landingpages"
+    ],
     "label": "Suchanfragen und Seiten",
     "title": "Top Suchanfragen und Landingpages",
     "text": "Wonach Menschen suchen und auf welchen Seiten ihr Besuch beginnt, mit Klicks, Position und Conversions. Beide Listen gibt es als CSV.",
@@ -49,7 +72,9 @@
   },
   {
     "id": "zugriffe",
-    "sectionIds": ["section-zugriffe"],
+    "sectionIds": [
+      "section-zugriffe"
+    ],
     "label": "Zugriffe",
     "title": "Zugriffe nach Quelle",
     "text": "Ob Besucher aus der Google-Suche, über Links, Social Media oder direkt kommen, aus welchem Land und mit welchem Gerät.",
@@ -57,7 +82,9 @@
   },
   {
     "id": "google-ads",
-    "sectionIds": ["section-google-ads"],
+    "sectionIds": [
+      "section-google-ads"
+    ],
     "label": "Google Ads",
     "title": "Google Ads Performance",
     "text": "Die Ergebnisse Ihrer Anzeigen im selben Dashboard wie Suche und Besucher. Dieser Bereich wird auf Wunsch eingeschaltet.",

@@ -5,10 +5,14 @@ import { headers } from 'next/headers';
 import {
   ArrowRight,
   BellFill,
+  Bullseye,
+  CalendarRange,
   ChatQuoteFill,
   CheckCircleFill,
   CloudSunFill,
+  EnvelopePaperFill,
   FileEarmarkBarGraphFill,
+  FlagFill,
   GeoAltFill,
   Grid1x2Fill,
   Link45deg,
@@ -82,19 +86,23 @@ const STEPS = [
   },
   {
     title: 'Verstehen und handeln',
-    text: 'Auffälligkeiten werden markiert, DataMax erklärt die Ursachen. Für Kunden oder Geschäftsführung gibt es den PDF-Bericht oder einen Gastlink.',
+    text: 'Auffälligkeiten werden markiert, DataMax erklärt die Ursachen, und bei deutlichen Einbrüchen erfährt Ihre Betreuung es automatisch. Auf Wunsch kommt jeden Monat ein Bericht per E-Mail; für Geschäftsführung gibt es den PDF-Bericht oder einen Gastlink.',
   },
 ];
 
 const FEATURES = [
   { icon: Search, title: 'Top 100 Suchanfragen.', text: 'Mit der Seite, die jeweils dafür rankt.' },
   { icon: Stars, title: 'KI-Traffic pro Modell.', text: 'Sitzungen, Conversions und Verlauf für jede KI-Quelle.' },
-  { icon: BellFill, title: 'Anomalie-Erkennung.', text: 'Starke Anstiege und Einbrüche bei KI-Quellen markiert DataPeak im Dashboard.' },
+  { icon: BellFill, title: 'Frühwarnung.', text: 'Auffälligkeiten markiert das Dashboard; bricht der Traffic deutlich ein, wird Ihre Betreuung automatisch gewarnt.' },
   { icon: GeoAltFill, title: 'Lokale Sichtbarkeit.', text: 'Standorte auf der Karte, mit Unternehmensprofil und Vergleich.' },
   { icon: ChatQuoteFill, title: 'Fragen-Radar.', text: 'Lange, fragenartige Suchanfragen aus der Search Console.' },
   { icon: CloudSunFill, title: 'Wetter und Feiertage.', text: 'Im Verlauf sehen Sie, was den Traffic an einem Tag beeinflusst hat.' },
   { icon: ListCheck, title: 'Indexierungsstatus.', text: 'Welche Seiten Google kennt und wo es hakt.' },
   { icon: FileEarmarkBarGraphFill, title: 'PDF-Bericht.', text: 'Eine saubere Zusammenfassung auf Knopfdruck.' },
+  { icon: EnvelopePaperFill, title: 'Monatsbericht per E-Mail.', text: 'Am 1. jedes Monats die wichtigsten Zahlen, kurz eingeordnet von DataMax.' },
+  { icon: Bullseye, title: 'Ziele mit Fortschritt.', text: 'Etwa +15 % Klicks bis Juni, mit Balken und Status im Dashboard.' },
+  { icon: FlagFill, title: 'Markierungen im Verlauf.', text: 'Relaunch, Kampagne oder Messe als Linie im Diagramm.' },
+  { icon: CalendarRange, title: 'Vergleich mit dem Vorjahr.', text: 'Dieselben Kalendertage ein Jahr zuvor, mit Vorjahreslinie im Verlauf.' },
 ];
 
 const TRUST = [
@@ -125,6 +133,10 @@ const FAQ = [
         q: 'Was zeigt das Fragen-Radar?',
         a: 'DataPeak filtert lange, fragenartige Suchanfragen ab sechs Wörtern aus der Search Console. So sehen Sie, wie Menschen ihre Fragen formulieren, und finden Themen, die auf Ihrer Website noch fehlen.',
       },
+      {
+        q: 'Kann ich mit dem Vorjahr vergleichen?',
+        a: 'Ja. Unter dem Zeitraum wählen Sie „Vorperiode“ oder „Vorjahr“. Beim Vorjahr vergleicht DataPeak dieselben Kalendertage ein Jahr zuvor und zeigt im Verlauf eine Vorjahreslinie. Die Search Console reicht 16 Monate zurück, für längere Zeiträume fehlt dort der Vorjahreswert.',
+      },
     ],
   },
   {
@@ -133,6 +145,18 @@ const FAQ = [
       {
         q: 'Kann ich Ergebnisse mit anderen teilen?',
         a: 'Ja, als PDF-Bericht oder als Gastlink. Ein Gastlink zeigt das Dashboard ohne Konto, läuft automatisch ab und lässt sich jederzeit widerrufen.',
+      },
+      {
+        q: 'Bekomme ich die Zahlen auch per E-Mail?',
+        a: 'Auf Wunsch ja: Am 1. jedes Monats kommt der Monatsbericht mit den wichtigsten Kennzahlen der letzten 30 Tage, der Veränderung zum Zeitraum davor und einer kurzen Einordnung von DataMax. Den vollständigen Bericht öffnen Sie nach der Anmeldung, abmelden können Sie sich mit einem Klick.',
+      },
+      {
+        q: 'Kann ich Ziele festlegen?',
+        a: 'Ja, gemeinsam mit uns. Ziele wie „+15 % Klicks bis Juni“ zeigt das Dashboard mit Fortschrittsbalken, der Monatsbericht greift sie auf. Eigene Ereignisse wie einen Relaunch oder eine Kampagne tragen Sie selbst als Markierung im Verlauf ein.',
+      },
+      {
+        q: 'Wer merkt, wenn die Zahlen einbrechen?',
+        a: 'DataPeak prüft jeden Montag, ob Klicks oder Besucher deutlich eingebrochen sind, Seiten aus dem Google-Index fallen oder die Daten nicht mehr aktualisiert werden. Ihre Betreuung bekommt dann automatisch eine Warnung und kann reagieren.',
       },
       {
         q: 'Kann ich die Daten exportieren?',
