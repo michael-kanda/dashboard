@@ -189,7 +189,7 @@ export default function ProductPreview() {
               aria-controls={`${baseId}-panel`}
               onClick={() => { setActive(id); setIntro(false); }}
               className={`inline-flex h-8 items-center gap-1.5 rounded-[8px] px-3 text-13 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-accent
-                ${selected ? 'bg-surface font-semibold text-heading shadow-segment' : 'font-medium text-muted hover:text-heading'}`}
+                ${selected ? 'bg-surface font-semibold text-heading shadow-segment' : 'font-medium text-body hover:text-heading'}`}
             >
               <Icon size={12} aria-hidden="true" />
               {label}

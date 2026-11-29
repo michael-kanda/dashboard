@@ -155,7 +155,9 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
+  // /monitoring ist der Sentry-Tunnel (next.config.mjs): darf nicht durch die Proxy-Logik,
+  // sonst leitet www.datapeak.at ihn ins Dashboard um und Fehlerberichte der Landingpage gehen verloren.
   matcher: [
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    '/((?!api|monitoring|_next/static|_next/image|favicon.ico).*)',
   ],
 };
