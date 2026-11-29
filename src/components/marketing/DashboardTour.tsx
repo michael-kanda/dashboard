@@ -104,7 +104,7 @@ export default function DashboardTour() {
           </span>
         </button>
         <figcaption className="mt-3 text-13 leading-[1.5] text-muted">
-          Das echte Dashboard, gezeigt mit einer erfundenen Kanzlei. In der Vergrößerung blättern Sie durch alle {count} Bereiche.
+          Das echte DataPeak, gezeigt mit einer erfundenen Kanzlei. In der Vergrößerung blättern Sie durch alle {count} Bereiche.
         </figcaption>
       </figure>
 
