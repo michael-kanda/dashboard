@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { canAccessProject } from '@/lib/project-access';
+import { guestCanReadProject } from '@/lib/share-link-access';
 import {
   markGooglePlacePreviewFailure,
   readGooglePlacePreviewCache,
@@ -255,13 +256,16 @@ async function searchLegacyPlace(textQuery: string, apiKey: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user) {
-    return NextResponse.json({ message: 'Nicht autorisiert' }, { status: 401 });
-  }
-
   const { searchParams } = new URL(request.url);
   const projectId = searchParams.get('projectId')?.trim();
+
+  // Angemeldet oder Gastlink für genau dieses Projekt. Gäste bekommen nur gespeicherte Vorschauen,
+  // damit über einen geteilten Link keine neuen (kostenpflichtigen) Google-Abfragen ausgelöst werden.
+  const session = await auth();
+  const isGuest = !session?.user && await guestCanReadProject(request, projectId);
+  if (!session?.user && !isGuest) {
+    return NextResponse.json({ message: 'Nicht autorisiert' }, { status: 401 });
+  }
   const locationKey = searchParams.get('locationId')?.trim();
   const placeId = searchParams.get('placeId')?.trim();
   const query = searchParams.get('query')?.trim();
@@ -275,7 +279,7 @@ export async function GET(request: NextRequest) {
   if (projectId && !/^[0-9a-f-]{36}$/i.test(projectId)) {
     return NextResponse.json({ message: 'Ungültige projectId.' }, { status: 400 });
   }
-  if (projectId && !(await canAccessProject(session.user, projectId))) {
+  if (projectId && !isGuest && session?.user && !(await canAccessProject(session.user, projectId))) {
     return NextResponse.json({ message: 'Zugriff verweigert' }, { status: 403 });
   }
 
@@ -294,6 +298,17 @@ export async function GET(request: NextRequest) {
     } catch (error) {
       console.warn('[Google Places Preview] Cache konnte nicht gelesen werden:', error);
     }
+  }
+
+  if (isGuest) {
+    if (cached) {
+      return NextResponse.json({
+        ...cached.data,
+        cacheState: 'stale',
+        sourceUpdatedAt: cached.sourceUpdatedAt,
+      }, { headers: PREVIEW_CACHE_HEADERS });
+    }
+    return NextResponse.json({ message: 'Keine gespeicherte Vorschau.' }, { status: 404 });
   }
 
   const apiKey = getPlacesApiKey();

@@ -7,6 +7,7 @@ import { loadProjectPageData } from '@/lib/project-page-data';
 import { resolveShareLink } from '@/lib/share-links';
 import { GUEST_ROLE } from '@/lib/share-link-token';
 import GuestPrintButton from './GuestPrintButton';
+import { ShareTokenProvider } from '@/components/ShareTokenContext';
 import { loadProjectExtras } from '@/lib/project-extras';
 
 export const dynamic = 'force-dynamic';
@@ -81,6 +82,8 @@ export default async function SharedProjectPage(
         <span>Gastansicht, nur lesen. Gültig bis {expiresLabel} Uhr.</span>
         <GuestPrintButton />
       </div>
+      {/* Token für Widgets, die im Browser nachladen (KI-Trend, Folgepfade, Standortvorschau) */}
+      <ShareTokenProvider token={params.token}>
       <ProjectDashboardClient
         data={dashboardData ?? {}}
         isLoading={!dashboardData}
@@ -102,6 +105,7 @@ export default async function SharedProjectPage(
         events={events}
         goals={goals}
       />
+      </ShareTokenProvider>
     </>
   );
 }

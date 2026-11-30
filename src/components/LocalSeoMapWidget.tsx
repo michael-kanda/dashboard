@@ -4,6 +4,7 @@ import type { PointerEvent } from 'react';
 import type { LocalSeoData, LocalSeoLocationData } from '@/lib/dashboard-shared';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import { Floppy, GeoAltFill, X } from 'react-bootstrap-icons';
+import { shareTokenHeaders, useShareToken } from '@/components/ShareTokenContext';
 import { formatNumber, formatPercent, getExternalProfileUrl, isUsablePlaceId, buildPlaceQuery, getOpeningLabel, MAP_VIEWBOX, GOOGLE_BLUE, AUSTRIA_REGION_PATHS, projectToAustriaSvg, svgPointToPercent } from './local-seo-map/geometry';
 
 interface LocalSeoMapWidgetProps {
@@ -59,6 +60,7 @@ export default function LocalSeoMapWidget({
 }: LocalSeoMapWidgetProps) {
   const locations = data?.locations || [];
   const reportingPeriodLabel = formatReportingPeriod(reportingPeriod);
+  const shareToken = useShareToken();
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [displayLocations, setDisplayLocations] = useState<LocalSeoLocationData[]>(locations);
   const [selectedId, setSelectedId] = useState<string | undefined>(locations[0]?.id);
@@ -150,6 +152,7 @@ export default function LocalSeoMapWidget({
         try {
           const response = await fetch(`/api/google-places/preview?${params.toString()}`, {
             signal: controller.signal,
+            headers: shareTokenHeaders(shareToken),
           });
           if (!response.ok) return [locationId, null] as const;
           const preview = await response.json() as GooglePlacePreview;
@@ -178,7 +181,7 @@ export default function LocalSeoMapWidget({
     }
 
     return () => controller.abort();
-  }, [placePreviewLookupKey, projectId]);
+  }, [placePreviewLookupKey, projectId, shareToken]);
 
   const getSvgPointFromClient = (clientX: number, clientY: number) => {
     const rect = svgRef.current?.getBoundingClientRect();

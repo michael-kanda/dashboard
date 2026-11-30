@@ -3,6 +3,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { AiTrafficExtendedData } from '@/lib/ai-traffic-extended-v2';
+import { shareTokenHeaders, useShareToken } from '@/components/ShareTokenContext';
 
 /**
  * Geteilter Hook für KI-Traffic Detail-Daten.
@@ -47,10 +48,11 @@ function cacheKey(projectId: string | undefined, dateRange: string): string {
   return `${projectId ?? 'default'}::${dateRange}`;
 }
 
-async function fetchExtended(projectId: string | undefined, dateRange: string): Promise<FetchExtendedResult> {
+async function fetchExtended(projectId: string | undefined, dateRange: string, shareToken: string | null): Promise<FetchExtendedResult> {
   const params = new URLSearchParams({ dateRange });
   if (projectId) params.set('projectId', projectId);
-  const response = await fetch(`/api/ai-traffic-detail-v2?${params.toString()}`);
+  // In der Gastansicht (ohne Sitzung) weist der Gastlink-Token den Lesezugriff nach
+  const response = await fetch(`/api/ai-traffic-detail-v2?${params.toString()}`, { headers: shareTokenHeaders(shareToken) });
 
   const contentType = response.headers.get('content-type');
   if (!contentType || !contentType.includes('application/json')) {
@@ -76,7 +78,7 @@ interface ResolvedExtended {
  * Daten aus dem Cache, aus einem laufenden Abruf oder frisch vom Server (ohne React-State).
  * null: Abruf abgebrochen, Ergebnis verwerfen.
  */
-async function resolveExtended(projectId: string, dateRange: string): Promise<ResolvedExtended | null> {
+async function resolveExtended(projectId: string, dateRange: string, shareToken: string | null): Promise<ResolvedExtended | null> {
   const key = cacheKey(projectId, dateRange);
   const cached = cache.get(key);
   const now = Date.now();
@@ -101,7 +103,7 @@ async function resolveExtended(projectId: string, dateRange: string): Promise<Re
   }
 
   // Frischer Fetch
-  const promise = fetchExtended(projectId, dateRange);
+  const promise = fetchExtended(projectId, dateRange, shareToken);
   cache.set(key, { promise, timestamp: now });
   try {
     const result = await promise;
@@ -123,6 +125,7 @@ async function resolveExtended(projectId: string, dateRange: string): Promise<Re
 
 export function useAiTrafficExtended(projectId: string | undefined, dateRange: string) {
   const demoData = useContext(AiTrafficExtendedDemoContext);
+  const shareToken = useShareToken();
   const key = projectId ? cacheKey(projectId, dateRange) : null;
   // Ergebnis mit dem Schlüssel, für den es geladen wurde; „lädt“ heißt: passt noch nicht zum aktuellen.
   const [loaded, setLoaded] = useState<(ResolvedExtended & { key: string }) | null>(null);
@@ -130,11 +133,11 @@ export function useAiTrafficExtended(projectId: string | undefined, dateRange: s
   useEffect(() => {
     if (demoData || !projectId || !key) return;
     let active = true;
-    void resolveExtended(projectId, dateRange).then((result) => {
+    void resolveExtended(projectId, dateRange, shareToken).then((result) => {
       if (active && result) setLoaded({ key, ...result });
     });
     return () => { active = false; };
-  }, [demoData, projectId, dateRange, key]);
+  }, [demoData, projectId, dateRange, key, shareToken]);
 
   if (demoData) return { data: demoData, isLoading: false, error: undefined };
   if (!key) return { data: undefined, isLoading: false, error: undefined };
