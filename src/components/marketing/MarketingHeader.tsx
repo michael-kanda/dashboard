@@ -77,8 +77,9 @@ export default function MarketingHeader({ appOrigin }: { appOrigin: string }) {
           rel="noopener"
           className="group inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-solid px-4 text-14 font-semibold md:px-5 md:text-15 text-white transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
-          Demo<span className="hidden sm:inline"> ansehen</span>
-          <ArrowRight size={14} aria-hidden="true" className="transition-transform duration-150 group-hover:translate-x-0.5" />
+          Live Demo
+          {/* Pfeil erst ab sm, sonst wird der Knopf auf schmalen Handys rechts abgeschnitten */}
+          <ArrowRight size={14} aria-hidden="true" className="hidden transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
         </a>
       </div>
     </header>
