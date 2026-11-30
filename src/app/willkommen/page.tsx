@@ -24,7 +24,7 @@ import {
 import ClosingCta from '@/components/marketing/ClosingCta';
 import DashboardTour from '@/components/marketing/DashboardTour';
 import DataMaxChatPreview from '@/components/marketing/DataMaxChatPreview';
-import ProductPreview from '@/components/marketing/ProductPreview';
+import HeroLaptop from '@/components/marketing/HeroLaptop';
 import { MARKETING_ORIGIN, appOriginFor } from '@/lib/site-hosts';
 import { getRatingSummary, type RatingSummary } from '@/lib/site-rating';
 
@@ -312,7 +312,7 @@ export default async function LandingPage() {
             ))}
           </ul>
         </div>
-        <ProductPreview />
+        <HeroLaptop demoHref={demoHref} />
       </section>
 
       {/* ── Drei Säulen ──────────────────────────────────── */}

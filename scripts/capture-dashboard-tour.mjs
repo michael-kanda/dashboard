@@ -1,5 +1,5 @@
 // scripts/capture-dashboard-tour.mjs
-// Nimmt die Bilder für die Dashboard-Tour auf der Landingpage auf.
+// Nimmt die Bilder für die Dashboard-Tour und den Laptop im Hero der Landingpage auf.
 // Öffnet die Demo in Chrome (ohne Zusatzpakete, über das DevTools-Protokoll),
 // fotografiert jeden Bereich hell und dunkel und speichert WebP-Dateien
 // unter public/tour/.
@@ -190,6 +190,26 @@ async function main() {
         const file = path.join(OUT_DIR, `vorschau-${theme}.webp`);
         await writeFile(file, Buffer.from(data, 'base64'));
         console.log(`${path.relative(ROOT, file)}  ${WIDTH}x800`);
+      }
+      // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild.
+      // Klein für den Laptop-Bildschirm, groß für die Lightbox.
+      {
+        const end = await sectionRect(send, ['section-ki-traffic']);
+        if (end) {
+          const height = Math.round(end.y + end.height + PAD * 2);
+          for (const [suffix, scale, quality] of [['', 1, 80], ['-sm', 0.5, 78]]) {
+            const { data } = await send('Page.captureScreenshot', {
+              format: 'webp',
+              quality,
+              clip: { x: 0, y: 0, width: WIDTH, height, scale },
+            });
+            const file = path.join(OUT_DIR, `laptop${suffix}-${theme}.webp`);
+            await writeFile(file, Buffer.from(data, 'base64'));
+            console.log(`${path.relative(ROOT, file)}  ${WIDTH * scale * SCALE}x${height * scale * SCALE}`);
+          }
+        } else {
+          console.warn('Übersprungen: Laptop-Bild, section-ki-traffic fehlt in der Demo');
+        }
       }
       for (const step of TOUR_STEPS) {
         const rect = await sectionRect(send, step.sectionIds);
