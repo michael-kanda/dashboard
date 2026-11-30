@@ -27,6 +27,8 @@ const PAD = 16;
 // So hoch, dass die ganze Demo ohne Scrollen hineinpasst. Ein Nachvergrößern beim Foto
 // würde die Diagramme neu zeichnen lassen, sie wären dann leer.
 const VIEWPORT_HEIGHT = 6000;
+// Bildschirm des Laptops im Hero: 16:10 bei 1280 Breite
+const LAPTOP_HEIGHT = 800;
 const LIST_ONLY = process.argv.includes('--list');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -233,6 +235,27 @@ async function main() {
         await writeFile(file, Buffer.from(data, 'base64'));
         console.log(`${path.relative(ROOT, file)}  ${Math.round(clip.width)}x${Math.round(clip.height)}`);
       }
+      // Seitenleiste für den Laptop extra: In der Demo bleibt sie beim Scrollen stehen, im langen
+      // Bild würde sie mitwandern. Aufgenommen bei Laptop-Höhe (16:10), damit unten Drucken,
+      // Darstellung und Anmelden zu sehen sind. Zuletzt, weil das Umstellen die Diagramme neu zeichnet.
+      await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: LAPTOP_HEIGHT, deviceScaleFactor: SCALE, mobile: false });
+      await sleep(1500);
+      const sidebar = await evaluate(send, `(() => { const r = document.querySelector('aside')?.getBoundingClientRect(); return r ? { width: r.width } : null; })()`);
+      if (sidebar) {
+        for (const [suffix, scale] of [['', 1], ['-sm', 0.5]]) {
+          const { data } = await send('Page.captureScreenshot', {
+            format: 'webp',
+            quality: 82,
+            clip: { x: 0, y: 0, width: sidebar.width, height: LAPTOP_HEIGHT, scale },
+          });
+          const file = path.join(OUT_DIR, `laptop-sidebar${suffix}-${theme}.webp`);
+          await writeFile(file, Buffer.from(data, 'base64'));
+          console.log(`${path.relative(ROOT, file)}  ${sidebar.width * scale * SCALE}x${LAPTOP_HEIGHT * scale * SCALE}`);
+        }
+      } else {
+        console.warn('Übersprungen: Seitenleiste (aside) fehlt in der Demo');
+      }
+      await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: VIEWPORT_HEIGHT, deviceScaleFactor: SCALE, mobile: false });
     }
     close();
   } finally {
