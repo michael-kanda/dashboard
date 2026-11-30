@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { signOut } from 'next-auth/react';
 import { ShieldCheck, ShieldExclamation } from 'react-bootstrap-icons';
 import { Button } from '@/components/ui/Button';
+import { CodeInput } from '@/components/ui/CodeInput';
 import { inputClasses } from '@/components/ui/Field';
 import { Spinner } from '@/components/ui/Spinner';
 
@@ -47,6 +48,7 @@ export default function TwoFactorSetup({ setupRequired }: { setupRequired: boole
   const [status, setStatus] = useState<Status | null>(null);
   const [setup, setSetup] = useState<SetupData | null>(null);
   const [code, setCode] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -152,19 +154,16 @@ export default function TwoFactorSetup({ setupRequired }: { setupRequired: boole
           Scannen nicht möglich? Diesen Schlüssel eingeben: <code className="select-all break-all font-mono text-heading">{setup.secret}</code>
         </p>
         <h2 className="mt-6 text-17 font-semibold text-heading">2. Code bestätigen</h2>
-        <label htmlFor="totp-code" className="mt-1 block text-14 text-muted">Den 6-stelligen Code aus der App eingeben.</label>
-        <input
-          id="totp-code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9 ]{6,7}"
-          required
-          value={code}
-          onChange={(event) => setCode(event.target.value)}
-          className={`${inputClasses} mt-2 max-w-[180px] font-mono tracking-widest`}
-          placeholder="123456"
-          disabled={busy}
-        />
+        <label htmlFor="totp-code" className="mt-1 block text-14 text-muted">Den 6-stelligen Bestätigungscode aus der App eingeben.</label>
+        <div className="mt-3">
+          <CodeInput
+            id="totp-code"
+            value={code}
+            onChange={(next) => { if (error) setError(''); setCode(next); }}
+            invalid={Boolean(error)}
+            disabled={busy}
+          />
+        </div>
         {errorLine}
         <div className="mt-4 flex gap-2">
           <Button type="submit" disabled={busy}>{busy ? 'Prüfe …' : 'Aktivieren'}</Button>
@@ -195,15 +194,42 @@ export default function TwoFactorSetup({ setupRequired }: { setupRequired: boole
         </p>
         {!status.required && (
           <form onSubmit={disable} className="mt-5">
-            <label htmlFor="disable-code" className="block text-14 text-muted">Zum Abschalten einen aktuellen Code oder Wiederherstellungscode eingeben.</label>
-            <input
-              id="disable-code"
-              required
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              className={`${inputClasses} mt-2 max-w-[220px] font-mono`}
+            <label htmlFor="disable-code" className="block text-14 text-muted">
+              {useRecoveryCode
+                ? 'Zum Abschalten einen Wiederherstellungscode eingeben.'
+                : 'Zum Abschalten den aktuellen Bestätigungscode aus der App eingeben.'}
+            </label>
+            <div className="mt-3">
+              {useRecoveryCode ? (
+                <input
+                  id="disable-code"
+                  required
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  className={`${inputClasses} max-w-[220px] font-mono`}
+                  placeholder="XXXXX-XXXXX"
+                  disabled={busy}
+                />
+              ) : (
+                <CodeInput
+                  id="disable-code"
+                  value={code}
+                  onChange={(next) => { if (error) setError(''); setCode(next); }}
+                  invalid={Boolean(error)}
+                  disabled={busy}
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => { setUseRecoveryCode((current) => !current); setCode(''); setError(''); }}
+              className="mt-2 block text-left text-13 text-accent hover:underline disabled:opacity-60"
               disabled={busy}
-            />
+            >
+              {useRecoveryCode ? 'Code aus der App verwenden' : 'Wiederherstellungscode verwenden'}
+            </button>
             {errorLine}
             <Button type="submit" variant="destructive" className="mt-3" disabled={busy}>Abschalten</Button>
           </form>

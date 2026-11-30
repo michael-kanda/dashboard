@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Eye, EyeSlash, Lock } from 'react-bootstrap-icons';
 import ThemeSwitch from '@/components/ThemeSwitch';
+import { CodeInput } from '@/components/ui/CodeInput';
 import { Spinner } from '@/components/ui/Spinner';
 
 interface LoginFormProps {
@@ -26,10 +27,18 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
   // Zweiter Schritt bei aktiver Zwei-Faktor-Anmeldung
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+
+  const switchCodeType = () => {
+    setUseRecoveryCode((current) => !current);
+    setCode('');
+    setError('');
+  };
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (error) setError('');
     setNeedsCode(false);
+    setUseRecoveryCode(false);
     setCode('');
     setEmail(e.target.value);
   };
@@ -39,8 +48,15 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
     setPassword(e.target.value);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    void submitLogin(code);
+  };
+
+  // Der Code kommt als Argument, damit das automatische Absenden nach der sechsten Ziffer
+  // nicht den noch alten State-Wert schickt.
+  const submitLogin = async (codeValue: string) => {
+    if (isLoading) return;
     setError('');
     setIsLoading(true);
 
@@ -49,11 +65,12 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
       callbackUrl,
       email,
       password,
-      ...(needsCode ? { code } : {}),
+      ...(needsCode ? { code: codeValue } : {}),
     });
 
     if (result?.error) {
       setIsLoading(false);
+      if (result.code === 'totp_invalid') setCode('');
       if (result.code === 'totp_required') {
         setNeedsCode(true);
         return;
@@ -138,26 +155,51 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
               </div>
 
               {needsCode && (
-                <div className="overflow-hidden rounded-container border border-border bg-surface">
-                  <div className={rowClasses}>
-                    <label htmlFor="login-code" className="w-[72px] flex-shrink-0 text-14 text-heading">Code</label>
+                <div className="flex flex-col gap-2 rounded-container border border-border bg-surface px-4 py-4">
+                  <label htmlFor="login-code" className="text-14 font-semibold text-heading">
+                    {useRecoveryCode ? 'Wiederherstellungscode' : 'Bestätigungscode'}
+                  </label>
+                  {useRecoveryCode ? (
                     <input
                       id="login-code"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      spellCheck={false}
                       autoFocus
                       required
                       value={code}
                       onChange={(e) => { if (error) setError(''); setCode(e.target.value); }}
-                      className={fieldClasses}
-                      placeholder="6-stelliger Code aus der App"
+                      className="h-11 w-full rounded-control border border-border-strong bg-surface-secondary px-3 font-mono text-[16px] tracking-wider text-heading placeholder:text-placeholder focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:opacity-60"
+                      placeholder="XXXXX-XXXXX"
+                      aria-describedby="login-code-hint"
                       disabled={isLoading || isSuccess}
                     />
-                  </div>
+                  ) : (
+                    <CodeInput
+                      id="login-code"
+                      value={code}
+                      onChange={(next) => { if (error) setError(''); setCode(next); }}
+                      onComplete={(full) => { void submitLogin(full); }}
+                      autoFocus
+                      invalid={Boolean(error)}
+                      aria-describedby="login-code-hint"
+                      disabled={isLoading || isSuccess}
+                    />
+                  )}
+                  <p id="login-code-hint" className="text-13 text-muted">
+                    {useRecoveryCode
+                      ? 'Einen der Codes, die Sie beim Einrichten gespeichert haben. Jeder funktioniert einmal.'
+                      : 'Den 6-stelligen Code aus Ihrer Authenticator-App eingeben.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={switchCodeType}
+                    className="self-start text-left text-13 text-accent hover:underline disabled:opacity-60"
+                    disabled={isLoading || isSuccess}
+                  >
+                    {useRecoveryCode ? 'Code aus der App verwenden' : 'Kein Zugriff auf die App? Wiederherstellungscode verwenden'}
+                  </button>
                 </div>
-              )}
-              {needsCode && (
-                <p className="text-13 text-muted">Kein Zugriff auf die App? Stattdessen einen Wiederherstellungscode eingeben.</p>
               )}
 
               {error && <p className="text-13 text-danger" role="alert">{error}</p>}
