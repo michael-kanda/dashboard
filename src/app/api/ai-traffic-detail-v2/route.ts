@@ -27,6 +27,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { canAccessProject } from '@/lib/project-access';
+import { guestCanReadProject } from '@/lib/share-link-access';
 import { sql } from '@vercel/postgres';
 import { getAiTrafficExtendedWithComparison } from '@/lib/ai-traffic-extended-v2';
 import {
@@ -206,21 +207,22 @@ function transientGa4Response(message: string) {
 
 export async function GET(request: NextRequest) {
   try {
-    // Auth Check (NextAuth v5 Pattern)
-    const session = await auth();
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     // Parameter
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get('projectId');
     const dateRange = searchParams.get('dateRange') || '30d';
 
+    // Auth: angemeldet oder Gastlink für genau dieses Projekt (nur lesen)
+    const session = await auth();
+    const isGuest = !session?.user?.email && await guestCanReadProject(request, projectId);
+    if (!session?.user?.email && !isGuest) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     // User & Projekt laden
     let ga4PropertyId: string | null = null;
 
-    if (projectId && !(await canAccessProject(session.user, projectId))) {
+    if (projectId && !isGuest && session?.user && !(await canAccessProject(session.user, projectId))) {
       return NextResponse.json({ error: 'Zugriff verweigert' }, { status: 403 });
     }
 
@@ -233,7 +235,7 @@ export async function GET(request: NextRequest) {
       if (projectRows.length > 0) {
         ga4PropertyId = projectRows[0].ga4_property_id;
       }
-    } else {
+    } else if (session?.user?.email) {
       // User-basiert (Fallback auf den aktuell eingeloggten User)
       const { rows: userRows } = await sql`
         SELECT ga4_property_id FROM users WHERE email = ${session.user.email}
@@ -244,7 +246,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (!ga4PropertyId) {
-      console.warn(`[AI Traffic V2] No GA4 Property ID found. ProjectId: ${projectId}, User: ${session.user.id}`);
+      console.warn(`[AI Traffic V2] No GA4 Property ID found. ProjectId: ${projectId}, User: ${session?.user?.id ?? 'Gast'}`);
       return NextResponse.json({
         data: null,
         error: 'Keine GA4 Property ID gefunden'

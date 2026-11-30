@@ -14,6 +14,7 @@ import {
 } from 'react-bootstrap-icons';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import FollowUpPathsModal from './FollowUpPathsModal';
+import { shareTokenHeaders, useShareToken } from '@/components/ShareTokenContext';
 
 // Typ für die Query-Daten pro Landingpage
 export interface LandingPageQueries {
@@ -44,6 +45,7 @@ export default function LandingPageChart({
   sessionsLabel = 'Sessions',
 }: Props) {
 
+  const shareToken = useShareToken();
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
 
@@ -94,7 +96,7 @@ export default function LandingPageChart({
         landingPage
       });
 
-      const response = await fetch(`/api/landing-page-followup?${params.toString()}`);
+      const response = await fetch(`/api/landing-page-followup?${params.toString()}`, { headers: shareTokenHeaders(shareToken) });
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
@@ -110,7 +112,7 @@ export default function LandingPageChart({
     } finally {
       setIsLoadingFollowUp(false);
     }
-  }, [projectId, dateRange]);
+  }, [projectId, dateRange, shareToken]);
 
   const closeFollowUpDetail = () => {
     setShowFollowUpDetail(false);
