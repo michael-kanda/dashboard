@@ -174,6 +174,7 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
             <p className="text-12 font-semibold uppercase tracking-[0.18em] text-accent">DataPeak</p>
             <h2 id={`${formId}-title`} className="mt-1.5 text-28 font-bold tracking-[-0.02em] text-heading">
               {sent ? 'Danke für Ihre Anfrage' : 'Zugang anfragen'}
+              <span className="text-accent">.</span>
             </h2>
 
             {sent ? (
@@ -229,13 +230,13 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
                     ) : (
                       <>
                         <div>
-                          {label('website', 'Ihre Website (optional)')}
-                          <input {...a11y('website')} type="text" inputMode="url" autoComplete="url" placeholder="Ihre Website (optional)" value={values.website} onChange={(e) => update('website', e.target.value)} className={`${fieldClasses} h-11`} />
+                          {label('website', 'Ihre Website')}
+                          <input {...a11y('website')} type="text" inputMode="url" autoComplete="url" placeholder="Ihre Website" value={values.website} onChange={(e) => update('website', e.target.value)} className={`${fieldClasses} h-11`} />
                           {errorText('website')}
                         </div>
                         <div>
                           {label('message', 'Sonstiges (optional)')}
-                          <textarea {...a11y('message')} rows={4} placeholder="Sonstiges" value={values.message} onChange={(e) => update('message', e.target.value)} className={`${fieldClasses} py-2.5`} />
+                          <textarea {...a11y('message')} rows={4} placeholder="Sonstiges (optional)" value={values.message} onChange={(e) => update('message', e.target.value)} className={`${fieldClasses} py-2.5`} />
                           {errorText('message')}
                         </div>
 

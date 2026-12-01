@@ -20,7 +20,7 @@ export const accessRequestSchema = z.object({
     .or(z.literal(''))
     .transform((value) => value || undefined),
   email: z.string().trim().max(200, 'Höchstens 200 Zeichen').email('Bitte eine gültige E-Mail-Adresse angeben'),
-  website: optionalText(200),
+  website: z.string().trim().min(3, 'Bitte Ihre Website angeben').max(200, 'Höchstens 200 Zeichen'),
   message: optionalText(2000),
   consent: z.literal(true, { message: 'Bitte stimmen Sie der Verarbeitung zu' }),
   /** Honeypot: muss leer bleiben. */
