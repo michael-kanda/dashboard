@@ -45,9 +45,11 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
     <>
       <figure className="w-full">
         <div className="relative mx-auto w-[88%]">
+          {/* Im Dunkelmodus ein leichter Lichtschein dahinter, damit sich der Laptop von der Seite abhebt */}
+          <div className="pointer-events-none absolute -inset-x-[8%] -inset-y-[10%] hidden rounded-[40%] bg-accent/20 blur-3xl dark:block" aria-hidden="true" />
           {/* Deckel mit Rahmen und Kamera */}
-          <div className="relative rounded-t-[18px] rounded-b-[6px] bg-[#1d1d1f] p-[2.4%] pb-[3%] shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)] ring-1 ring-black/10 dark:ring-white/10">
-            <span className="absolute left-1/2 top-[1%] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#3a3a3c]" aria-hidden="true" />
+          <div className="relative rounded-t-[18px] rounded-b-[6px] bg-[#1d1d1f] p-[2.4%] pb-[3%] shadow-[0_30px_70px_-30px_rgba(0,0,0,0.45)] ring-1 ring-black/10 dark:bg-[#3a3a3e] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_30px_70px_-30px_rgba(0,0,0,0.9)] dark:ring-white/30">
+            <span className="absolute left-1/2 top-[1%] h-[5px] w-[5px] -translate-x-1/2 rounded-full bg-[#3a3a3c] dark:bg-[#1d1d1f]" aria-hidden="true" />
             <button
               type="button"
               onClick={() => setOpen(true)}
@@ -72,8 +74,8 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
           </div>
         </div>
         {/* Unterteil mit Griffmulde, etwas breiter als der Deckel */}
-        <div className="relative mx-auto h-[14px] w-full rounded-b-[14px] rounded-t-[3px] bg-[#c9c9ce] shadow-[0_18px_30px_-18px_rgba(0,0,0,0.5)] dark:bg-[#4a4a4f]" aria-hidden="true">
-          <span className="absolute left-1/2 top-0 h-[6px] w-[14%] -translate-x-1/2 rounded-b-[6px] bg-[#a1a1a6] dark:bg-[#38383c]" />
+        <div className="relative mx-auto h-[14px] w-full rounded-b-[14px] rounded-t-[3px] bg-[#c9c9ce] shadow-[0_18px_30px_-18px_rgba(0,0,0,0.5)] dark:bg-[#8e8e93] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_18px_30px_-18px_rgba(0,0,0,0.9)]" aria-hidden="true">
+          <span className="absolute left-1/2 top-0 h-[6px] w-[14%] -translate-x-1/2 rounded-b-[6px] bg-[#a1a1a6] dark:bg-[#636366]" />
         </div>
         <figcaption className="mt-4 text-13 leading-[1.5] text-muted">
           Die DataPeak-Demo mit Beispieldaten einer erfundenen Kanzlei.
