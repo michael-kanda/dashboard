@@ -188,7 +188,7 @@ export default function DatenschutzPage() {
             <li>
               <strong>Formular „Zugang anfragen“ (www.datapeak.at):</strong>{' '}
               Wenn Sie über das Formular einen Zugang anfragen, verarbeiten wir
-              Name, E-Mail-Adresse sowie freiwillig Firma, Website und Nachricht,
+              Name, E-Mail-Adresse und Website sowie freiwillig Telefonnummer und Nachricht,
               um Ihre Anfrage zu beantworten (Rechtsgrundlage: Art. 6 Abs. 1 lit.
               b DSGVO). Die Angaben werden per E-Mail über Brevo an uns
               weitergeleitet und zusätzlich bei Vercel gespeichert; zur Abwehr von

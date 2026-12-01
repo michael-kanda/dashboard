@@ -1,43 +1,73 @@
 // src/components/marketing/AccessRequestButton.tsx
-// Knopf „Zugang anfragen“ mit Formular in einer Lightbox (statt mailto-Link).
+// Knopf „Zugang anfragen“ mit zweistufigem Formular in einer Lightbox:
+// Schritt 1 Kontakt (Name, E-Mail, Telefon), Schritt 2 Projekt (Website, Sonstiges, Einwilligung).
 'use client';
 
-import { useId, useRef, useState } from 'react';
-import { CheckCircleFill } from 'react-bootstrap-icons';
-import { Dialog } from '@/components/ui/Dialog';
-import { Button } from '@/components/ui/Button';
-import { inputClasses, textareaClasses } from '@/components/ui/Field';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CheckCircleFill, X } from 'react-bootstrap-icons';
 import { Spinner } from '@/components/ui/Spinner';
+import { useFocusTrap } from '@/components/ui/useFocusTrap';
 import { accessRequestSchema } from '@/lib/access-request';
 
-type FieldName = 'name' | 'company' | 'email' | 'website' | 'message' | 'consent';
+type FieldName = 'name' | 'email' | 'phone' | 'website' | 'message' | 'consent';
 type FieldErrors = Partial<Record<FieldName, string>>;
 
-const EMPTY = { name: '', company: '', email: '', website: '', message: '', consent: false, fax: '' };
+const EMPTY = { name: '', email: '', phone: '', website: '', message: '', consent: false, fax: '' };
+const STEP_ONE: FieldName[] = ['name', 'email', 'phone'];
+
+const fieldClasses =
+  'dp-field rounded-[10px] border-border px-3.5 text-15 focus:border-accent focus-visible:border-accent aria-[invalid=true]:border-danger';
+const primaryButton =
+  'inline-flex h-10 items-center gap-2 rounded-full bg-accent-solid px-5 text-15 font-semibold text-white transition-opacity duration-150 hover:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const secondaryButton =
+  'inline-flex h-10 items-center rounded-full border border-border-strong px-5 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 export default function AccessRequestButton({ className = '', children = 'Zugang anfragen' }: { className?: string; children?: React.ReactNode }) {
   const formId = useId();
   const [open, setOpen] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
   const [values, setValues] = useState(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
   const openedAt = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const stepRef = useRef<HTMLDivElement>(null);
 
-  const openDialog = () => {
-    openedAt.current = Date.now();
-    setOpen(true);
-  };
-
-  const close = () => {
+  const close = useCallback(() => {
     setOpen(false);
     if (sent) {
       setSent(false);
       setValues(EMPTY);
+      setStep(1);
     }
     setErrors({});
     setFormError(null);
+  }, [sent]);
+
+  useFocusTrap(open, panelRef, close);
+
+  // Seite dahinter nicht mitscrollen lassen
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  // Beim Schrittwechsel das erste Feld des neuen Schritts fokussieren
+  useEffect(() => {
+    if (!open || sent) return;
+    stepRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
+  }, [open, step, sent]);
+
+  const openDialog = () => {
+    openedAt.current = Date.now();
+    setOpen(true);
   };
 
   const update = (name: keyof typeof EMPTY, value: string | boolean) => {
@@ -45,18 +75,37 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
     if (errors[name as FieldName]) setErrors((current) => ({ ...current, [name]: undefined }));
   };
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setFormError(null);
-    const payload = { ...values, openedAt: openedAt.current };
-    const check = accessRequestSchema.safeParse(payload);
+  /** Prüft das ganze Formular; liefert die Fehler, auf Wunsch nur die von Schritt 1. */
+  const validate = (onlyStepOne: boolean) => {
+    const check = accessRequestSchema.safeParse({ ...values, consent: onlyStepOne ? true : values.consent, openedAt: openedAt.current || 1 });
+    const next: FieldErrors = {};
     if (!check.success) {
-      const next: FieldErrors = {};
       for (const issue of check.error.issues) {
         const key = String(issue.path[0]) as FieldName;
+        if (onlyStepOne && !STEP_ONE.includes(key)) continue;
         if (!next[key]) next[key] = issue.message;
       }
+    }
+    return next;
+  };
+
+  const goNext = () => {
+    const next = validate(true);
+    setErrors(next);
+    if (Object.keys(next).length === 0) setStep(2);
+  };
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (step === 1) {
+      goNext();
+      return;
+    }
+    setFormError(null);
+    const next = validate(false);
+    if (Object.keys(next).length > 0) {
       setErrors(next);
+      if (STEP_ONE.some((key) => next[key])) setStep(1);
       return;
     }
 
@@ -65,11 +114,14 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
       const response = await fetch('/api/zugang-anfragen', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...values, openedAt: openedAt.current }),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        if (data.fieldErrors) setErrors(data.fieldErrors);
+        if (data.fieldErrors) {
+          setErrors(data.fieldErrors);
+          if (STEP_ONE.some((key) => data.fieldErrors[key])) setStep(1);
+        }
         setFormError(data.message || 'Die Anfrage konnte nicht gesendet werden.');
         return;
       }
@@ -83,12 +135,16 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
 
   const fieldId = (name: string) => `${formId}-${name}`;
   const errorText = (name: FieldName) =>
-    errors[name] ? <p id={`${fieldId(name)}-error`} className="mt-1 text-13 text-danger">{errors[name]}</p> : null;
+    errors[name] ? <p id={`${fieldId(name)}-error`} className="mt-1.5 text-13 text-danger">{errors[name]}</p> : null;
   const a11y = (name: FieldName) => ({
     id: fieldId(name),
     'aria-invalid': errors[name] ? true : undefined,
     'aria-describedby': errors[name] ? `${fieldId(name)}-error` : undefined,
   });
+  // Beschriftung nur für Screenreader; sichtbar ist der Platzhalter im Feld
+  const label = (name: FieldName, text: string) => <label htmlFor={fieldId(name)} className="sr-only">{text}</label>;
+
+  const progress = step === 1 ? 50 : 100;
 
   return (
     <>
@@ -96,101 +152,141 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
         {children}
       </button>
 
-      <Dialog
-        open={open}
-        onClose={close}
-        title={sent ? 'Danke für Ihre Anfrage' : 'Zugang anfragen'}
-        footer={
-          sent ? (
-            <Button onClick={close}>Schließen</Button>
-          ) : (
-            <>
-              <Button variant="plain" onClick={close}>Abbrechen</Button>
-              <Button type="submit" form={formId} disabled={isSending}>
-                {isSending && <Spinner size={14} className="" />}
-                {isSending ? 'Wird gesendet …' : 'Anfrage senden'}
-              </Button>
-            </>
-          )
-        }
-      >
-        {sent ? (
-          <div className="flex flex-col items-center py-4 text-center" role="status">
-            <CheckCircleFill size={36} className="text-success-bar" aria-hidden="true" />
-            <p className="mt-4 text-15 text-body">
-              Danke! Wir melden uns umgehend bei{' '}
-              <span className="font-semibold text-heading">{values.email}</span>{' '}
-              und kümmern uns um das technische Setup.
-            </p>
+      {open && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-[rgba(0,0,0,0.45)]" onClick={close} aria-hidden="true" />
+          <div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${formId}-title`}
+            className="relative max-h-[calc(100dvh-32px)] w-full max-w-[520px] overflow-y-auto rounded-[20px] border border-border bg-surface px-6 pb-6 pt-7 shadow-dialog sm:px-8 sm:pb-8 sm:pt-8"
+          >
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Schließen"
+              className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full text-muted transition-colors hover:bg-fill hover:text-heading focus-visible:outline-2 focus-visible:outline-accent sm:right-4 sm:top-4"
+            >
+              <X size={24} aria-hidden="true" />
+            </button>
+
+            <p className="text-12 font-semibold uppercase tracking-[0.18em] text-accent">DataPeak</p>
+            <h2 id={`${formId}-title`} className="mt-1.5 text-28 font-bold tracking-[-0.02em] text-heading">
+              {sent ? 'Danke für Ihre Anfrage' : 'Zugang anfragen'}
+              <span className="text-accent">.</span>
+            </h2>
+
+            {sent ? (
+              <div className="mt-6 flex flex-col items-center text-center" role="status">
+                <CheckCircleFill size={40} className="text-success-bar" aria-hidden="true" />
+                <p className="mt-4 text-15 leading-[1.55] text-body">
+                  Wir melden uns umgehend bei{' '}
+                  <span className="font-semibold text-heading">{values.email}</span>.
+                </p>
+                <button type="button" onClick={close} className={`${primaryButton} mt-6`}>Schließen</button>
+              </div>
+            ) : (
+              <>
+                <p className="mt-2 text-15 leading-[1.55] text-muted">Erzählen Sie uns kurz von Ihrem Projekt.</p>
+
+                <div className="mt-6">
+                  <div className="mb-2 flex items-center justify-between text-13 text-body">
+                    <span>Schritt {step} von 2 · {step === 1 ? 'Kontakt' : 'Projekt'}</span>
+                    <span className="tabular-nums text-muted">{progress} %</span>
+                  </div>
+                  <div
+                    className="h-1.5 overflow-hidden rounded-full bg-fill"
+                    role="progressbar"
+                    aria-label="Fortschritt"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress}
+                  >
+                    <div className="h-full rounded-full bg-accent-solid transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
+                  </div>
+                </div>
+
+                <form id={formId} onSubmit={submit} noValidate className="mt-6">
+                  <div ref={stepRef} className="space-y-3">
+                    {step === 1 ? (
+                      <>
+                        <div>
+                          {label('name', 'Name')}
+                          <input {...a11y('name')} type="text" autoComplete="name" placeholder="Name" value={values.name} onChange={(e) => update('name', e.target.value)} className={`${fieldClasses} h-11`} />
+                          {errorText('name')}
+                        </div>
+                        <div>
+                          {label('email', 'E-Mail')}
+                          <input {...a11y('email')} type="email" autoComplete="email" placeholder="E-Mail" value={values.email} onChange={(e) => update('email', e.target.value)} className={`${fieldClasses} h-11`} />
+                          {errorText('email')}
+                        </div>
+                        <div>
+                          {label('phone', 'Telefonnummer (optional)')}
+                          <input {...a11y('phone')} type="tel" autoComplete="tel" placeholder="Telefonnummer (optional)" value={values.phone} onChange={(e) => update('phone', e.target.value)} className={`${fieldClasses} h-11`} />
+                          {errorText('phone')}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div>
+                          {label('website', 'Ihre Website')}
+                          <input {...a11y('website')} type="text" inputMode="url" autoComplete="url" placeholder="Ihre Website" value={values.website} onChange={(e) => update('website', e.target.value)} className={`${fieldClasses} h-11`} />
+                          {errorText('website')}
+                        </div>
+                        <div>
+                          {label('message', 'Sonstiges (optional)')}
+                          <textarea {...a11y('message')} rows={4} placeholder="Sonstiges (optional)" value={values.message} onChange={(e) => update('message', e.target.value)} className={`${fieldClasses} py-2.5`} />
+                          {errorText('message')}
+                        </div>
+
+                        {/* Für Menschen unsichtbar; Bots füllen es aus. */}
+                        <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
+                          <label htmlFor={fieldId('fax')}>Dieses Feld bitte leer lassen</label>
+                          <input id={fieldId('fax')} type="text" tabIndex={-1} autoComplete="off" value={values.fax} onChange={(e) => update('fax', e.target.value)} />
+                        </div>
+
+                        <div className="pt-2">
+                          <label className="flex items-start gap-3 text-13 leading-[1.55] text-body">
+                            <input
+                              type="checkbox"
+                              checked={values.consent}
+                              onChange={(e) => update('consent', e.target.checked)}
+                              aria-invalid={errors.consent ? true : undefined}
+                              aria-describedby={errors.consent ? `${fieldId('consent')}-error` : undefined}
+                              className="mt-0.5 h-4 w-4 flex-shrink-0 accent-[var(--dp-accent-solid)]"
+                            />
+                            <span>
+                              Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage verwendet werden. Mehr in der{' '}
+                              <a href="/datenschutz" target="_blank" className="text-accent underline-offset-2 hover:underline">Datenschutzerklärung</a>.
+                            </span>
+                          </label>
+                          {errorText('consent')}
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {formError && <p className="mt-4 text-13 text-danger" role="alert">{formError}</p>}
+
+                  <div className={`mt-6 flex items-center gap-3 ${step === 1 ? 'justify-end' : 'justify-between'}`}>
+                    {step === 2 && (
+                      <button type="button" onClick={() => { setStep(1); setFormError(null); }} className={secondaryButton}>
+                        Zurück
+                      </button>
+                    )}
+                    <button type="submit" disabled={isSending} className={primaryButton}>
+                      {isSending && <Spinner size={14} className="" />}
+                      {step === 1 ? 'Weiter' : isSending ? 'Wird gesendet …' : 'Anfrage senden'}
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
-        ) : (
-          <form id={formId} onSubmit={submit} noValidate className="space-y-4">
-            <p className="text-14 text-muted">
-              Erzählen Sie uns kurz von Ihrem Projekt. Wir melden uns umgehend und übernehmen das technische Setup für Sie.
-            </p>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor={fieldId('name')} className="dp-label mb-1.5 text-13">Name</label>
-                <input {...a11y('name')} type="text" autoComplete="name" value={values.name} onChange={(e) => update('name', e.target.value)} className={inputClasses} />
-                {errorText('name')}
-              </div>
-              <div>
-                <label htmlFor={fieldId('company')} className="dp-label mb-1.5 text-13">Firma <span className="dp-label-optional">· optional</span></label>
-                <input {...a11y('company')} type="text" autoComplete="organization" value={values.company} onChange={(e) => update('company', e.target.value)} className={inputClasses} />
-                {errorText('company')}
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor={fieldId('email')} className="dp-label mb-1.5 text-13">Geschäftliche E-Mail</label>
-                <input {...a11y('email')} type="email" autoComplete="email" value={values.email} onChange={(e) => update('email', e.target.value)} className={inputClasses} />
-                {errorText('email')}
-              </div>
-              <div>
-                <label htmlFor={fieldId('website')} className="dp-label mb-1.5 text-13">Ihre Website <span className="dp-label-optional">· optional</span></label>
-                <input {...a11y('website')} type="text" inputMode="url" autoComplete="url" placeholder="ihre-firma.at" value={values.website} onChange={(e) => update('website', e.target.value)} className={inputClasses} />
-                {errorText('website')}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor={fieldId('message')} className="dp-label mb-1.5 text-13">
-                Nachricht <span className="dp-label-optional">· optional</span>
-              </label>
-              <textarea {...a11y('message')} rows={3} placeholder="Welche Datenquellen nutzen Sie heute?" value={values.message} onChange={(e) => update('message', e.target.value)} className={textareaClasses} />
-              {errorText('message')}
-            </div>
-
-            {/* Für Menschen unsichtbar; Bots füllen es aus. */}
-            <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
-              <label htmlFor={fieldId('fax')}>Dieses Feld bitte leer lassen</label>
-              <input id={fieldId('fax')} type="text" tabIndex={-1} autoComplete="off" value={values.fax} onChange={(e) => update('fax', e.target.value)} />
-            </div>
-
-            <div>
-              <label className="flex items-start gap-2.5 text-13 leading-[1.5] text-body">
-                <input
-                  type="checkbox"
-                  checked={values.consent}
-                  onChange={(e) => update('consent', e.target.checked)}
-                  aria-invalid={errors.consent ? true : undefined}
-                  aria-describedby={errors.consent ? `${fieldId('consent')}-error` : undefined}
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 accent-[var(--dp-accent-solid)]"
-                />
-                <span>
-                  Ich bin einverstanden, dass meine Angaben zur Bearbeitung der Anfrage verwendet werden. Mehr in der{' '}
-                  <a href="/datenschutz" target="_blank" className="text-accent hover:underline">Datenschutzerklärung</a>.
-                </span>
-              </label>
-              {errorText('consent')}
-            </div>
-
-            {formError && <p className="text-13 text-danger" role="alert">{formError}</p>}
-          </form>
-        )}
-      </Dialog>
+        </div>,
+        document.body,
+      )}
     </>
   );
 }

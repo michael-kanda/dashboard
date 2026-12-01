@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, BoxArrowInRight } from 'react-bootstrap-icons';
+import { BoxArrowInRight } from 'react-bootstrap-icons';
 import DataPeakLogo from './DataPeakLogo';
 import { MARKETING_NAV } from './nav';
 
@@ -75,11 +75,9 @@ export default function MarketingHeader({ appOrigin }: { appOrigin: string }) {
           href={`${appOrigin}/demo-anwalt`}
           target="_blank"
           rel="noopener"
-          className="group inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-accent-solid px-4 text-14 font-semibold md:px-5 md:text-15 text-white transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="inline-flex h-10 items-center whitespace-nowrap rounded-full bg-accent-solid px-4 text-14 font-semibold md:px-5 md:text-15 text-white transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           Live Demo
-          {/* Pfeil erst ab sm, sonst wird der Knopf auf schmalen Handys rechts abgeschnitten */}
-          <ArrowRight size={14} aria-hidden="true" className="hidden transition-transform duration-150 group-hover:translate-x-0.5 sm:block" />
         </a>
       </div>
     </header>

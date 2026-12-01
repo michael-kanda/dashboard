@@ -1,7 +1,7 @@
 // src/components/marketing/ClosingCta.tsx
 // Abschluss der Landingpage: Karte mit Text links und Dashboard-Ausschnitt rechts.
 // Die Grafik nutzt Design-Tokens und passt sich hell und dunkel an.
-import { ArrowRight, Download } from 'react-bootstrap-icons';
+import { Download } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_META, HANDBOOK_PATH } from '@/lib/handbook';
 import AccessRequestButton from './AccessRequestButton';
 
@@ -59,7 +59,7 @@ export default function ClosingCta({ demoHref }: { demoHref: string }) {
               rel="noopener"
               className="inline-flex h-11 items-center gap-2 rounded-full bg-accent-solid px-6 text-15 font-semibold text-white transition-opacity duration-150 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
             >
-              Live Demo <ArrowRight size={15} aria-hidden="true" />
+              Live Demo
             </a>
             <AccessRequestButton className="inline-flex h-11 items-center rounded-full border border-border-strong px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
