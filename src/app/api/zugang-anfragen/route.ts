@@ -1,5 +1,6 @@
 // src/app/api/zugang-anfragen/route.ts
 // Formular „Zugang anfragen“ der Landingpage: prüfen, speichern, per E-Mail weiterleiten.
+// Die Telefonnummer geht nur in die E-Mail; die Tabelle hat dafür keine Spalte (company bleibt leer).
 import { NextResponse } from 'next/server';
 import crypto from 'node:crypto';
 import { sql } from '@vercel/postgres';
@@ -42,7 +43,7 @@ async function store(request: AccessRequest, ipHash: string | null): Promise<num
   try {
     const { rows } = await sql<{ id: number }>`
       INSERT INTO access_requests (name, company, email, website, message, ip_hash)
-      VALUES (${request.name}, ${request.company ?? null}, ${request.email}, ${request.website ?? null}, ${request.message ?? null}, ${ipHash})
+      VALUES (${request.name}, ${null}, ${request.email}, ${request.website ?? null}, ${request.message ?? null}, ${ipHash})
       RETURNING id
     `;
     await sql`DELETE FROM access_requests WHERE created_at < NOW() - INTERVAL '180 days'`;
@@ -65,8 +66,8 @@ async function sendMail(request: AccessRequest): Promise<boolean> {
     'Neue Zugangsanfrage über www.datapeak.at',
     '',
     `Name: ${request.name}`,
-    `Firma: ${request.company ?? '–'}`,
     `E-Mail: ${request.email}`,
+    `Telefon: ${request.phone ?? '–'}`,
     `Website: ${request.website ?? '–'}`,
     '',
     'Nachricht:',
@@ -79,7 +80,7 @@ async function sendMail(request: AccessRequest): Promise<boolean> {
   mail.sender = { email: SENDER, name: 'DataPeak Website' };
   mail.to = [{ email: RECIPIENT }];
   mail.replyTo = { email: request.email, name: request.name };
-  mail.subject = `Zugangsanfrage: ${request.company || request.name}`.slice(0, 150);
+  mail.subject = `Zugangsanfrage: ${request.name}`.slice(0, 150);
   mail.textContent = lines.join('\n');
 
   try {

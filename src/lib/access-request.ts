@@ -11,7 +11,14 @@ const optionalText = (max: number) =>
 
 export const accessRequestSchema = z.object({
   name: z.string().trim().min(2, 'Bitte Ihren Namen angeben').max(100, 'Höchstens 100 Zeichen'),
-  company: optionalText(120),
+  phone: z
+    .string()
+    .trim()
+    .max(40, 'Höchstens 40 Zeichen')
+    .regex(/^[+()\d\s/-]*$/, 'Bitte nur Ziffern, Leerzeichen und + ( ) / -')
+    .optional()
+    .or(z.literal(''))
+    .transform((value) => value || undefined),
   email: z.string().trim().max(200, 'Höchstens 200 Zeichen').email('Bitte eine gültige E-Mail-Adresse angeben'),
   website: optionalText(200),
   message: optionalText(2000),
