@@ -154,13 +154,14 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
 
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-[rgba(0,0,0,0.45)]" onClick={close} aria-hidden="true" />
+          {/* Hintergrund leicht weichgezeichnet und abgedunkelt, damit der Blick beim Formular bleibt */}
+          <div className="absolute inset-0 bg-[rgba(0,0,0,0.35)] backdrop-blur-[7px] motion-safe:animate-[dp-fade-in_220ms_ease-out]" onClick={close} aria-hidden="true" />
           <div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={`${formId}-title`}
-            className="relative max-h-[calc(100dvh-32px)] w-full max-w-[520px] overflow-y-auto rounded-[20px] border border-border bg-surface px-6 pb-6 pt-7 shadow-dialog sm:px-8 sm:pb-8 sm:pt-8"
+            className="relative max-h-[calc(100dvh-32px)] w-full max-w-[520px] overflow-y-auto rounded-[20px] motion-safe:animate-[dp-fade-in_220ms_ease-out] border border-border bg-surface px-6 pb-6 pt-7 shadow-dialog sm:px-8 sm:pb-8 sm:pt-8"
           >
             <button
               type="button"
