@@ -86,7 +86,7 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
 
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[100] flex items-center justify-center md:p-6">
-          <div className="absolute inset-0 bg-[rgba(0,0,0,0.6)]" onClick={close} aria-hidden="true" />
+          <div className="absolute inset-0 bg-[rgba(0,0,0,0.45)] backdrop-blur-[7px] motion-safe:animate-[dp-fade-in_220ms_ease-out]" onClick={close} aria-hidden="true" />
           <div
             ref={panelRef}
             role="dialog"
