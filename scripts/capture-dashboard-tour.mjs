@@ -218,6 +218,15 @@ async function main() {
             await writeFile(file, Buffer.from(data, 'base64'));
             console.log(`${path.relative(ROOT, file)}  ${WIDTH * scale * SCALE}x${height * scale * SCALE}`);
           }
+          // Ruhebild: nur der obere Ausschnitt im Bildschirmformat 16:10, klein (LCP im Hero)
+          const top = await send('Page.captureScreenshot', {
+            format: 'webp',
+            quality: 78,
+            clip: { x: 0, y: 0, width: WIDTH, height: LAPTOP_HEIGHT, scale: 0.5 },
+          });
+          const topFile = path.join(OUT_DIR, `laptop-top-${theme}.webp`);
+          await writeFile(topFile, Buffer.from(top.data, 'base64'));
+          console.log(`${path.relative(ROOT, topFile)}  (Ruhebild)`);
         } else {
           console.warn('Übersprungen: Laptop-Bild, section-ki-traffic fehlt in der Demo');
         }
