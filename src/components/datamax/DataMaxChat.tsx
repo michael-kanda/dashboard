@@ -340,7 +340,7 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
                 <p className="mt-2 text-12 text-muted" role="status" aria-live="polite">
                   {demo
                     ? limitReached
-                      ? <>Die Testversion beantwortet {usage.limit} Fragen. Mit eigenem Zugang fragen Sie DataMax zu Ihren echten Zahlen: <a href="mailto:michael@designare.at?subject=Zugang%20zu%20DataPeak" className="font-medium text-accent underline underline-offset-2">Zugang anfragen</a></>
+                      ? <>Die Testversion beantwortet {usage.limit} Fragen. Mit eigenem Zugang fragen Sie DataMax zu Ihren echten Zahlen: <a href="mailto:michael@datapeak.at?subject=Zugang%20zu%20DataPeak" className="font-medium text-accent underline underline-offset-2">Zugang anfragen</a></>
                       : `Testversion: noch ${usage.remaining} von ${usage.limit} Fragen.`
                     : limitReached
                       ? `Tageslimit von ${usage.limit} Fragen erreicht. Ab morgen geht es weiter.`

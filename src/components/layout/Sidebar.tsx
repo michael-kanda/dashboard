@@ -248,8 +248,8 @@ export default function Sidebar() {
   const renderDemoContact = () => (
     <div className="mx-1 mt-4 rounded-lg bg-fill px-3 py-2.5 text-12 leading-[1.45] text-muted">
       Fragen zur Demo?{' '}
-      <a href="mailto:michael@designare.at" className="font-medium text-accent hover:underline">
-        michael@designare.at
+      <a href="mailto:michael@datapeak.at" className="font-medium text-accent hover:underline">
+        michael@datapeak.at
       </a>
     </div>
   );

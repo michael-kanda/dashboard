@@ -66,6 +66,8 @@ export default function MarketingHeader({ appOrigin }: { appOrigin: string }) {
 
         <a
           href={`${appOrigin}/login`}
+          target="_blank"
+          rel="noopener"
           className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-control px-1 text-14 font-medium md:text-15 text-body transition-colors duration-150 hover:text-heading focus-visible:outline-2 focus-visible:outline-accent"
         >
           <BoxArrowInRight size={16} aria-hidden="true" />

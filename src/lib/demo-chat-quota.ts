@@ -88,10 +88,10 @@ export function demoQuotaHeaders(q: DemoChatQuota): Record<string, string> {
 /** Text für den Chat, wenn keine Frage mehr geht. */
 export function demoQuotaMessage(q: DemoChatQuota): string {
   if (q.reason === 'global') {
-    return 'Die Demo ist heute stark gefragt und DataMax macht eine Pause. Morgen geht es weiter. Für einen eigenen Zugang schreiben Sie an michael@designare.at.';
+    return 'Die Demo ist heute stark gefragt und DataMax macht eine Pause. Morgen geht es weiter. Für einen eigenen Zugang schreiben Sie an michael@datapeak.at.';
   }
   if (q.reason === 'error') {
     return 'DataMax ist in der Demo gerade nicht erreichbar. Bitte versuchen Sie es später noch einmal.';
   }
-  return `Das waren die ${q.limit} Fragen der Testversion. Mit einem eigenen Zugang beantwortet DataMax Fragen zu Ihren echten Zahlen. Zugang anfragen: michael@designare.at`;
+  return `Das waren die ${q.limit} Fragen der Testversion. Mit einem eigenen Zugang beantwortet DataMax Fragen zu Ihren echten Zahlen. Zugang anfragen: michael@datapeak.at`;
 }
