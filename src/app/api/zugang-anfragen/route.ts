@@ -11,7 +11,7 @@ import { logger } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
 
-const RECIPIENT = process.env.ACCESS_REQUEST_EMAIL || 'michael@designare.at';
+const RECIPIENT = process.env.ACCESS_REQUEST_EMAIL || 'michael@datapeak.at';
 const SENDER = process.env.BREVO_SYSTEM_EMAIL || 'status@datapeak.at';
 const MAX_PER_IP_PER_HOUR = 3;
 const MAX_PER_DAY = 50;

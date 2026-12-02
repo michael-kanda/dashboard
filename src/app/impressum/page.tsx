@@ -32,7 +32,7 @@ export default function ImpressumPage() {
           <p className="text-body">
             Telefon: +43 664 94 60 890
             <br />
-            E-Mail: michael@designare.at
+            E-Mail: michael@datapeak.at
           </p>
         </section>
 

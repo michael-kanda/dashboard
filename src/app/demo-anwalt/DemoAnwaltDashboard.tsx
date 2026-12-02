@@ -21,7 +21,7 @@ export default function DemoAnwaltDashboard() {
           <p>
             <span className="font-semibold text-heading">Demo mit Beispieldaten.</span>{' '}
             Unten rechts können Sie DataMax ausprobieren: Der KI-Assistent erklärt die Zahlen in Klartext, in der Testversion bis zu 5 Fragen. Fragen?{' '}
-            <a href="mailto:michael@designare.at" className="font-medium text-accent hover:underline">michael@designare.at</a>
+            <a href="mailto:michael@datapeak.at" className="font-medium text-accent hover:underline">michael@datapeak.at</a>
           </p>
         </div>
       </div>
@@ -37,7 +37,7 @@ export default function DemoAnwaltDashboard() {
         showLandingPages
         showGoogleAds
         showPromptTracking
-        dashboardInfoText="Demo-Hinweis: Diese öffentliche Ansicht verwendet ausschließlich fiktive Werte für eine Rechtsanwaltskanzlei. Es werden keine echten Kunden- oder Google-Daten geladen. DataMax beantwortet in der Testversion bis zu 5 Fragen zu diesen Beispieldaten. Fragen zur Demo: michael@designare.at"
+        dashboardInfoText="Demo-Hinweis: Diese öffentliche Ansicht verwendet ausschließlich fiktive Werte für eine Rechtsanwaltskanzlei. Es werden keine echten Kunden- oder Google-Daten geladen. DataMax beantwortet in der Testversion bis zu 5 Fragen zu diesen Beispieldaten. Fragen zur Demo: michael@datapeak.at"
         dataMaxEnabled
         isDemo
         events={demoEvents}

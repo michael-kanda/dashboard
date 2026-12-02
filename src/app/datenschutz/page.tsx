@@ -27,7 +27,7 @@ export default function DatenschutzPage() {
             1220 Wien, Österreich
           </p>
           <p className="text-body mt-4">
-            E-Mail: michael@designare.at
+            E-Mail: michael@datapeak.at
             <br />
             Telefon: +43 664 94 60 890
           </p>

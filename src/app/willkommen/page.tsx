@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   },
 };
 
-const CONTACT_MAIL = 'michael@designare.at';
+const CONTACT_MAIL = 'michael@datapeak.at';
 
 const SOURCES = ['Search Console', 'Analytics 4', 'Google Ads', 'Unternehmensprofile'];
 
@@ -260,7 +260,9 @@ function SectionHeading({ eyebrow, title, lead }: { eyebrow: string; title: stri
   return (
     <div className="dp-reveal max-w-[640px]">
       <Eyebrow>{eyebrow}</Eyebrow>
-      <h2 className="text-[calc(clamp(30px,4.2vw,44px)*var(--dp-fs-heading))] font-bold leading-[1.08] tracking-[-0.025em] text-heading">{title}</h2>
+      <h2 className="text-[calc(clamp(30px,4.2vw,44px)*var(--dp-fs-heading))] font-bold leading-[1.08] tracking-[-0.025em] text-heading">
+        {title.replace(/\.$/, '')}<span className="text-accent">.</span>
+      </h2>
       {lead && <p className="mt-4 text-17 leading-[1.55] text-body">{lead}</p>}
     </div>
   );
