@@ -6,7 +6,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, preload } from 'react-dom';
 import { ArrowsAngleExpand, BoxArrowUpRight, X } from 'react-bootstrap-icons';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
@@ -24,6 +24,11 @@ function ThemedImage({ name, className, width, height, alt = ALT }: { name: stri
 }
 
 export default function HeroLaptop({ demoHref }: { demoHref: string }) {
+  // Das Laptop-Bild ist das größte Element beim Laden (LCP). Die Bilder selbst bleiben „lazy“,
+  // damit das ausgeblendete Design nicht mitlädt; stattdessen lädt der Browser über diese
+  // Preloads im <head> das Bild zum Gerätedesign sofort mit hoher Priorität.
+  preload('/tour/laptop-sm-light.webp', { as: 'image', fetchPriority: 'high', media: '(prefers-color-scheme: light)' });
+  preload('/tour/laptop-sm-dark.webp', { as: 'image', fetchPriority: 'high', media: '(prefers-color-scheme: dark)' });
   const baseId = useId();
   const [open, setOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);

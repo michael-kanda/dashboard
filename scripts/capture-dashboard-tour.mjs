@@ -192,6 +192,15 @@ async function main() {
         const file = path.join(OUT_DIR, `vorschau-${theme}.webp`);
         await writeFile(file, Buffer.from(data, 'base64'));
         console.log(`${path.relative(ROOT, file)}  ${WIDTH}x800`);
+        // Halbe Breite für Handys (srcset in DashboardTour.tsx)
+        const small = await send('Page.captureScreenshot', {
+          format: 'webp',
+          quality: 80,
+          clip: { x: 0, y: 0, width: WIDTH, height: 800, scale: 0.5 },
+        });
+        const smallFile = path.join(OUT_DIR, `vorschau-sm-${theme}.webp`);
+        await writeFile(smallFile, Buffer.from(small.data, 'base64'));
+        console.log(`${path.relative(ROOT, smallFile)}  (halbe Breite)`);
       }
       // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild.
       // Klein für den Laptop-Bildschirm, groß für die Lightbox.

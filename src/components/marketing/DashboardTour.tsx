@@ -15,11 +15,13 @@ const SWIPE_MIN = 50;
 // Hell und dunkel als zwei Bilder; das ausgeblendete lädt der Browser nicht.
 // Die Dateien sind schon fertige WebP-Bilder, next/image bringt hier nichts.
 /* eslint-disable @next/next/no-img-element */
-function ThemedImage({ name, alt, className }: { name: string; alt: string; className: string }) {
+// Mit `sizes` gibt es zusätzlich die halbe Breite (1280 px, Datei „-sm“), die Handys statt 2560 px laden.
+function ThemedImage({ name, alt, className, sizes }: { name: string; alt: string; className: string; sizes?: string }) {
+  const srcSet = (theme: string) => (sizes ? `/tour/${name}-sm-${theme}.webp 1280w, /tour/${name}-${theme}.webp 2560w` : undefined);
   return (
     <>
-      <img src={`/tour/${name}-light.webp`} alt={alt} className={`${className} dark:hidden`} loading="lazy" decoding="async" />
-      <img src={`/tour/${name}-dark.webp`} alt={alt} className={`${className} hidden dark:block`} loading="lazy" decoding="async" />
+      <img src={`/tour/${name}-light.webp`} srcSet={srcSet('light')} sizes={sizes} alt={alt} className={`${className} dark:hidden`} loading="lazy" decoding="async" />
+      <img src={`/tour/${name}-dark.webp`} srcSet={srcSet('dark')} sizes={sizes} alt={alt} className={`${className} hidden dark:block`} loading="lazy" decoding="async" />
     </>
   );
 }
@@ -95,6 +97,7 @@ export default function DashboardTour() {
         >
           <ThemedImage
             name="vorschau"
+            sizes="(min-width: 1120px) 1072px, calc(100vw - 32px)"
             alt="Das DataPeak-Dashboard mit Seitenleiste und Kennzahlen einer erfundenen Kanzlei"
             className="aspect-[1280/800] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
           />
