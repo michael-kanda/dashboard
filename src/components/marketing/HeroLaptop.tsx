@@ -8,7 +8,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { createPortal, preload } from 'react-dom';
+import { createPortal } from 'react-dom';
 import { ArrowsAngleExpand, BoxArrowUpRight, X } from 'react-bootstrap-icons';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
 
@@ -26,11 +26,8 @@ function ThemedImage({ name, className, width, height, alt = ALT }: { name: stri
 }
 
 export default function HeroLaptop({ demoHref }: { demoHref: string }) {
-  // Das Ruhebild ist das größte Element beim Laden (LCP). Die Bilder selbst bleiben „lazy“,
-  // damit das ausgeblendete Design nicht mitlädt; stattdessen lädt der Browser über diese
-  // Preloads im <head> das Bild zum Gerätedesign sofort mit hoher Priorität.
-  preload('/tour/laptop-top-light.webp', { as: 'image', fetchPriority: 'high', media: '(prefers-color-scheme: light)' });
-  preload('/tour/laptop-top-dark.webp', { as: 'image', fetchPriority: 'high', media: '(prefers-color-scheme: dark)' });
+  // Kein Preload fürs Ruhebild: In PageSpeed (gedrosseltes Mobilnetz) konkurrierte ein Preload mit
+  // hoher Priorität mit dem CSS und verschlechterte den LCP (PR 71/72). Das kleine Bild lädt „lazy“.
   const baseId = useId();
   const [open, setOpen] = useState(false);
   // Langes Bild für den Scroll-Effekt erst nach dem Laden der Seite einhängen
