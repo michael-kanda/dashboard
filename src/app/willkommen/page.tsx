@@ -21,6 +21,7 @@ import {
   Search,
   Stars,
 } from 'react-bootstrap-icons';
+import AccessRequestButton from '@/components/marketing/AccessRequestButton';
 import ClosingCta from '@/components/marketing/ClosingCta';
 import DashboardTour from '@/components/marketing/DashboardTour';
 import DataMaxChatPreview from '@/components/marketing/DataMaxChatPreview';
@@ -299,12 +300,7 @@ export default async function LandingPage() {
             >
               Live Demo
             </a>
-            <a
-              href="#ablauf"
-              className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill"
-            >
-              So funktioniert’s
-            </a>
+            <AccessRequestButton className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
           <ul className="mt-10 flex flex-wrap gap-2" aria-label="Datenquellen">
             {SOURCES.map((source) => (
