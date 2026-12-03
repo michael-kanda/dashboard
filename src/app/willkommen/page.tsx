@@ -269,6 +269,18 @@ function SectionHeading({ eyebrow, title, lead }: { eyebrow: string; title: stri
   );
 }
 
+function SourceBadges({ className }: { className: string }) {
+  return (
+    <ul className={`flex-wrap gap-2 ${className}`} aria-label="Datenquellen">
+      {SOURCES.map((source) => (
+        <li key={source} className="rounded-full border border-border-subtle bg-surface px-3 py-1 text-12 font-medium text-body">
+          {source}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function LandingPage() {
   const appOrigin = appOriginFor((await headers()).get('host'));
   const demoHref = `${appOrigin}/demo-anwalt`;
@@ -302,15 +314,13 @@ export default async function LandingPage() {
             </a>
             <AccessRequestButton className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
-          <ul className="mt-10 flex flex-wrap gap-2" aria-label="Datenquellen">
-            {SOURCES.map((source) => (
-              <li key={source} className="rounded-full border border-border-subtle bg-surface px-3 py-1 text-12 font-medium text-body">
-                {source}
-              </li>
-            ))}
-          </ul>
+          {/* Handy und Tablet: Datenquellen unter den Knöpfen, am Desktop unter dem Laptop */}
+          <SourceBadges className="mt-10 flex lg:hidden" />
         </div>
-        <HeroLaptop demoHref={demoHref} />
+        <div>
+          <HeroLaptop demoHref={demoHref} />
+          <SourceBadges className="mt-6 hidden justify-center lg:flex" />
+        </div>
       </section>
 
       {/* ── Drei Säulen ──────────────────────────────────── */}
