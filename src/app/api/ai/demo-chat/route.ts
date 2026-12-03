@@ -4,7 +4,8 @@
 // Das Gesprächsgedächtnis gilt nur innerhalb der Sitzung: Der Browser schickt den Verlauf mit,
 // gespeichert wird nichts.
 import { NextRequest, NextResponse } from 'next/server';
-import { demoData } from '@/app/demo-anwalt/demo-dashboard-data';
+import { getDemoData } from '@/app/demo-anwalt/demo-ranges';
+import { normalizeDateRange } from '@/lib/ai-chat/date-range';
 import { streamTextSafe, textStreamResponse } from '@/lib/ai-config';
 import { buildChatContext } from '@/lib/ai-chat/context';
 import { parseComparisonMode } from '@/lib/comparison';
@@ -64,8 +65,11 @@ export async function POST(req: NextRequest) {
     if (!quota.allowed) return limitResponse(quota);
 
     const comparisonMode = parseComparisonMode(typeof body?.vergleich === 'string' ? body.vergleich : null);
-    const context = buildChatContext(demoData, demoUser, '30d', null, 'AT', comparisonMode);
-    const system = buildSystemPrompt(context, false, '30d', '30d') + DEMO_NOTE;
+    // Gleicher Zeitraum wie im Demo-Dashboard, damit DataMax dieselben Zahlen nennt.
+    const dateRange = normalizeDateRange(typeof body?.dateRange === 'string' ? body.dateRange : '30d');
+    const demoData = getDemoData(dateRange);
+    const context = buildChatContext(demoData, demoUser, dateRange, null, 'AT', comparisonMode);
+    const system = buildSystemPrompt(context, false, dateRange, dateRange) + DEMO_NOTE;
     const result = await streamTextSafe({
       instructions: system,
       // In der Demo reicht ein kürzeres Gedächtnis; das hält die KI-Kosten klein.
@@ -88,7 +92,7 @@ export async function POST(req: NextRequest) {
 export async function GET(req: NextRequest) {
   const quota = await readDemoChatQuota(hashDemoVisitor(readClientIp(req)));
   return NextResponse.json({
-    questions: generateSuggestedQuestions(demoData, null, false),
+    questions: generateSuggestedQuestions(getDemoData('30d'), null, false),
     usage: { limit: quota.limit, remaining: quota.reason === 'visitor' ? 0 : quota.remaining },
   });
 }
