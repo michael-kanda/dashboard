@@ -28,5 +28,11 @@
       "path": "/api/cron/weekly-alerts",
       "schedule": "30 7 * * 1"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  }
 }
