@@ -68,7 +68,8 @@ export default function DatenschutzPage() {
               Administrator hinterlegte Daten zu Ihren Projekten, wie Domain,
               Google Search Console (GSC) Site-URL, Google Analytics 4 (GA4)
               Property ID, die ID der Google-Tabelle mit den Google-Ads-Daten
-              sowie Standorte mit Google-Unternehmensprofil (Place ID).
+              sowie Standorte mit Google-Unternehmensprofil (Place ID) und,
+              falls angebunden, die Bot-ID des Chatbots Charlotte.
             </li>
             <li>
               <strong>Inhaltsdaten:</strong> Daten, die Sie im Rahmen des
@@ -260,6 +261,21 @@ export default function DatenschutzPage() {
               Dienste gesendet, sondern nur Daten *von* diesen abgerufen.
             </li>
             <li>
+              <strong>Charlotte (optionaler Chatbot):</strong> Die Anbindung ist
+              optional. Nur wenn ein Projekt mit dem Chatbot Charlotte
+              (fragcharlotte.at) verknüpft ist und die Freigabe auf beiden Seiten
+              eingetragen wurde, ruft DataPeak bei Charlotte die Tageszahlen des
+              Chatbots und die Fragen ab, die er nicht beantworten konnte oder die
+              als nicht hilfreich markiert wurden. E-Mail-Adressen, Telefon-,
+              Konto- und Kartennummern sowie längere Zahlen macht Charlotte vor
+              der Übermittlung unkenntlich. Die Zahlen speichern wir mit den
+              übrigen Dashboard-Daten, die Fragetexte höchstens 48 Stunden in
+              einem eigenen Zwischenspeicher; wird die Freigabe entfernt oder der
+              Bot gewechselt, löschen wir sie. Die Fragen sehen nur angemeldete
+              Nutzer des Projekts, über einen Gastlink sind sie nicht sichtbar
+              (Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO).
+            </li>
+            <li>
               <strong>Google Gemini (KI-Assistent DataMax):</strong> Für den
               Chat, die KI-Analyse und das Gruppieren von Suchanfragen senden
               wir Ihre Frage zusammen mit zusammengefassten Kennzahlen Ihres
@@ -363,7 +379,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 28. November 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 3. Dezember 2026</p>
       </div>
     </div>
   );
