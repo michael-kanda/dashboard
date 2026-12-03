@@ -42,7 +42,7 @@ const DASHBOARD_SECTIONS = [
   { id: 'section-landingpages', label: 'Top Landingpages',      icon: <FileEarmarkText size={14} /> },
   { id: 'section-zugriffe',     label: 'Zugriffe nach Quelle',  icon: <PieChartFill size={14} /> },
   { id: 'section-google-ads',   label: 'Google Ads Performance', icon: <Google size={14} /> },
-  { id: 'section-charlotte',    label: 'Charlotte Chatbot',     icon: <ChatDots size={14} /> },
+  { id: 'section-charlotte',    label: 'Fragen an den Chatbot', icon: <ChatDots size={14} /> },
   { id: 'section-semrush',      label: 'Semrush Keywords',      icon: <Search size={14} /> },
 ];
 

@@ -6,12 +6,14 @@
 import { useState } from 'react';
 import useSWR from 'swr';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type {
-  CharlotteDashboardData,
-  CharlotteQuestionGroup,
-  CharlotteQuestions,
-  CharlotteQuestionsResponse,
+import {
+  charlotteAssistantName,
+  type CharlotteDashboardData,
+  type CharlotteQuestionGroup,
+  type CharlotteQuestions,
+  type CharlotteQuestionsResponse,
 } from '@/lib/charlotte/types';
+import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import { cn } from '@/lib/utils';
 
@@ -134,16 +136,31 @@ function RemoteQuestions({ projectId, feedbackEnabled }: { projectId: string; fe
   return <p className="text-sm text-muted py-2">{('message' in data && data.message) || 'Fragen derzeit nicht verfügbar.'}</p>;
 }
 
+function WidgetHeader({ title, meta, gradientId }: { title: string; meta?: string; gradientId: string }) {
+  return (
+    <div className="mb-4">
+      <h3 className="widget-title text-heading">{title}</h3>
+      <GoogleCleanUnderline id={gradientId} />
+      {meta && <p className="widget-meta mt-2 text-muted">{meta}</p>}
+    </div>
+  );
+}
+
 export default function CharlotteWidget({ data, projectId, canSeeQuestions, isAdmin, reportingPeriod }: CharlotteWidgetProps) {
-  const period = formatReportingPeriod(reportingPeriod);
-  const title = 'Charlotte – Fragen an den Chatbot';
+  // Zeitraum des Dashboards, sonst der Zeitraum der gelieferten Charlotte-Tageswerte
+  const ownPeriod = data.daily.length > 0
+    ? { from: data.daily[0].date, to: data.daily[data.daily.length - 1].date }
+    : undefined;
+  const period = formatReportingPeriod(reportingPeriod ?? ownPeriod);
+  const assistant = charlotteAssistantName(data);
+  const title = `${assistant} – Fragen an den Chatbot`;
 
   if (data.status !== 'available') {
     // Kunden sehen bei fehlender Freigabe nichts Technisches; Admins bekommen die Anleitung.
     if (!isAdmin) return null;
     return (
       <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label={title}>
-        <h2 className="text-16 font-semibold text-heading">{title}</h2>
+        <WidgetHeader title={title} gradientId="google-clean-gradient-charlotte-hint" />
         {data.status === 'not_linked' ? (
           <p className="mt-2 text-14 text-body">
             Charlotte gibt für den Bot <code>{data.tenantId}</code> keine Daten frei. Im Charlotte-Dashboard unter
@@ -167,12 +184,13 @@ export default function CharlotteWidget({ data, projectId, canSeeQuestions, isAd
 
   return (
     <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label={title}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-16 font-semibold text-heading">{title}</h2>
-        {period && <p className="text-12 text-muted">{period}</p>}
-      </div>
+      <WidgetHeader
+        title={title}
+        meta={`Quelle ${assistant}${period ? ` · ${period}` : ''}`}
+        gradientId="google-clean-gradient-charlotte"
+      />
 
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Fragen" value={formatNumber(totals.messages)} hint={totals.conversations ? `in ${formatNumber(totals.conversations)} Gesprächen` : undefined} />
         <Tile label="Beantwortet" value={totals.answeredRate === null ? '–' : `${totals.answeredRate.toLocaleString('de-AT')} %`} hint="der Sachfragen" />
         <Tile label="Ohne Antwort" value={formatNumber(totals.noContext)} />

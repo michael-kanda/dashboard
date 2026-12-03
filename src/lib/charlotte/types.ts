@@ -39,6 +39,8 @@ export interface CharlotteDashboardData {
   status: 'available' | 'not_linked' | 'unavailable';
   tenantId: string;
   botName?: string;
+  /** Name des Assistenten, wie er auf der Website heißt (z. B. „AGC KI“); fehlt bei älteren Snapshots */
+  assistantName?: string;
   feedbackEnabled?: boolean;
   totals: CharlotteTotals;
   daily: CharlotteDailyPoint[];
@@ -123,6 +125,7 @@ export function parseCharlotteSummary(
       status: 'available',
       tenantId,
       botName: typeof body.name === 'string' ? body.name.slice(0, 120) : undefined,
+      assistantName: typeof body.assistantName === 'string' && body.assistantName.trim() ? body.assistantName.trim().slice(0, 60) : undefined,
       feedbackEnabled: body.feedback !== false,
       totals: {
         messages: sum('messages'),
@@ -165,4 +168,9 @@ export function questionsCacheState(fetchedAt: string | Date | null | undefined,
   if (!Number.isFinite(time)) return { fresh: false, usable: false };
   const ageHours = (now - time) / 3_600_000;
   return { fresh: ageHours < CHARLOTTE_QUESTIONS_TTL_HOURS, usable: ageHours < CHARLOTTE_QUESTIONS_MAX_AGE_HOURS };
+}
+
+/** Anzeigename des Chatbots: eigener Assistentenname, sonst „Charlotte“. */
+export function charlotteAssistantName(data: Pick<CharlotteDashboardData, 'assistantName'> | undefined): string {
+  return data?.assistantName?.trim() || 'Charlotte';
 }
