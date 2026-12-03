@@ -20,6 +20,7 @@ import {
   ListCheck,
   Search,
   Stars,
+  ChatDotsFill,
 } from 'react-bootstrap-icons';
 import AccessRequestButton from '@/components/marketing/AccessRequestButton';
 import ClosingCta from '@/components/marketing/ClosingCta';
@@ -60,7 +61,7 @@ export const metadata: Metadata = {
 
 const CONTACT_MAIL = 'michael@datapeak.at';
 
-const SOURCES = ['Search Console', 'Analytics 4', 'Google Ads', 'Unternehmensprofile'];
+const SOURCES = ['Search Console', 'Analytics 4', 'Google Ads', 'Unternehmensprofile', 'Charlotte (optional)'];
 
 const PILLARS = [
   {
@@ -121,7 +122,7 @@ const FAQ = [
     items: [
       {
         q: 'Welche Datenquellen bindet DataPeak an?',
-        a: 'Google Search Console, Google Analytics 4, Google Ads und Google-Unternehmensprofile. Welche Bereiche im Dashboard erscheinen, lässt sich pro Projekt einstellen.',
+        a: 'Google Search Console, Google Analytics 4, Google Ads und Google-Unternehmensprofile. Optional lässt sich der KI-Chatbot Charlotte (fragcharlotte.at) anbinden; dann zeigt das Dashboard auch, was Besucher den Chatbot fragen und welche Fragen offen blieben. Welche Bereiche im Dashboard erscheinen, lässt sich pro Projekt einstellen.',
       },
       {
         q: 'Wie aktuell sind die Zahlen?',
@@ -416,6 +417,18 @@ export default async function LandingPage() {
               <span className="font-semibold text-heading">SEO-Tipp: Daten als CSV.</span>{' '}
               Suchanfragen, Landingpages, die Fragen aus dem Fragen-Radar und den Indexierungsstatus laden Sie mit einem Klick
               als CSV herunter. So haben Sie die Grundlage für Ihre Keyword- und Content-Strategie direkt in Excel oder Google Sheets.
+            </p>
+          </div>
+
+          <div className="dp-reveal mt-4 flex gap-4 rounded-container border border-border bg-surface p-5">
+            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px] bg-accent-tint text-accent">
+              <ChatDotsFill size={16} aria-hidden="true" />
+            </span>
+            <p className="text-15 leading-[1.6]">
+              <span className="font-semibold text-heading">Optional: Fragen an Ihren Chatbot.</span>{' '}
+              Läuft auf Ihrer Website der KI-Chatbot{' '}
+              <a href="https://fragcharlotte.at" target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">Charlotte</a>,
+              zeigt DataPeak auf Wunsch auch, was Besucher fragen und welche Fragen offen blieben. Beide Produkte funktionieren auch einzeln.
             </p>
           </div>
         </div>

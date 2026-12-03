@@ -79,7 +79,7 @@ table.t td:first-child { font-weight: 600; color: var(--heading); width: 30%; }
 
 /* Inhalt */
 ol.toc { list-style: none; padding: 0; margin: 16px 0 14px; }
-ol.toc li { display: flex; align-items: center; gap: 14px; padding: 7.5px 0; border-bottom: 1px solid var(--border-subtle); }
+ol.toc li { display: flex; align-items: center; gap: 14px; padding: 6.5px 0; border-bottom: 1px solid var(--border-subtle); }
 ol.toc .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-tint); color: var(--accent); font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
 ol.toc .tt { flex: 1; display: flex; flex-direction: column; }
 ol.toc .tt b { color: var(--heading); font-size: 10.6pt; font-weight: 650; }
