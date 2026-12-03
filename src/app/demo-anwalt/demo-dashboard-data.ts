@@ -140,7 +140,7 @@ const googleAdsData: GoogleAdsData = {
 
 const impressionsTrend = trend([1120, 1185, 1094, 1260, 1315, 1380, 1440, 1492, 1520, 1588, 1635, 1690, 1722, 1780, 1840, 1905, 1960, 2012, 2070, 2135, 2200, 2260, 2314, 2380, 2445, 2510, 2580, 2640, 2705, 2780]);
 
-const demoSnapshot: ProjectDashboardData = {
+export const demoSnapshot: ProjectDashboardData = {
   kpis: {
     clicks: { value: 1848, change: 14.7 },
     impressions: { value: 48210, change: 22.4 },
@@ -260,17 +260,20 @@ const demoSnapshot: ProjectDashboardData = {
 
 // Vorjahr: Die Kanzlei ist seit dem Relaunch deutlich gewachsen; im Vergleich zur
 // Vorperiode (März/April) wirkt das Plus kleiner, weil der Frühling ohnehin stärker ist.
+export const DEMO_PREVIOUS_YEAR = {
+  clicks: 1339,
+  impressions: 31870,
+  sessions: 2580,
+  totalUsers: 2051,
+  newUsers: 1662,
+  conversions: 131,
+  engagementRate: 61.8,
+  bounceRate: 38.2,
+  avgEngagementTime: 92,
+} as const;
+
+// Basis: die letzten 30 Tage. Längere Zeiträume rechnet demo-ranges.ts daraus hoch.
 export const demoData: ProjectDashboardData = {
   ...demoSnapshot,
-  yearOverYear: buildDemoYearOverYear(demoSnapshot, {
-    clicks: 1339,
-    impressions: 31870,
-    sessions: 2580,
-    totalUsers: 2051,
-    newUsers: 1662,
-    conversions: 131,
-    engagementRate: 61.8,
-    bounceRate: 38.2,
-    avgEngagementTime: 92,
-  }),
+  yearOverYear: buildDemoYearOverYear(demoSnapshot, { ...DEMO_PREVIOUS_YEAR }),
 };

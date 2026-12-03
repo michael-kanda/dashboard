@@ -5,16 +5,17 @@ import { InfoCircleFill } from 'react-bootstrap-icons';
 import ProjectDashboard from '@/components/ProjectDashboard';
 import type { DateRangeOption } from '@/components/DateRangeSelector';
 import { AiTrafficExtendedDemoContext } from '@/hooks/useAiTrafficExtended';
-import { demoAiTrafficExtended } from './demo-extras';
-import { demoData } from './demo-dashboard-data';
+import { getDemoAiTrafficExtended, getDemoData } from './demo-ranges';
 import { demoEvents, demoGoals } from './demo-goals-events';
 
 export default function DemoAnwaltDashboard() {
   const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
-  const dashboardData = useMemo(() => demoData, []);
+  // Zahlen passend zum gewählten Zeitraum (30 Tage bis 24 Monate)
+  const dashboardData = useMemo(() => getDemoData(dateRange), [dateRange]);
+  const aiTrafficExtended = useMemo(() => getDemoAiTrafficExtended(dateRange), [dateRange]);
 
   return (
-    <AiTrafficExtendedDemoContext.Provider value={demoAiTrafficExtended}>
+    <AiTrafficExtendedDemoContext.Provider value={aiTrafficExtended}>
       <div className="px-[clamp(16px,3vw,40px)] pt-5 print:hidden">
         <div className="flex items-start gap-3 rounded-container border border-border bg-accent-tint px-4 py-3 text-14 leading-[1.5] text-body" role="note">
           <InfoCircleFill size={16} className="mt-0.5 flex-shrink-0 text-accent" aria-hidden="true" />

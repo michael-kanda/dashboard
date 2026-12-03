@@ -98,20 +98,24 @@ function dominant(dist: QuestionTypeDistribution): QuestionType {
   return (Object.entries(dist) as [QuestionType, number][]).reduce((best, entry) => (entry[1] > best[1] ? entry : best))[0];
 }
 
-// Tagesverlauf der langen Suchen, passend zu den Summen oben
-const totalClicks = queries.reduce((s, q) => s + q.clicks, 0);
-const totalImpressions = queries.reduce((s, q) => s + q.impressions, 0);
-// Wächst schneller als alle Suchen zusammen: der Anteil steigt im Zeitraum, wie es das Fragen-Radar zeigen soll.
-const weights = Array.from({ length: 30 }, (_, i) => 0.4 + (i / 29) * 1.6 + (i % 7 === 5 || i % 7 === 6 ? -0.12 : 0));
-const weightSum = weights.reduce((s, w) => s + w, 0);
-const trend = weights.map((w, i) => ({
-  date: DEMO_START + i * DAY,
-  clicks: Math.round((totalClicks * w) / weightSum),
-  impressions: Math.round((totalImpressions * w) / weightSum),
-}));
+// Tagesverlauf der langen Suchen, passend zu den Summen. Wächst schneller als alle Suchen zusammen:
+// der Anteil steigt im Zeitraum, wie es das Fragen-Radar zeigen soll.
+function buildTrend(dates: number[], totalClicks: number, totalImpressions: number) {
+  const n = dates.length;
+  const weights = dates.map((_, i) => 0.4 + (n > 1 ? i / (n - 1) : 1) * 1.6 + (i % 7 === 5 || i % 7 === 6 ? -0.12 : 0));
+  const weightSum = weights.reduce((s, w) => s + w, 0);
+  return weights.map((w, i) => ({
+    date: dates[i],
+    clicks: Math.round((totalClicks * w) / weightSum),
+    impressions: Math.round((totalImpressions * w) / weightSum),
+  }));
+}
 
 /** Anteil der langen Suchen an allen Impressionen, je Kalenderwoche (wie buildShareTrend in lib/prompt-tracking/share-trend). */
-export function buildDemoShareTrend(allDaily: { date: number; value: number }[]): PromptTrackingShareBucket[] {
+function buildDemoShareTrend(
+  allDaily: { date: number; value: number }[],
+  trend: { date: number; impressions: number }[],
+): PromptTrackingShareBucket[] {
   const week = (ts: number) => {
     const d = new Date(ts);
     const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -136,18 +140,33 @@ export function buildDemoShareTrend(allDaily: { date: number; value: number }[])
     .map((b) => ({ ...b, sharePercent: b.totalImpressions > 0 ? (b.promptImpressions / b.totalImpressions) * 100 : 0 }));
 }
 
-export function buildDemoPromptTracking(totalImpressionsAll: number, allDaily: { date: number; value: number }[]): PromptTrackingResult {
-  const totalQueries = queries.length;
-  const positionSum = queries.reduce((s, q) => s + q.position * q.impressions, 0);
-  const branded = queries.filter((q) => q.isBranded);
-  const geo = queries.filter((q) => q.hasGeoReference);
+/**
+ * Fragen-Radar für den gewählten Zeitraum. allDaily ist der Tagesverlauf aller Impressionen im Zeitraum,
+ * factor rechnet Klicks und Impressionen der 30-Tage-Basis auf den Zeitraum hoch (1 = 30 Tage).
+ */
+export function buildDemoPromptTracking(
+  totalImpressionsAll: number,
+  allDaily: { date: number; value: number }[],
+  factor = 1,
+): PromptTrackingResult {
+  const scaled = factor === 1
+    ? queries
+    : queries.map((q) => ({ ...q, clicks: Math.round(q.clicks * factor), impressions: Math.round(q.impressions * factor) }));
+  const totalClicks = scaled.reduce((s, q) => s + q.clicks, 0);
+  const totalImpressions = scaled.reduce((s, q) => s + q.impressions, 0);
+  const dates = allDaily.length ? allDaily.map((point) => point.date) : Array.from({ length: 30 }, (_, i) => DEMO_START + i * DAY);
+  const trend = buildTrend(dates, totalClicks, totalImpressions);
+  const totalQueries = scaled.length;
+  const positionSum = scaled.reduce((s, q) => s + q.position * q.impressions, 0);
+  const branded = scaled.filter((q) => q.isBranded);
+  const geo = scaled.filter((q) => q.hasGeoReference);
   const brandedImpressions = branded.reduce((s, q) => s + q.impressions, 0);
   const geoImpressions = geo.reduce((s, q) => s + q.impressions, 0);
-  const dist = questionTypeDistribution(queries);
+  const dist = questionTypeDistribution(scaled);
   const sharePercent = totalImpressionsAll > 0 ? (totalImpressions / totalImpressionsAll) * 100 : 0;
 
   return {
-    queries,
+    queries: scaled,
     totals: {
       totalQueries,
       totalClicks,
@@ -166,8 +185,8 @@ export function buildDemoPromptTracking(totalImpressionsAll: number, allDaily: {
       dominantQuestionType: dominant(dist),
     },
     trend,
-    shareTrend: buildDemoShareTrend(allDaily),
-    wordCountDistribution: wordCountDistribution(queries),
+    shareTrend: buildDemoShareTrend(allDaily, trend),
+    wordCountDistribution: wordCountDistribution(scaled),
     previous: {
       totalQueries: 27,
       totalImpressions: Math.round(totalImpressions * 0.74),
