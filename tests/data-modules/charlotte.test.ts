@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   emptyCharlotteData,
+  charlotteAssistantName,
   normalizeCharlotteTenantId,
   parseCharlotteSummary,
   questionsCacheState,
@@ -16,6 +17,7 @@ const FETCHED_AT = '2026-12-03T08:00:00.000Z';
 const charlotteResponse = {
   tenantId: 'kunde',
   name: 'Kunde GmbH',
+  assistantName: '  AGC KI ',
   feedback: true,
   from: '2026-11-01',
   to: '2026-11-03',
@@ -49,6 +51,10 @@ test('Charlotte-Antwort wird in Snapshot-Zahlen und getrennte Fragetexte zerlegt
   assert.equal(questions.unanswered.groups.length, 1);
   assert.deepEqual(questions.unanswered.groups[0].pages, ['/preise', '/']);
   assert.equal('topScore' in questions.unanswered.groups[0], false);
+  assert.equal(dashboard.assistantName, 'AGC KI');
+  assert.equal(charlotteAssistantName(dashboard), 'AGC KI');
+  assert.equal(charlotteAssistantName({}), 'Charlotte');
+  assert.equal(charlotteAssistantName(undefined), 'Charlotte');
 });
 
 test('unbrauchbare Antwort wirft', () => {
