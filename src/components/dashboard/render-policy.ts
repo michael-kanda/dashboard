@@ -10,6 +10,8 @@ interface DashboardRenderPolicyInput {
   hasLocalSeo: boolean;
   hasIndexingStatus: boolean;
   hasPromptTracking: boolean;
+  /** Status des Charlotte-Teils im Snapshot; fehlt, wenn kein Bot eingetragen ist */
+  charlotteStatus?: 'available' | 'not_linked' | 'unavailable';
   semrushTrackingId?: string | null;
   semrushTrackingId02?: string | null;
 }
@@ -23,6 +25,7 @@ export function buildDashboardRenderPolicy({
   hasLocalSeo,
   hasIndexingStatus,
   hasPromptTracking,
+  charlotteStatus,
   semrushTrackingId,
   semrushTrackingId02,
 }: DashboardRenderPolicyInput) {
@@ -51,6 +54,10 @@ export function buildDashboardRenderPolicy({
       promptTracking: hasPromptTracking
         && canShow('aiTraffic')
         && canShow('promptTracking'),
+      // Ohne Daten (Freigabe fehlt, nicht erreichbar) sehen nur Admins das Widget, mit Anleitung
+      charlotte: Boolean(charlotteStatus) && (isAdmin || charlotteStatus === 'available') && canShow('charlotte'),
+      // Fragetexte stammen von Website-Besuchern: in der Gastansicht nur die Zahlen
+      charlotteQuestions: !isGuest,
       semrushPrimary,
       semrushSecondary,
       semrush: semrushPrimary || semrushSecondary,

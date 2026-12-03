@@ -25,6 +25,8 @@ import { errorFields, getErrorMessage } from '@/lib/errors';
 import { readAnalyticsSettings } from '@/lib/vercel-analytics/settings';
 import { loadVercelAnalyticsDashboard, toLoaderSeries, type VercelAnalyticsDashboard } from '@/lib/vercel-analytics/dashboard';
 import { getShortGoogleError as getShortErrorMessage } from '@/lib/google/ga4-runtime';
+import { loadCharlotteForSnapshot } from '@/lib/charlotte/snapshot';
+import { normalizeCharlotteTenantId, type CharlotteDashboardData } from '@/lib/charlotte/types';
 import { toPercent, calculateChange, createEmptyGoogleAdsSheetData, normalizePath, addLandingPageConversions, buildLocalSeoData, getBrandKeywordsForUser } from './google-data-helpers';
 
 interface RawApiData {
@@ -391,6 +393,20 @@ async function loadGoogleData(
       ...(googleAdsData.source === 'sheet' && googleAdsGa4Supplement ? { ga4Supplement: googleAdsGa4Supplement } : {}) };
   }
 
+  // Charlotte-Chatbot: nur Zahlen in den Snapshot; die Fragetexte legt loadCharlotteForSnapshot getrennt ab.
+  let charlotte: CharlotteDashboardData | undefined;
+  const charlotteTenantId = normalizeCharlotteTenantId(user.charlotte_tenant_id);
+  if (charlotteTenantId) {
+    const result = await loadCharlotteForSnapshot({
+      projectId: userId, tenantId: charlotteTenantId, dateRange, from: startDateStr, to: endDateStr,
+    });
+    charlotte = result.data;
+    if (result.error) {
+      console.warn('[Charlotte] Fehler:', result.error);
+      apiErrors.charlotte = result.error;
+    }
+  }
+
   // Bing Webmaster wird nicht mehr abgerufen: Die Daten erscheinen nirgends im Dashboard.
 
   let weatherData: Record<string, import('@/lib/weather').DailyWeather> = {};
@@ -443,6 +459,7 @@ async function loadGoogleData(
     localSeo: buildLocalSeoData(user.project_locations, topQueries, topConvertingPages, cityData),
     aiTraffic, countryData, channelData, deviceData,
     bingData, weatherData, googleAdsData, googleGenAi, promptTracking,
+    ...(charlotte ? { charlotte } : {}),
     analyticsSource: analytics.source,
     ...(vercelData ? { vercelAnalytics: { pageviews: { value: vercelData.current.pageviews.total, change: calculateChange(vercelData.current.pageviews.total, vercelData.previous.pageviews) }, pageviewsDaily: vercelData.current.pageviews.daily, conversionsConfigured: vercelData.conversionsConfigured } } : {}),
     apiErrors: Object.keys(apiErrors).length > 0 ? apiErrors : undefined,

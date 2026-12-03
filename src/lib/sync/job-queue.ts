@@ -175,6 +175,8 @@ export async function seedDueProjectSyncJobs() {
         OR NULLIF(BTRIM(u.google_ads_sheet_id), '') IS NOT NULL
         -- Vercel Analytics (Migration 010); to_jsonb bleibt auch ohne die Spalte gültig.
         OR NULLIF(BTRIM(to_jsonb(u)->>'vercel_project_id'), '') IS NOT NULL
+        -- Charlotte-Chatbot (Migration 021)
+        OR NULLIF(BTRIM(to_jsonb(u)->>'charlotte_tenant_id'), '') IS NOT NULL
       )
       AND (
         cache.last_fetched IS NULL

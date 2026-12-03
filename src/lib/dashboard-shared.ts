@@ -13,6 +13,7 @@ import type { DailyWeather } from '@/lib/weather';
 import type { QuestionType } from '@/lib/prompt-tracking/query-classifier';
 import type { MetricMetadata } from '@/lib/metric-metadata';
 import type { DashboardComparison, YearOverYearData } from '@/lib/comparison';
+import type { CharlotteDashboardData } from '@/lib/charlotte/types';
 
 export type { KpiDatum, KpiComparison, ChartPoint, TopQueryData, AiTrafficData };
 
@@ -51,7 +52,7 @@ export interface ChartEntry {
 export interface BingDataPoint { date: string; clicks: number; impressions: number; }
 
 export interface ApiErrorStatus {
-  gsc?: string; ga4?: string; semrush?: string; bing?: string; genAi?: string; googleAds?: string;
+  gsc?: string; ga4?: string; semrush?: string; bing?: string; genAi?: string; googleAds?: string; charlotte?: string;
 }
 
 export interface LandingPageQueryData { query: string; clicks: number; impressions: number; }
@@ -253,6 +254,8 @@ export interface ProjectDashboardData {
   channelData?: ChartEntry[];
   deviceData?: ChartEntry[];
   apiErrors?: ApiErrorStatus;
+  /** Charlotte-Chatbot: nur Zahlen. Fragetexte liegen nie im Snapshot (charlotte_questions_cache). */
+  charlotte?: CharlotteDashboardData;
   /** Quelle der Website-Kennzahlen; fehlt bei älteren Snapshots (= GA4). */
   analyticsSource?: 'ga4' | 'vercel';
   /** Nur bei analyticsSource 'vercel': Sitzungs-/Nutzerfelder enthalten Besucher. */

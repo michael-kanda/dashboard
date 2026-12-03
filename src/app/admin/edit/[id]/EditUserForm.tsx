@@ -30,6 +30,7 @@ import LocalSeoSection from './sections/LocalSeoSection';
 import ConfigurationSection from './sections/ConfigurationSection';
 import AnalyticsSourceSection from './sections/AnalyticsSourceSection';
 import GoogleAdsSection from './sections/GoogleAdsSection';
+import CharlotteSection from './sections/CharlotteSection';
 import SemrushSection from './sections/SemrushSection';
 import MonthlyReportSection from './sections/MonthlyReportSection';
 import ProjectEditTabs, { type ProjectSupportData } from './ProjectEditTabs';
@@ -64,6 +65,7 @@ function formDataFromUser(user: User) {
     semrushTrackingId: user.semrush_tracking_id || '',
     semrushTrackingId02: user.semrush_tracking_id_02 || '',
     googleAdsSheetId: user.google_ads_sheet_id || '',
+    charlotteTenantId: user.charlotte_tenant_id || '',
     ...analyticsFormFields(user),
     favicon_url: user.favicon_url || '',
     project_start_date: formatDateForInput(user.project_start_date),
@@ -178,6 +180,7 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
         semrush_tracking_id: formData.semrushTrackingId || null,
         semrush_tracking_id_02: formData.semrushTrackingId02 || null,
         google_ads_sheet_id: extractGoogleSpreadsheetId(formData.googleAdsSheetId) || null,
+        charlotte_tenant_id: formData.charlotteTenantId.trim().toLowerCase() || null,
         analytics_source: formData.analyticsSource,
         vercel_project_id: formData.vercelProjectId.trim() || null,
         vercel_team_id: formData.vercelTeamId.trim() || null,
@@ -246,6 +249,7 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
         semrushTrackingId: updatedUser.semrush_tracking_id || '',
         semrushTrackingId02: updatedUser.semrush_tracking_id_02 || '',
         googleAdsSheetId: updatedUser.google_ads_sheet_id || '',
+        charlotteTenantId: updatedUser.charlotte_tenant_id || '',
         ...analyticsFormFields(updatedUser),
         favicon_url: updatedUser.favicon_url || '',
         project_start_date: formatDateForInput(updatedUser.project_start_date),
@@ -348,6 +352,14 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
 
       {/* --- GOOGLE ADS --- */}
       <GoogleAdsSection
+        formData={formData}
+        handleInputChange={handleInputChange}
+        isSubmitting={isSubmitting}
+      />
+
+      {/* --- CHARLOTTE --- */}
+      <CharlotteSection
+        projectId={user.id}
         formData={formData}
         handleInputChange={handleInputChange}
         isSubmitting={isSubmitting}

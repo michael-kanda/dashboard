@@ -14,6 +14,7 @@ import { logger } from '@/lib/logger';
 import { removeAccountLogTraces } from '@/lib/account-log-retention';
 import { parseAnalyticsSettingsInput } from '@/lib/vercel-analytics/settings';
 import { loadAnalyticsSettingsColumns, saveAnalyticsSettingsColumns } from '@/lib/vercel-analytics/settings-repository';
+import { loadCharlotteTenantId, saveCharlotteTenantId } from '@/lib/charlotte/repository';
 export const revalidate = 0;
 
 type ProjectLocationPayload = {
@@ -354,6 +355,13 @@ export async function PUT(
       const saved = await saveAnalyticsSettingsColumns(targetUserId, analyticsSettings.columns);
       if (!saved.ok) return NextResponse.json({ message: saved.message }, { status: 409 });
     }
+    // Charlotte-Bot nur ändern, wenn das Formular das Feld mitschickt (Migration 021).
+    let charlotteTenantId: string | null | undefined;
+    if ('charlotte_tenant_id' in body) {
+      const saved = await saveCharlotteTenantId(targetUserId, body.charlotte_tenant_id);
+      if (!saved.ok) return NextResponse.json({ message: saved.message }, { status: 400 });
+      charlotteTenantId = saved.tenantId;
+    }
 
     const { rows } = password && password.trim().length > 0
       ? // Query MIT Passwort
@@ -468,6 +476,7 @@ export async function PUT(
     return NextResponse.json({
       ...rows[0],
       ...(analyticsSettings?.ok ? analyticsSettings.columns : await loadAnalyticsSettingsColumns(targetUserId)),
+      charlotte_tenant_id: charlotteTenantId !== undefined ? charlotteTenantId : await loadCharlotteTenantId(targetUserId),
       message: 'Benutzer erfolgreich aktualisiert'
     });
 

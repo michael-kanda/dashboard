@@ -102,6 +102,12 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
     description: 'Keyword-Tracking der zweiten Semrush-Kampagne.',
   },
   {
+    key: 'charlotte',
+    group: 'Weitere Datenquellen',
+    label: 'Charlotte – Fragen an den Chatbot',
+    description: 'Fragen, Beantwortungsquote und Fragen ohne Antwort aus dem Charlotte-Chatbot.',
+  },
+  {
     key: 'dataInfo',
     group: 'Projekt',
     label: 'Hinweis zur Datenbasis',
