@@ -11,6 +11,7 @@ import { buildDemoYearOverYear } from '@/lib/demo-year-over-year';
 import { DEMO_PREVIOUS_YEAR, demoData, demoSnapshot } from './demo-dashboard-data';
 import { DEMO_START, demoAiTrafficExtended } from './demo-extras';
 import { buildDemoPromptTracking } from './demo-prompt-tracking';
+import { buildDemoCharlotte } from './demo-charlotte';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -341,9 +342,16 @@ function getRange(range: DateRangeOption) {
   return entry;
 }
 
-/** Dashboard-Daten der Demo für den gewählten Zeitraum. */
+const withCharlotte = new Map<DateRangeOption, ProjectDashboardData>();
+
+/** Dashboard-Daten der Demo für den gewählten Zeitraum (inkl. Charlotte-Chatbot). */
 export function getDemoData(range: DateRangeOption): ProjectDashboardData {
-  return getRange(range).data;
+  let data = withCharlotte.get(range);
+  if (!data) {
+    data = { ...getRange(range).data, charlotte: buildDemoCharlotte(DEMO_RANGE_DAYS[range]) };
+    withCharlotte.set(range, data);
+  }
+  return data;
 }
 
 /** KI-Traffic-Details der Demo für den gewählten Zeitraum. */

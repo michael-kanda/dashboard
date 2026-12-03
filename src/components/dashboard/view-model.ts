@@ -61,6 +61,7 @@ export function buildDashboardViewModel({
     hasLocalSeo: modules.localSeo.data.hasLocations,
     hasIndexingStatus: Boolean(modules.indexing.data.report),
     hasPromptTracking: Boolean(data.promptTracking),
+    charlotteStatus: data.charlotte?.status,
     semrushTrackingId,
     semrushTrackingId02,
   });
@@ -154,6 +155,7 @@ export function buildDashboardViewModel({
       gsc: modules.gsc.data.displayError ?? undefined,
     },
     render: policy.render,
+    charlotte: data.charlotte,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,
     analyticsSource,
     // Mit Vercel nur Kennzahlen mit echten Daten im Trend-Diagramm anbieten.

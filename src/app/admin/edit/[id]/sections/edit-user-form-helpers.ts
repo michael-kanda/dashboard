@@ -19,6 +19,7 @@ export interface EditUserFormData {
   semrushTrackingId: string;
   semrushTrackingId02: string;
   googleAdsSheetId: string;
+  charlotteTenantId: string;
   analyticsSource: 'ga4' | 'vercel';
   vercelProjectId: string;
   vercelTeamId: string;
@@ -77,6 +78,7 @@ export interface ApiPayload {
   semrush_tracking_id: string | null;
   semrush_tracking_id_02: string | null;
   google_ads_sheet_id: string | null;
+  charlotte_tenant_id: string | null;
   analytics_source: 'ga4' | 'vercel';
   vercel_project_id: string | null;
   vercel_team_id: string | null;

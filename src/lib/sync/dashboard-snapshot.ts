@@ -7,6 +7,7 @@ import { isDemoProject } from '../demo-project';
 import { enqueueProjectSyncJob } from './job-queue';
 import { INVALIDATED_CACHE_TIMESTAMP, isDashboardSnapshotBehind, isDashboardSnapshotStale } from './cache-policy';
 import { isDashboardSnapshotCompatible } from './dashboard-snapshot-contract';
+import { normalizeCharlotteTenantId } from '../charlotte/types';
 
 export interface DashboardSnapshotResult {
   data: ProjectDashboardData | null;
@@ -20,7 +21,7 @@ export { DASHBOARD_SNAPSHOT_VERSION } from './dashboard-snapshot-contract';
 export { getDashboardCacheDurationHours } from './cache-policy';
 
 export async function readDashboardSnapshot(
-  user: Pick<User, 'id' | 'email' | 'domain' | 'is_demo' | 'google_ads_sheet_id'>,
+  user: Pick<User, 'id' | 'email' | 'domain' | 'is_demo' | 'google_ads_sheet_id' | 'charlotte_tenant_id'>,
   dateRange: string,
   options: {
     enqueueIfStale?: boolean;
@@ -52,7 +53,12 @@ export async function readDashboardSnapshot(
   const cachedData = row?.data as ProjectDashboardData | undefined;
   const configuredSheetId = user.google_ads_sheet_id?.trim() || null;
   const versionMismatch = Boolean(cachedData)
-    && !isDashboardSnapshotCompatible(cachedData, configuredSheetId);
+    && !isDashboardSnapshotCompatible(
+      cachedData,
+      configuredSheetId,
+      // undefined: Aufrufer kennt die Spalte nicht, dann nicht vergleichen
+      user.charlotte_tenant_id === undefined ? undefined : normalizeCharlotteTenantId(user.charlotte_tenant_id),
+    );
   const stale = versionMismatch
     || isDashboardSnapshotStale(dateRange, lastFetchedAt)
     || (Boolean(cachedData) && isDashboardSnapshotBehind(dateRange, cachedData?.reportingPeriod?.to));

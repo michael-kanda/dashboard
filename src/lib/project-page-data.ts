@@ -30,6 +30,8 @@ export async function loadProjectPageData(projectId: string, dateRange: string) 
         u.semrush_tracking_id, 
         u.semrush_tracking_id_02,
         u.google_ads_sheet_id,
+        -- Charlotte (Migration 021); to_jsonb bleibt auch ohne die Spalte gültig
+        to_jsonb(u)->>'charlotte_tenant_id' AS charlotte_tenant_id,
         u.is_demo,
         u.favicon_url, 
         u.project_timeline_active, 

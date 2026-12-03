@@ -78,3 +78,11 @@ export const TableauPieChart = dynamic(
     loading: () => <WidgetLoading label="Diagramm" className="h-80" />,
   },
 );
+
+export const CharlotteWidget = dynamic(
+  () => import('@/components/CharlotteWidget'),
+  {
+    ssr: false,
+    loading: () => <WidgetLoading label="Charlotte" />,
+  },
+);

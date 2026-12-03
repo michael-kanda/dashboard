@@ -5,7 +5,7 @@ import type { ProjectDashboardViewModel } from './view-model';
 import GoogleAdsWidget from '@/components/GoogleAdsWidget';
 import SemrushTopKeywords from '@/components/SemrushTopKeywords';
 import SemrushTopKeywords02 from '@/components/SemrushTopKeywords02';
-import { TableauPieChart } from './dynamic-widgets';
+import { CharlotteWidget, TableauPieChart } from './dynamic-widgets';
 
 interface DashboardAcquisitionWidgetsProps {
   model: ProjectDashboardViewModel;
@@ -74,6 +74,18 @@ export default function DashboardAcquisitionWidgets({
             isLoading={isLoading}
             dateRange={dateRange}
             showSourceComparison={model.isAdmin}
+          />
+        </div>
+      )}
+
+      {model.render.charlotte && model.charlotte && (
+        <div id="section-charlotte" className="mt-8 scroll-mt-20">
+          <CharlotteWidget
+            data={model.charlotte}
+            projectId={projectId}
+            canSeeQuestions={model.render.charlotteQuestions}
+            isAdmin={model.isAdmin}
+            reportingPeriod={model.reportingPeriod}
           />
         </div>
       )}
