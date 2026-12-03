@@ -1,15 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { InfoCircleFill } from 'react-bootstrap-icons';
 import ProjectDashboard from '@/components/ProjectDashboard';
-import type { DateRangeOption } from '@/components/DateRangeSelector';
+import { parseDateRange } from '@/lib/date-range-param';
 import { AiTrafficExtendedDemoContext } from '@/hooks/useAiTrafficExtended';
 import { getDemoAiTrafficExtended, getDemoData } from './demo-ranges';
 import { demoEvents, demoGoals } from './demo-goals-events';
 
 export default function DemoAnwaltDashboard() {
-  const [dateRange, setDateRange] = useState<DateRangeOption>('30d');
+  // Zeitraum steht im Link (?range=6m): Das Dashboard schreibt ihn beim Umschalten hinein,
+  // so öffnen geteilte Links und Zurück/Vor im Browser denselben Zeitraum.
+  const searchParams = useSearchParams();
+  const dateRange = parseDateRange(searchParams.get('range') ?? undefined);
   // Zahlen passend zum gewählten Zeitraum (30 Tage bis 24 Monate)
   const dashboardData = useMemo(() => getDemoData(dateRange), [dateRange]);
   const aiTrafficExtended = useMemo(() => getDemoAiTrafficExtended(dateRange), [dateRange]);
@@ -30,7 +34,6 @@ export default function DemoAnwaltDashboard() {
         data={dashboardData}
         isLoading={false}
         dateRange={dateRange}
-        onDateRangeChange={setDateRange}
         domain="kanzlei-demo.at"
         userRole="BENUTZER"
         userEmail="demo@datapeak.at"
