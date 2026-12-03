@@ -12,7 +12,7 @@ import {
   BoxArrowRight, BoxArrowInRight, HddNetwork, Magic, Palette,
   LayoutSidebarInset,
   ChevronDown, ChevronUp,
-  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key
+  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots
 } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
 import { roleLabel } from '@/lib/ui-labels';
@@ -42,6 +42,7 @@ const DASHBOARD_SECTIONS = [
   { id: 'section-landingpages', label: 'Top Landingpages',      icon: <FileEarmarkText size={14} /> },
   { id: 'section-zugriffe',     label: 'Zugriffe nach Quelle',  icon: <PieChartFill size={14} /> },
   { id: 'section-google-ads',   label: 'Google Ads Performance', icon: <Google size={14} /> },
+  { id: 'section-charlotte',    label: 'Charlotte Chatbot',     icon: <ChatDots size={14} /> },
   { id: 'section-semrush',      label: 'Semrush Keywords',      icon: <Search size={14} /> },
 ];
 
