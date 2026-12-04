@@ -100,7 +100,6 @@ export default function DashboardAcquisitionWidgets({
           data={model.charlotte.demoFragenKreislauf}
           projectId={projectId}
           isAdmin={model.isAdmin}
-          isDemo={isDemo}
         />
       )}
 

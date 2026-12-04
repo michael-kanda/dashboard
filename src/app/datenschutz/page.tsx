@@ -270,12 +270,13 @@ export default function DatenschutzPage() {
               Konto- und Kartennummern sowie längere Zahlen macht Charlotte vor
               der Übermittlung unkenntlich. Die Zahlen speichern wir mit den
               übrigen Dashboard-Daten, die Fragetexte höchstens 48 Stunden in
-              einem eigenen Zwischenspeicher. Für das Widget „Offene Fragen“
+              einem eigenen Zwischenspeicher. Für das Widget „Was Ihre Kunden wissen wollen“
               fassen wir die Fragen mit den Suchanfragen aus der Search Console
               zu Themen zusammen und speichern dazu bis zu fünf Formulierungen je
               Thema höchstens 30 Tage; danach bleiben nur Thema, Anzahl und
-              Kennzahlen. Übergibt ein Nutzer ein Thema an die Betreuung, gehen
-              diese Formulierungen per E-Mail an die zuständigen Betreuer. Wird
+              Kennzahlen. Ist dem Projekt eine Betreuung zugewiesen und übergibt
+              ein Nutzer ein Thema an sie, gehen diese Formulierungen per E-Mail
+              an die zugewiesenen Betreuer. Wird
               die Freigabe entfernt oder der Bot gewechselt, löschen wir alle
               Fragetexte. Die Fragen sehen nur angemeldete Nutzer des Projekts,
               über einen Gastlink sind sie nicht sichtbar (Rechtsgrundlage:
@@ -291,8 +292,8 @@ export default function DatenschutzPage() {
               Folgefragen versteht. In der Testversion der Demo sind das Ihre
               Fragen, die bisherigen Antworten und die erfundenen Beispieldaten. Daten
               einzelner Website-Besucher sind darin nicht enthalten. Einzige
-              Ausnahme ist das Widget „Offene Fragen“: Um sie zu Themen zu
-              bündeln, senden wir die von Charlotte bereits unkenntlich
+              Ausnahme ist das Widget „Was Ihre Kunden wissen wollen“: Um sie zu
+              Themen zu bündeln und eine Empfehlung zu formulieren, senden wir die von Charlotte bereits unkenntlich
               gemachten Fragetexte ohne Antwort zusammen mit Suchanfragen aus der
               Search Console an Gemini, höchstens einmal am Tag. Bitte
               geben Sie im Chat keine personenbezogenen Daten ein.

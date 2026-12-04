@@ -91,6 +91,6 @@ export const FragenKreislaufWidget = dynamic(
   () => import('@/components/FragenKreislaufWidget'),
   {
     ssr: false,
-    loading: () => <WidgetLoading label="Offene Fragen" />,
+    loading: () => <WidgetLoading label="Kundenfragen" />,
   },
 );

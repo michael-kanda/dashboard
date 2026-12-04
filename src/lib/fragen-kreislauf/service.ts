@@ -3,7 +3,7 @@
 // 1. Offene Charlotte-Fragen laden (nur angemeldete Nutzer, nie Gastlinks).
 // 2. Höchstens einmal am Tag – und nur, wenn sich die Fragen geändert haben (sonst wöchentlich) –
 //    Fragen mit Suchanfragen der Search Console abgleichen (KI) und das Ergebnis speichern.
-// 3. Freigegebene Landingpages als „online“ übernehmen und fällige Vorher-nachher-Vergleiche rechnen.
+// 3. 30 Tage nach „Habe ich umgesetzt“ den Vorher-nachher-Vergleich rechnen (Chat-Fragen, Google-Besucher).
 // Der erste Abgleich läuft sofort, spätere im Hintergrund (refresh), damit das Widget nicht wartet.
 import crypto from 'node:crypto';
 import { getCharlotteQuestions } from '@/lib/charlotte/questions-service';
@@ -11,7 +11,7 @@ import type { CharlotteQuestionGroup, CharlotteQuestions } from '@/lib/charlotte
 import { logger } from '@/lib/logger';
 import { getErrorMessage } from '@/lib/errors';
 import { analyzeTopics } from './analyze';
-import { fetchPageTotals, fetchQueryRows, fetchSiteTotals } from './gsc';
+import { fetchQueryRows, fetchQueryTotals, fetchSiteTotals } from './gsc';
 import {
   addDays,
   buildEffect,
@@ -25,14 +25,13 @@ import {
 import {
   FragenKreislaufMigrationError,
   applyRetention,
+  assignedCaretakerEmails,
   finishRun,
-  listLandingpageOptions,
   loadRun,
   loadSiteUrl,
   loadTopics,
   saveAnalysis,
   saveEffect,
-  syncPublishedFromLandingpages,
   tryStartRun,
   type StoredTopic,
   type TopicWrite,
@@ -91,7 +90,7 @@ async function runAnalysis(projectId: string, groups: CharlotteQuestionGroup[], 
       try {
         queries = await fetchQueryRows(siteUrl, addDays(today, -29), addDays(today, -2));
       } catch (error) {
-        // Ohne Suchdaten trotzdem bündeln; das Potenzial fällt dann auf „kurz beantworten“
+        // Ohne Suchdaten trotzdem bündeln; die Empfehlung fällt dann auf „Website ergänzen“ oder „Angebot prüfen“
         logger.warn(`[Fragen-Kreislauf] Search Console für ${projectId} nicht abrufbar`, error);
       }
     }
@@ -108,7 +107,8 @@ async function runAnalysis(projectId: string, groups: CharlotteQuestionGroup[], 
         existingTopicId: topic.existingTopicId,
         title: topic.title,
         keyword: topic.keyword,
-        suggestedUrl: topic.suggestedPath,
+        askKind: topic.kind,
+        advice: topic.advice,
         chatQuote: chat[0].text,
         chatQuestions: chat.slice(0, 5).map((group) => group.text),
         chatCount: chat.reduce((sum, group) => sum + group.count, 0),
@@ -129,32 +129,38 @@ async function runAnalysis(projectId: string, groups: CharlotteQuestionGroup[], 
 async function computeDueEffects(projectId: string, topics: StoredTopic[]): Promise<void> {
   const today = new Date().toISOString().slice(0, 10);
   const due = topics
-    .filter((topic) => topic.publishedAt && !topic.effect && topic.storedStage !== 'erledigt' && isEffectDue(topic.publishedAt, today))
+    .filter((topic) => topic.implementedAt && !topic.effect && topic.storedStage !== 'erledigt' && isEffectDue(topic.implementedAt, today))
     .slice(0, MAX_EFFECTS_PER_CALL);
   if (due.length === 0) return;
   const { siteUrl } = await loadSiteUrl(projectId);
-  if (!siteUrl) return;
   for (const topic of due) {
-    const pageUrl = topic.pageUrl ?? topic.landingpage?.url;
-    if (!pageUrl || !topic.publishedAt) continue;
+    if (!topic.implementedAt) continue;
     try {
-      const windows = effectWindows(topic.publishedAt);
-      const [pageBefore, pageAfter] = await Promise.all([
-        fetchPageTotals(siteUrl, pageUrl, windows.before.from, windows.before.to),
-        fetchPageTotals(siteUrl, pageUrl, windows.after.from, windows.after.to),
-      ]);
+      const windows = effectWindows(topic.implementedAt);
+      const queries = [...new Set(topic.queries.map((row) => row.query))];
+      // Ohne Search Console oder passende Suchanfragen zählt nur der Chat
+      const google =
+        siteUrl && queries.length > 0
+          ? await Promise.all([
+              fetchQueryTotals(siteUrl, queries, windows.before.from, windows.before.to),
+              fetchQueryTotals(siteUrl, queries, windows.after.from, windows.after.to),
+            ]).then(([before, after]) => ({ before: before.clicks, after: after.clicks }))
+          : null;
       // Gesamttrend der Website ist nur Einordnung; fehlt er, wird die Wirkung trotzdem gespeichert
-      const site = await Promise.all([
-        fetchSiteTotals(siteUrl, windows.before.from, windows.before.to),
-        fetchSiteTotals(siteUrl, windows.after.from, windows.after.to),
-      ])
-        .then(([before, after]) => ({ beforeClicks: before.clicks, afterClicks: after.clicks }))
-        .catch(() => null);
+      const site =
+        siteUrl && google
+          ? await Promise.all([
+              fetchSiteTotals(siteUrl, windows.before.from, windows.before.to),
+              fetchSiteTotals(siteUrl, windows.after.from, windows.after.to),
+            ])
+              .then(([before, after]) => ({ beforeClicks: before.clicks, afterClicks: after.clicks }))
+              .catch(() => null)
+          : null;
       const effect = buildEffect({
-        publishedAt: topic.publishedAt,
+        implementedAt: topic.implementedAt,
         chatBefore: topic.baselineChatCount ?? topic.chatCount,
         chatAfter: topic.chatCount,
-        page: { before: pageBefore, after: pageAfter },
+        google,
         site,
       });
       await saveEffect(projectId, topic.id, effect);
@@ -164,16 +170,14 @@ async function computeDueEffects(projectId: string, topics: StoredTopic[]): Prom
   }
 }
 
-async function buildResponse(projectId: string, options: { isAdmin: boolean; refreshing: boolean }): Promise<FragenKreislaufResponse> {
-  const stored = await loadTopics(projectId);
-  const run = await loadRun(projectId);
-  const topics = sortTopics(stored.map(toTopic).filter((topic) => topic !== null));
+async function buildResponse(projectId: string, options: { refreshing: boolean }): Promise<FragenKreislaufResponse> {
+  const [stored, run, caretakers] = await Promise.all([loadTopics(projectId), loadRun(projectId), assignedCaretakerEmails(projectId)]);
+  const topics = sortTopics(stored.map(toTopic));
   return {
     status: 'available',
-    data: { days: 30, summary: buildSummary(topics), topics },
+    data: { days: 30, summary: buildSummary(topics), topics, canHandOver: caretakers.length > 0 },
     analyzedAt: run?.analyzedAt ?? null,
     refreshing: options.refreshing || Boolean(run?.running),
-    ...(options.isAdmin ? { landingpages: await listLandingpageOptions(projectId) } : {}),
   };
 }
 
@@ -184,7 +188,6 @@ export async function getFragenKreislauf(projectId: string, options: { isAdmin: 
       return { response: { status: 'unavailable', message: 'Für dieses Projekt ist kein Chatbot freigegeben.' } };
     }
 
-    await syncPublishedFromLandingpages(projectId);
     const [run, stored] = await Promise.all([loadRun(projectId), loadTopics(projectId)]);
     const now = Date.now();
     const today = new Date(now).toISOString().slice(0, 10);
@@ -193,13 +196,13 @@ export async function getFragenKreislauf(projectId: string, options: { isAdmin: 
     const hash = groups ? hashGroups(groups) : null;
     const pending = groups && hash && needsAnalysis(run, hash, now) ? { groups, hash } : null;
     const effectsDue = stored.some(
-      (topic) => topic.publishedAt && !topic.effect && topic.storedStage !== 'erledigt' && isEffectDue(topic.publishedAt, today),
+      (topic) => topic.implementedAt && !topic.effect && topic.storedStage !== 'erledigt' && isEffectDue(topic.implementedAt, today),
     );
 
     // Erster Abgleich: sofort, damit das Widget nicht leer bleibt
     if (pending && !run?.analyzedAt) {
       await runAnalysis(projectId, pending.groups, pending.hash);
-      return { response: await buildResponse(projectId, { ...options, refreshing: false }) };
+      return { response: await buildResponse(projectId, { refreshing: false }) };
     }
 
     const refresh =
@@ -210,7 +213,7 @@ export async function getFragenKreislauf(projectId: string, options: { isAdmin: 
             await applyRetention(projectId);
           }
         : undefined;
-    return { response: await buildResponse(projectId, { ...options, refreshing: Boolean(pending) }), refresh };
+    return { response: await buildResponse(projectId, { refreshing: Boolean(pending) }), refresh };
   } catch (error) {
     if (error instanceof FragenKreislaufMigrationError) {
       return { response: { status: 'unavailable', message: options.isAdmin ? error.message : 'Diese Auswertung ist gerade nicht verfügbar.' } };

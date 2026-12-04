@@ -1,7 +1,8 @@
 // src/lib/fragen-kreislauf/analyze.ts
 // KI-Abgleich: offene Chat-Fragen zu Themen bündeln und passende Suchanfragen zuordnen.
 // Die KI bekommt nur maskierte Fragetexte, Suchanfragen (ohne Personenbezug) und bestehende Thementitel;
-// sie liefert Titel, Keyword, Pfadvorschlag und Indizes. Zahlen rechnet DataPeak selbst (logic.ts).
+// sie liefert Titel, Keyword, Einordnung (Angebot oder Information), einen Satz Empfehlung und Indizes.
+// Welche der vier Empfehlungen das Widget zeigt und alle Zahlen rechnet DataPeak selbst (logic.ts).
 import { generateObject } from 'ai';
 import { z } from 'zod';
 import { getAiModels, google } from '@/lib/ai-config';
@@ -20,7 +21,10 @@ const AnalysisSchema = z.object({
         existingTopicId: z.string().nullable().describe('ID eines bestehenden Themas, wenn es dasselbe Thema ist, sonst null'),
         title: z.string().describe('Kurzer Thementitel auf Deutsch, 2–7 Wörter, ohne Anführungszeichen'),
         keyword: z.string().nullable().describe('Haupt-Keyword für eine Seite zu diesem Thema, klein geschrieben, sonst null'),
-        suggestedPath: z.string().nullable().describe('Vorschlag für den Seitenpfad im Stil der vorhandenen Seiten, z. B. /arbeitsrecht/verfahrenshilfe/'),
+        kind: z
+          .enum(['angebot', 'info'])
+          .describe('angebot: fragt nach einer Leistung, Zeit, Region, Sprache o. Ä., die der Betrieb vielleicht nicht anbietet; info: Information, die auf die Website gehört'),
+        advice: z.string().describe('Ein bis zwei kurze Sätze in Sie-Form, was der Betrieb tun kann. Ohne Zahlen, ohne Fachbegriffe.'),
         chatGroupIndices: z.array(z.number().int()).describe('Indizes der Chat-Fragen, die zu diesem Thema gehören'),
         queryIndices: z.array(z.number().int()).describe('Indizes der Suchanfragen mit derselben Suchabsicht'),
       }),
@@ -37,7 +41,10 @@ Regeln:
 - Gehört ein Thema zu einem bestehenden Thema aus der Liste, gib dessen ID als existingTopicId an und behalte den Titel möglichst bei.
 - Ordne nur Suchanfragen zu, die eindeutig dieselbe Frage oder dasselbe Anliegen betreffen. Lieber keine als eine unpassende Suchanfrage.
 - Organisatorisches wie Öffnungszeiten, Parken oder Termine ist ein eigenes Thema, auch ohne passende Suchanfrage.
-- Titel, Keyword und Pfad auf Deutsch. Der Pfad folgt dem Muster der Seiten in den Suchanfragen.
+- kind = "angebot", wenn Kunden nach etwas fragen, das der Betrieb möglicherweise gar nicht anbietet: Öffnungszeiten am Wochenende, eine Region, eine Sprache, eine Leistung, ein Produkt, eine Zahlungsart. Sonst "info".
+- advice: ein bis zwei kurze Sätze für einen Inhaber ohne Marketing-Kenntnisse, in Sie-Form. Bei "angebot": anregen zu prüfen, ob sich das anbieten lässt, und es dann auf der Website zu sagen. Bei "info": sagen, welche Antwort auf der Website fehlt und wo sie hinpasst (z. B. Leistungsseite, Kontaktseite, Preise).
+- Im advice keine Zahlen, keine Fachbegriffe (kein SEO, Keyword, Landingpage, Ranking) und keine Behauptungen darüber, was heute auf der Website steht.
+- Titel, Keyword und advice auf Deutsch.
 - Verwende genau die Indizes aus den Listen. Erfinde keine Zahlen.`;
 
 export interface AnalysisInput {

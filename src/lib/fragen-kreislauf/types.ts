@@ -1,33 +1,39 @@
 // src/lib/fragen-kreislauf/types.ts
-// Fragen-Kreislauf: offene Chat-Fragen (Charlotte) × Suchanfragen (Search Console) → neue Seite → Wirkung.
+// Widget „Was Ihre Kunden wissen wollen“ (Fragen-Kreislauf): offene Chat-Fragen (Charlotte) × Suchanfragen
+// (Search Console) → Empfehlung in Alltagssprache → „Habe ich umgesetzt“ → Vorher-nachher-Vergleich.
+// Gebaut für KMUs ohne Betreuung; die Übergabe an eine Betreuung gibt es nur, wenn eine zugewiesen ist.
 // Nur Typen; die Rechenlogik steht in logic.ts, Datenbank und Netz in repository.ts und service.ts.
 
 /** Stand eines Themas, wie das Widget ihn zeigt */
-export type FragenKreislaufStage = 'erkannt' | 'beauftragt' | 'online' | 'wirkung';
+export type FragenKreislaufStage = 'offen' | 'umgesetzt' | 'wirkung' | 'ausgeblendet';
 
-/** Gespeicherter Stand; „erledigt“ blendet ein Thema aus (z. B. kurz beantwortet oder nicht relevant). */
-export type FragenKreislaufStoredStage = FragenKreislaufStage | 'erledigt';
+/**
+ * Gespeicherter Stand (Migration 022): 'erkannt' = offen, 'online' = umgesetzt, 'wirkung', 'erledigt' = ausgeblendet.
+ * 'beauftragt' stammt aus der ersten Fassung und gilt als offen.
+ */
+export type FragenKreislaufStoredStage = 'erkannt' | 'beauftragt' | 'online' | 'wirkung' | 'erledigt';
 
-export type FragenKreislaufPotential = 'hoch' | 'mittel' | 'kurz';
+/** Einordnung der KI: betrifft die Frage das Angebot oder eine Information? */
+export type FragenKreislaufAskKind = 'angebot' | 'info';
 
-/** Warum ein Thema keine eigene Seite braucht */
-export type FragenKreislaufKurzReason = 'kaum-gesucht' | 'seite-vorhanden';
+/** Empfehlung, wie das Widget sie zeigt */
+export type FragenKreislaufCategory = 'angebot' | 'website' | 'seite' | 'chatbot';
 
-export type FragenKreislaufPageState = 'keine' | 'teilweise' | 'neu' | 'unnoetig';
-
-export interface FragenKreislaufEffectRow {
+export interface FragenKreislaufEffectStat {
   label: string;
-  before: string;
-  after: string;
-  change: string;
+  before: number;
+  after: number;
+  /** Ein Satz zur Veränderung, z. B. „mehr als doppelt so viele“ */
+  note: string;
   /** Veränderung in die gewünschte Richtung */
   good: boolean;
 }
 
 export interface FragenKreislaufEffect {
+  /** Tag von „Habe ich umgesetzt“ */
   since: string;
-  rows: FragenKreislaufEffectRow[];
-  /** Veränderung der Klicks aller übrigen Seiten im selben Zeitraum, in Prozent; null ohne Vergleichswerte */
+  stats: FragenKreislaufEffectStat[];
+  /** Veränderung der Google-Besucher der übrigen Website im selben Zeitraum, in Prozent; null ohne Vergleichswerte */
   siteTrendPercent: number | null;
 }
 
@@ -38,38 +44,31 @@ export interface FragenKreislaufTopic {
   chatQuote: string;
   /** So oft in den letzten 30 Tagen ohne (hilfreiche) Antwort gefragt */
   chatCount: number;
-  google?: { query: string; impressions: number; position: number };
-  page: { label: string; state: FragenKreislaufPageState };
-  potential: FragenKreislaufPotential;
-  kurzReason?: FragenKreislaufKurzReason;
+  /** Suchen bei Google pro Monat (Einblendungen der passenden Suchanfragen in 28 Tagen); 0 = kaum gesucht */
+  googleSearches: number;
+  category: FragenKreislaufCategory;
+  /** Ein bis zwei Sätze, was zu tun ist */
+  advice: string;
   stage: FragenKreislaufStage;
-  /** Vorschlag für die neue Seite (nur bei Stufe „erkannt“ mit Suchvolumen) */
-  brief?: { keyword: string; url: string; chatQuestions: string[]; queries: string[] };
-  /** Stufe „beauftragt“: wann übergeben wurde */
+  /** Wörtliche Fragen und Suchanfragen, für „Mehr anzeigen“ */
+  examples?: { chatQuestions: string[]; queries: string[] };
+  /** Übergabe an die Betreuung (nur Projekte mit zugewiesener Betreuung) */
   handedOverAt?: string;
-  /** Stufe „beauftragt“: Entwurf in der Landingpage-Freigabe */
-  draft?: { title: string; since: string };
-  /** Zugeordnete Landingpage aus der Freigabe */
-  landingpageId?: number | null;
-  /** Stufe „online“: Veröffentlichung, Indexierung und ab wann es erste Werte gibt */
-  online?: { since: string; indexedSince?: string; firstResultsAt: string };
-  /** Stufe „wirkung“: je 30 Tage vor und nach der Veröffentlichung */
+  /** Stand „umgesetzt“: Tag von „Habe ich umgesetzt“ und ab wann es Vorher-nachher-Werte gibt */
+  implemented?: { since: string; firstResultsAt: string };
+  /** Stand „wirkung“ */
   effect?: FragenKreislaufEffect;
 }
 
 export interface FragenKreislaufData {
   days: number;
-  /** Einordnung in einem bis drei Sätzen */
+  /** Einordnung in einem bis zwei Sätzen */
   summary: string;
   topics: FragenKreislaufTopic[];
-}
-
-/** Landingpages des Projekts, die ein Admin einem beauftragten Thema zuordnen kann */
-export interface FragenKreislaufLandingpageOption {
-  id: number;
-  url: string;
-  title: string;
-  status: string;
+  /** Für dieses Projekt ist eine Betreuung zugewiesen: Übergabe möglich */
+  canHandOver?: boolean;
+  /** Nur Demo: Stichtag, der bei „Habe ich umgesetzt“ als heute gilt */
+  demoToday?: string;
 }
 
 export type FragenKreislaufResponse =
@@ -79,14 +78,12 @@ export type FragenKreislaufResponse =
       analyzedAt: string | null;
       /** Ein neuer Abgleich läuft im Hintergrund */
       refreshing: boolean;
-      /** Nur für Admins */
-      landingpages?: FragenKreislaufLandingpageOption[];
     }
   | { status: 'unavailable'; message: string };
 
 export type FragenKreislaufAction =
-  | { action: 'handover'; topicId: string }
+  | { action: 'implemented'; topicId: string }
+  | { action: 'reopen'; topicId: string }
   | { action: 'dismiss'; topicId: string }
   | { action: 'restore'; topicId: string }
-  | { action: 'link'; topicId: string; landingpageId: number | null }
-  | { action: 'publish'; topicId: string; publishedAt: string | null };
+  | { action: 'handover'; topicId: string };

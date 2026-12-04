@@ -1,6 +1,6 @@
 // src/lib/fragen-kreislauf/gsc.ts
 // Search-Console-Abrufe für den Fragen-Kreislauf: Suchanfragen mit Seite (für den Abgleich)
-// und Summen für eine Seite bzw. die ganze Website (für den Vorher-nachher-Vergleich).
+// und Summen für die Suchanfragen eines Themas bzw. die ganze Website (für den Vorher-nachher-Vergleich).
 import { google } from 'googleapis';
 import { createAuth } from '@/lib/google/client';
 import { requestBudgetOptions } from '@/lib/sync/request-budget';
@@ -35,11 +35,15 @@ function escapeRegex(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Filter auf genau eine Seite; relative Pfade (aus der Landingpage-Liste) gelten für jeden Host der Property. */
-function pageFilter(pageUrl: string) {
-  if (/^https?:\/\//i.test(pageUrl)) return { dimension: 'page', operator: 'equals', expression: pageUrl };
-  const path = pageUrl.startsWith('/') ? pageUrl : `/${pageUrl}`;
-  return { dimension: 'page', operator: 'includingRegex', expression: `^https?://[^/]+${escapeRegex(path)}$` };
+/** Filter auf genau diese Suchanfragen (RE2, höchstens 4096 Zeichen) */
+function queryFilter(queries: string[]) {
+  const parts: string[] = [];
+  for (const query of queries) {
+    const next = [...parts, escapeRegex(query)];
+    if (`^(?:${next.join('|')})$`.length > 4096) break;
+    parts.push(escapeRegex(query));
+  }
+  return { dimension: 'query', operator: 'includingRegex', expression: `^(?:${parts.join('|')})$` };
 }
 
 export interface GscTotals {
@@ -49,14 +53,14 @@ export interface GscTotals {
   position: number | null;
 }
 
-async function totals(siteUrl: string, from: string, to: string, pageUrl?: string): Promise<GscTotals> {
+async function totals(siteUrl: string, from: string, to: string, queries?: string[]): Promise<GscTotals> {
   const response = await client().searchanalytics.query({
     siteUrl,
     requestBody: {
       dataState: 'all',
       startDate: from,
       endDate: to,
-      ...(pageUrl ? { dimensionFilterGroups: [{ filters: [pageFilter(pageUrl)] }] } : {}),
+      ...(queries ? { dimensionFilterGroups: [{ filters: [queryFilter(queries)] }] } : {}),
     },
   });
   const row = response.data.rows?.[0];
@@ -64,8 +68,9 @@ async function totals(siteUrl: string, from: string, to: string, pageUrl?: strin
   return { clicks: row?.clicks ?? 0, impressions, position: impressions > 0 ? row?.position ?? null : null };
 }
 
-export function fetchPageTotals(siteUrl: string, pageUrl: string, from: string, to: string) {
-  return totals(siteUrl, from, to, pageUrl);
+/** Summen für die Suchanfragen eines Themas über alle Seiten der Website */
+export function fetchQueryTotals(siteUrl: string, queries: string[], from: string, to: string) {
+  return totals(siteUrl, from, to, queries);
 }
 
 export function fetchSiteTotals(siteUrl: string, from: string, to: string) {

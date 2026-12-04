@@ -1,12 +1,15 @@
 // src/lib/fragen-kreislauf/analysis-parse.ts
 // Prüft die Antwort der KI beim Themen-Abgleich, ohne Netz (testbar).
-// Die KI liefert nur Titel, Keyword, Pfadvorschlag und Indizes; alle Zahlen rechnet DataPeak selbst.
+// Die KI liefert Titel, Keyword, Einordnung (Angebot oder Information), einen Satz Empfehlung und Indizes;
+// alle Zahlen rechnet DataPeak selbst. Eine Empfehlung mit Ziffern wird verworfen (keine erfundenen Zahlen).
+import type { FragenKreislaufAskKind } from './types';
 
 export interface RawAnalysisTopic {
   existingTopicId?: string | null;
   title?: string;
   keyword?: string | null;
-  suggestedPath?: string | null;
+  kind?: string | null;
+  advice?: string | null;
   chatGroupIndices?: number[];
   queryIndices?: number[];
 }
@@ -15,30 +18,28 @@ export interface ParsedAnalysisTopic {
   existingTopicId: string | null;
   title: string;
   keyword: string | null;
-  suggestedPath: string | null;
+  kind: FragenKreislaufAskKind;
+  advice: string | null;
   chatGroupIndices: number[];
   queryIndices: number[];
 }
 
 const MAX_TEXT = 80;
+const MAX_ADVICE = 240;
 export const MAX_TOPICS = 15;
 
-function cleanText(value: unknown): string | null {
+function cleanText(value: unknown, max = MAX_TEXT): string | null {
   if (typeof value !== 'string') return null;
-  const text = value.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+  const text = value.replace(/\s+/g, ' ').trim().slice(0, max);
   return text || null;
 }
 
-/** Pfadvorschlag vereinheitlichen: /abschnitt/seite/; ohne brauchbaren Pfad null */
-export function normalizeSuggestedPath(value: unknown): string | null {
+/** Ein bis zwei Sätze ohne Ziffern; sonst null (das Widget nimmt dann einen festen Satz) */
+export function cleanAdvice(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  let path = value.trim().toLowerCase();
-  path = path.replace(/^https?:\/\/[^/]+/, '');
-  path = path.replace(/[?#].*$/, '');
-  path = path.replace(/[^a-z0-9äöüß/-]/g, '-').replace(/-+/g, '-').replace(/\/+/g, '/');
-  path = path.split('/').map((part) => part.replace(/^-|-$/g, '')).filter(Boolean).join('/');
-  if (!path) return null;
-  return `/${path}/`.slice(0, 120);
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (!text || text.length > MAX_ADVICE || /\d/.test(text)) return null;
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function pickIndices(values: unknown, size: number, used: Set<number>): number[] {
@@ -77,7 +78,8 @@ export function parseAnalysis(
       existingTopicId,
       title,
       keyword: cleanText(topic.keyword),
-      suggestedPath: normalizeSuggestedPath(topic.suggestedPath),
+      kind: topic.kind === 'angebot' ? 'angebot' : 'info',
+      advice: cleanAdvice(topic.advice),
       chatGroupIndices,
       queryIndices,
     });
