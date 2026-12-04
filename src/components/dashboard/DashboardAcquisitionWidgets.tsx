@@ -92,11 +92,16 @@ export default function DashboardAcquisitionWidgets({
         </div>
       )}
 
-      {/* Fragen-Kreislauf: vorerst nur mit Demodaten (Fragetexte gibt es nur für Kunden, nicht im Gastlink) */}
-      {model.render.charlotte && model.render.charlotteQuestions && model.charlotte?.status === 'available' && model.charlotte.demoFragenKreislauf && (
-        <div id="section-fragen-kreislauf" className="mt-8 scroll-mt-20">
-          <FragenKreislaufWidget data={model.charlotte.demoFragenKreislauf} isDemo={isDemo} />
-        </div>
+      {/* Fragen-Kreislauf: Fragetexte gibt es nur mit Sitzung, nie im Gastlink (charlotteQuestions) */}
+      {model.render.charlotte && model.render.charlotteQuestions && model.charlotte?.status === 'available' &&
+        (model.charlotte.demoFragenKreislauf || (projectId && !isDemo)) && (
+        // Eigener Abschnitt (id section-fragen-kreislauf) im Widget: ohne Inhalt kein toter Eintrag in der Seitenleiste
+        <FragenKreislaufWidget
+          data={model.charlotte.demoFragenKreislauf}
+          projectId={projectId}
+          isAdmin={model.isAdmin}
+          isDemo={isDemo}
+        />
       )}
 
       {model.render.semrush && (

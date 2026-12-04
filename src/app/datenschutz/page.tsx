@@ -222,8 +222,8 @@ export default function DatenschutzPage() {
             <li>
               <strong>Brevo (E-Mail-Versand):</strong> Für den Versand von
               Systembenachrichtigungen (z.B. bei Statusänderungen), der
-              E-Mail mit dem Link zum Zurücksetzen des Passworts und des
-              Monatsberichts wird der Dienst Brevo (ehemals Sendinblue)
+              E-Mail mit dem Link zum Zurücksetzen des Passworts, des
+              Monatsberichts und der Übergabe eines Themas an die Betreuung wird der Dienst Brevo (ehemals Sendinblue)
               genutzt. Hierzu wird Ihre E-Mail-Adresse sowie der Inhalt der
               Nachricht an Brevo übermittelt.
             </li>
@@ -270,10 +270,16 @@ export default function DatenschutzPage() {
               Konto- und Kartennummern sowie längere Zahlen macht Charlotte vor
               der Übermittlung unkenntlich. Die Zahlen speichern wir mit den
               übrigen Dashboard-Daten, die Fragetexte höchstens 48 Stunden in
-              einem eigenen Zwischenspeicher; wird die Freigabe entfernt oder der
-              Bot gewechselt, löschen wir sie. Die Fragen sehen nur angemeldete
-              Nutzer des Projekts, über einen Gastlink sind sie nicht sichtbar
-              (Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO).
+              einem eigenen Zwischenspeicher. Für das Widget „Offene Fragen“
+              fassen wir die Fragen mit den Suchanfragen aus der Search Console
+              zu Themen zusammen und speichern dazu bis zu fünf Formulierungen je
+              Thema höchstens 30 Tage; danach bleiben nur Thema, Anzahl und
+              Kennzahlen. Übergibt ein Nutzer ein Thema an die Betreuung, gehen
+              diese Formulierungen per E-Mail an die zuständigen Betreuer. Wird
+              die Freigabe entfernt oder der Bot gewechselt, löschen wir alle
+              Fragetexte. Die Fragen sehen nur angemeldete Nutzer des Projekts,
+              über einen Gastlink sind sie nicht sichtbar (Rechtsgrundlage:
+              Art. 6 Abs. 1 lit. b DSGVO).
             </li>
             <li>
               <strong>Google Gemini (KI-Assistent DataMax):</strong> Für den
@@ -284,7 +290,11 @@ export default function DatenschutzPage() {
               letzten Nachrichten des laufenden Gesprächs mit, damit DataMax
               Folgefragen versteht. In der Testversion der Demo sind das Ihre
               Fragen, die bisherigen Antworten und die erfundenen Beispieldaten. Daten
-              einzelner Website-Besucher sind darin nicht enthalten. Bitte
+              einzelner Website-Besucher sind darin nicht enthalten. Einzige
+              Ausnahme ist das Widget „Offene Fragen“: Um sie zu Themen zu
+              bündeln, senden wir die von Charlotte bereits unkenntlich
+              gemachten Fragetexte ohne Antwort zusammen mit Suchanfragen aus der
+              Search Console an Gemini, höchstens einmal am Tag. Bitte
               geben Sie im Chat keine personenbezogenen Daten ein.
             </li>
             <li>
@@ -379,7 +389,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 3. Dezember 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 4. Dezember 2026</p>
       </div>
     </div>
   );

@@ -96,7 +96,8 @@ async function detectForProject(project: ProjectRow, week: string, prevWeek: str
   return fresh;
 }
 
-async function recipientsFor(projectId: string): Promise<string[]> {
+/** Zugewiesene Betreuer eines Projekts, ohne Zuweisung die Superadmins */
+export async function recipientsFor(projectId: string): Promise<string[]> {
   const { rows } = await sql<{ email: string }>`
     SELECT DISTINCT u.email FROM project_assignments pa
     JOIN users u ON u.id = pa.user_id
