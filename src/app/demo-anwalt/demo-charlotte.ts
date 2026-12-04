@@ -57,6 +57,13 @@ export function buildDemoCharlotte(days: number): CharlotteDashboardData {
   const answered = sum('answered');
   const noContext = sum('noContext');
   const messages = sum('messages');
+  // Die Fragenliste gilt für die letzten 30 Tage: in der 30-Tage-Ansicht dieselbe Zahl wie die Kachel
+  const last30 = daily.slice(-30);
+  const questions: CharlotteQuestions = {
+    ...DEMO_QUESTIONS,
+    unanswered: { ...DEMO_QUESTIONS.unanswered, total: last30.reduce((total, row) => total + row.noContext, 0) },
+    unhelpful: { ...DEMO_QUESTIONS.unhelpful, total: Math.round(last30.reduce((total, row) => total + row.answered, 0) * 0.03) },
+  };
   return {
     status: 'available',
     tenantId: 'kanzlei-demo',
@@ -73,7 +80,7 @@ export function buildDemoCharlotte(days: number): CharlotteDashboardData {
     },
     daily,
     fetchedAt: `${isoDate(DEMO_END + DAY)}T06:00:00.000Z`,
-    demoQuestions: DEMO_QUESTIONS,
+    demoQuestions: questions,
     demoFragenKreislauf: DEMO_FRAGEN_KREISLAUF,
   };
 }

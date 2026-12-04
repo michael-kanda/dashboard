@@ -81,11 +81,42 @@ function QuestionList({ groups, emptyText }: { groups: CharlotteQuestionGroup[];
   );
 }
 
-function QuestionsSection({ questions, feedbackEnabled }: { questions: CharlotteQuestions; feedbackEnabled: boolean }) {
+interface QuestionsContext {
+  /** Zahl der Kachel „Ohne Antwort“, wenn ihr Zeitraum dem der Liste entspricht; sonst null */
+  recentUnanswered: number | null;
+  /** Gewählter Zeitraum ist länger als die 30 Tage der Liste */
+  longerPeriod: boolean;
+}
+
+/** Ein Satz für Laien, warum die Liste weniger Fragen zeigt als die Kachel */
+function unansweredNote(listTotal: number, ctx: QuestionsContext): string | null {
+  const missing = ctx.recentUnanswered === null ? 0 : ctx.recentUnanswered - listTotal;
+  const parts: string[] = [];
+  if (missing > 0) {
+    parts.push(
+      missing === 1
+        ? 'Eine weitere Frage aus den letzten 30 Tagen wurde in Charlotte schon gelöscht. Sie zählt oben mit, steht hier aber nicht mehr.'
+        : `${formatNumber(missing)} weitere Fragen aus den letzten 30 Tagen wurden in Charlotte schon gelöscht. Sie zählen oben mit, stehen hier aber nicht mehr.`,
+    );
+  }
+  if (ctx.longerPeriod) parts.push('Die Zahlen oben gelten für den ganzen gewählten Zeitraum, die Liste zeigt nur die letzten 30 Tage.');
+  return parts.length ? parts.join(' ') : null;
+}
+
+function QuestionsSection({
+  questions,
+  feedbackEnabled,
+  ctx,
+}: {
+  questions: CharlotteQuestions;
+  feedbackEnabled: boolean;
+  ctx: QuestionsContext;
+}) {
   const [tab, setTab] = useState<'unanswered' | 'unhelpful'>('unanswered');
   const list = tab === 'unanswered' ? questions.unanswered : questions.unhelpful;
+  const note = tab === 'unanswered' ? unansweredNote(questions.unanswered.total, ctx) : null;
   const tabs = [
-    { key: 'unanswered' as const, label: 'Ohne Antwort', total: questions.unanswered.total },
+    { key: 'unanswered' as const, label: 'Noch offen', total: questions.unanswered.total },
     ...(feedbackEnabled ? [{ key: 'unhelpful' as const, label: 'Nicht hilfreich', total: questions.unhelpful.total }] : []),
   ];
   return (
@@ -108,12 +139,13 @@ function QuestionsSection({ questions, feedbackEnabled }: { questions: Charlotte
             </button>
           ))}
         </div>
-        <p className="text-12 text-muted">Letzte {questions.days} Tage · Daten maskiert</p>
+        <p className="text-12 text-muted">Letzte {questions.days} Tage · persönliche Angaben unkenntlich gemacht</p>
       </div>
       <QuestionList
         groups={list.groups}
         emptyText={tab === 'unanswered' ? 'Keine offenen Fragen in den letzten 30 Tagen.' : 'Keine Antwort als „nicht hilfreich“ markiert.'}
       />
+      {note && <p className="mt-2 text-12 text-muted">{note}</p>}
       {list.groups.length > SHOWN_GROUPS && (
         <p className="mt-1 text-12 text-muted">
           {list.groups.length - SHOWN_GROUPS} weitere Themen im Charlotte-Dashboard unter „Fragen ohne Antwort“.
@@ -123,7 +155,7 @@ function QuestionsSection({ questions, feedbackEnabled }: { questions: Charlotte
   );
 }
 
-function RemoteQuestions({ projectId, feedbackEnabled }: { projectId: string; feedbackEnabled: boolean }) {
+function RemoteQuestions({ projectId, feedbackEnabled, ctx }: { projectId: string; feedbackEnabled: boolean; ctx: QuestionsContext }) {
   const { data, error, isLoading } = useSWR(
     `/api/projects/${projectId}/charlotte-questions`,
     fetcher,
@@ -131,7 +163,7 @@ function RemoteQuestions({ projectId, feedbackEnabled }: { projectId: string; fe
   );
   if (isLoading) return <p className="text-sm text-muted py-2">Fragen werden geladen …</p>;
   if (error || !data) return <p className="text-sm text-muted py-2">Die Fragen konnten nicht geladen werden.</p>;
-  if (data.status === 'available') return <QuestionsSection questions={data.questions} feedbackEnabled={feedbackEnabled} />;
+  if (data.status === 'available') return <QuestionsSection questions={data.questions} feedbackEnabled={feedbackEnabled} ctx={ctx} />;
   if (data.status === 'not_linked') return <p className="text-sm text-muted py-2">Keine Freigabe für Fragetexte.</p>;
   return <p className="text-sm text-muted py-2">{('message' in data && data.message) || 'Fragen derzeit nicht verfügbar.'}</p>;
 }
@@ -176,6 +208,13 @@ export default function CharlotteWidget({ data, projectId, canSeeQuestions, isAd
   }
 
   const { totals } = data;
+  // Für die Erklärung unter der Liste: Gilt der Zeitraum für rund 30 Tage wie die Liste, nennt sie genau
+  // die sichtbare Differenz „Kachel minus Liste“; bei längeren Zeiträumen nur den Hinweis auf die 30 Tage.
+  const longerPeriod = data.daily.length > 31;
+  const questionsCtx: QuestionsContext = {
+    recentUnanswered: data.daily.length > 0 && !longerPeriod ? totals.noContext : null,
+    longerPeriod,
+  };
   const chartData = data.daily.map((point) => ({
     date: point.date,
     answered: point.answered,
@@ -193,7 +232,7 @@ export default function CharlotteWidget({ data, projectId, canSeeQuestions, isAd
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Fragen" value={formatNumber(totals.messages)} hint={totals.conversations ? `in ${formatNumber(totals.conversations)} Gesprächen` : undefined} />
         <Tile label="Beantwortet" value={totals.answeredRate === null ? '–' : `${totals.answeredRate.toLocaleString('de-AT')} %`} hint="der Sachfragen" />
-        <Tile label="Ohne Antwort" value={formatNumber(totals.noContext)} />
+        <Tile label="Ohne Antwort" value={formatNumber(totals.noContext)} hint="konnte der Chatbot nicht beantworten" />
         {data.feedbackEnabled !== false
           ? <Tile label="Nicht hilfreich" value={formatNumber(totals.unhelpful)} hint={`${formatNumber(totals.helpful)}× hilfreich`} />
           : <Tile label="Gespräche" value={formatNumber(totals.conversations)} />}
@@ -220,9 +259,9 @@ export default function CharlotteWidget({ data, projectId, canSeeQuestions, isAd
       {canSeeQuestions && (
         <div className="mt-5 border-t border-border pt-4">
           {data.demoQuestions
-            ? <QuestionsSection questions={data.demoQuestions} feedbackEnabled={data.feedbackEnabled !== false} />
+            ? <QuestionsSection questions={data.demoQuestions} feedbackEnabled={data.feedbackEnabled !== false} ctx={questionsCtx} />
             : projectId
-              ? <RemoteQuestions projectId={projectId} feedbackEnabled={data.feedbackEnabled !== false} />
+              ? <RemoteQuestions projectId={projectId} feedbackEnabled={data.feedbackEnabled !== false} ctx={questionsCtx} />
               : null}
         </div>
       )}
