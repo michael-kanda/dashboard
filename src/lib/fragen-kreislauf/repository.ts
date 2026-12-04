@@ -1,12 +1,12 @@
 // src/lib/fragen-kreislauf/repository.ts
-// Datenbank-Zugriffe des Fragen-Kreislaufs (Migration 022). Fehlt die Migration, wirft
+// Datenbank-Zugriffe des Fragen-Kreislaufs (Migrationen 022 und 023). Fehlt eine Migration, wirft
 // FragenKreislaufMigrationError; der Dienst zeigt dann einen Hinweis statt eines Fehlers.
 import { sql } from '@vercel/postgres';
-import type { FragenKreislaufEffect, FragenKreislaufLandingpageOption, FragenKreislaufStoredStage } from './types';
+import type { FragenKreislaufAskKind, FragenKreislaufEffect, FragenKreislaufStoredStage } from './types';
 import { CHAT_TEXT_RETENTION_DAYS, type GscQueryRow, type StoredTopicView } from './logic';
 
 export const FRAGEN_KREISLAUF_MIGRATION_HINT =
-  'Der Fragen-Kreislauf ist noch nicht eingerichtet: Bitte zuerst "npm run db:migrate" ausführen (Migration 022).';
+  'Der Fragen-Kreislauf ist noch nicht eingerichtet: Bitte zuerst "npm run db:migrate" ausführen (Migrationen 022 und 023).';
 
 export class FragenKreislaufMigrationError extends Error {
   constructor() {
@@ -14,8 +14,9 @@ export class FragenKreislaufMigrationError extends Error {
   }
 }
 
+// 42P01: Tabelle fehlt (022), 42703: Spalte fehlt (023)
 const isMissingTableError = (error: unknown) =>
-  typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '42P01';
+  typeof error === 'object' && error !== null && ['42P01', '42703'].includes(String((error as { code?: unknown }).code));
 
 async function guard<T>(run: () => Promise<T>): Promise<T> {
   try {
@@ -59,34 +60,25 @@ function asArray<T>(value: unknown): T[] {
 export async function loadTopics(projectId: string): Promise<StoredTopic[]> {
   return guard(async () => {
     const { rows } = await sql`
-      SELECT t.*, lp.id AS lp_id, lp.url AS lp_url, lp.haupt_keyword AS lp_keyword, lp.status AS lp_status, lp.updated_at AS lp_updated_at
-      FROM fragen_kreislauf_topics t
-      LEFT JOIN landingpages lp ON lp.id = t.landingpage_id AND lp.user_id = t.project_id
-      WHERE t.project_id = ${projectId}::uuid
-      ORDER BY t.created_at
+      SELECT id, title, keyword, chat_quote, chat_questions, chat_count, queries, ask_kind, advice, stage,
+        handed_over_at, published_at, baseline, effect, last_seen_at
+      FROM fragen_kreislauf_topics
+      WHERE project_id = ${projectId}::uuid
+      ORDER BY created_at
     `;
     return rows.map((row) => ({
       id: String(row.id),
       title: String(row.title),
       keyword: row.keyword ? String(row.keyword) : null,
-      suggestedUrl: row.suggested_url ? String(row.suggested_url) : null,
       chatQuote: row.chat_quote ? String(row.chat_quote) : null,
       chatQuestions: asArray<string>(row.chat_questions).filter((text) => typeof text === 'string'),
       chatCount: Number(row.chat_count) || 0,
       queries: asArray<GscQueryRow>(row.queries),
+      askKind: row.ask_kind === 'angebot' || row.ask_kind === 'info' ? (row.ask_kind as FragenKreislaufAskKind) : null,
+      advice: row.advice ? String(row.advice) : null,
       storedStage: String(row.stage) as FragenKreislaufStoredStage,
       handedOverAt: iso(row.handed_over_at),
-      landingpage: row.lp_id
-        ? {
-            id: Number(row.lp_id),
-            url: String(row.lp_url),
-            title: row.lp_keyword ? String(row.lp_keyword) : String(row.lp_url),
-            status: String(row.lp_status ?? ''),
-            updatedAt: iso(row.lp_updated_at) ?? new Date().toISOString(),
-          }
-        : null,
-      pageUrl: row.page_url ? String(row.page_url) : null,
-      publishedAt: isoDate(row.published_at),
+      implementedAt: isoDate(row.published_at),
       effect: (row.effect as FragenKreislaufEffect | null) ?? null,
       baselineChatCount: row.baseline && typeof row.baseline === 'object' ? Number((row.baseline as { chatCount?: unknown }).chatCount ?? 0) : null,
       lastSeenAt: iso(row.last_seen_at) ?? new Date().toISOString(),
@@ -98,7 +90,8 @@ export interface TopicWrite {
   existingTopicId: string | null;
   title: string;
   keyword: string | null;
-  suggestedUrl: string | null;
+  askKind: FragenKreislaufAskKind;
+  advice: string | null;
   chatQuote: string;
   chatQuestions: string[];
   chatCount: number;
@@ -113,12 +106,13 @@ export async function saveAnalysis(projectId: string, topics: TopicWrite[]): Pro
       const queries = JSON.stringify(topic.queries);
       const questions = JSON.stringify(topic.chatQuestions);
       if (topic.existingTopicId) {
-        // Titel und Vorschlag nur ändern, solange das Thema noch nicht beauftragt ist
+        // Titel und Empfehlung nur ändern, solange das Thema offen ist (nach „Habe ich umgesetzt“ bleibt, was der Kunde umgesetzt hat)
         await sql`
           UPDATE fragen_kreislauf_topics SET
-            title = CASE WHEN stage = 'erkannt' THEN ${topic.title} ELSE title END,
-            keyword = CASE WHEN stage = 'erkannt' THEN ${topic.keyword} ELSE keyword END,
-            suggested_url = CASE WHEN stage = 'erkannt' THEN ${topic.suggestedUrl} ELSE suggested_url END,
+            title = CASE WHEN published_at IS NULL THEN ${topic.title} ELSE title END,
+            keyword = CASE WHEN published_at IS NULL THEN ${topic.keyword} ELSE keyword END,
+            ask_kind = CASE WHEN published_at IS NULL THEN ${topic.askKind} ELSE ask_kind END,
+            advice = CASE WHEN published_at IS NULL THEN ${topic.advice} ELSE advice END,
             chat_quote = ${topic.chatQuote}, chat_questions = ${questions}::jsonb, chat_count = ${topic.chatCount},
             queries = ${queries}::jsonb, last_seen_at = NOW(), updated_at = NOW()
           WHERE id = ${topic.existingTopicId}::uuid AND project_id = ${projectId}::uuid
@@ -127,8 +121,8 @@ export async function saveAnalysis(projectId: string, topics: TopicWrite[]): Pro
       } else {
         const { rows } = await sql`
           INSERT INTO fragen_kreislauf_topics
-            (project_id, title, keyword, suggested_url, chat_quote, chat_questions, chat_count, queries)
-          VALUES (${projectId}::uuid, ${topic.title}, ${topic.keyword}, ${topic.suggestedUrl}, ${topic.chatQuote},
+            (project_id, title, keyword, ask_kind, advice, chat_quote, chat_questions, chat_count, queries)
+          VALUES (${projectId}::uuid, ${topic.title}, ${topic.keyword}, ${topic.askKind}, ${topic.advice}, ${topic.chatQuote},
             ${questions}::jsonb, ${topic.chatCount}, ${queries}::jsonb)
           RETURNING id
         `;
@@ -136,13 +130,13 @@ export async function saveAnalysis(projectId: string, topics: TopicWrite[]): Pro
       }
     }
     const seenList = `{${seen.join(',')}}`;
-    // Nicht mehr gefragte, noch nicht beauftragte Themen entfallen
+    // Nicht mehr gefragte offene Themen entfallen (übergebene bleiben, die Betreuung arbeitet vielleicht daran)
     await sql`
       DELETE FROM fragen_kreislauf_topics
-      WHERE project_id = ${projectId}::uuid AND stage = 'erkannt'
-        AND handed_over_at IS NULL AND landingpage_id IS NULL AND NOT (id = ANY(${seenList}::uuid[]))
+      WHERE project_id = ${projectId}::uuid AND stage IN ('erkannt', 'beauftragt') AND published_at IS NULL
+        AND handed_over_at IS NULL AND NOT (id = ANY(${seenList}::uuid[]))
     `;
-    // Beauftragte und veröffentlichte Themen behalten; nicht mehr gefragt heißt 0 offene Fragen
+    // Übergebene, umgesetzte und ausgeblendete Themen behalten; nicht mehr gefragt heißt 0 offene Fragen
     await sql`
       UPDATE fragen_kreislauf_topics SET chat_count = 0, updated_at = NOW()
       WHERE project_id = ${projectId}::uuid AND NOT (id = ANY(${seenList}::uuid[])) AND chat_count <> 0
@@ -174,25 +168,13 @@ export async function deleteChatTexts(projectId: string): Promise<void> {
       UPDATE fragen_kreislauf_topics SET chat_quote = NULL, chat_questions = '[]'::jsonb
       WHERE project_id = ${projectId}::uuid
     `;
-    await sql`DELETE FROM fragen_kreislauf_topics WHERE project_id = ${projectId}::uuid AND stage = 'erkannt' AND handed_over_at IS NULL`;
+    await sql`
+      DELETE FROM fragen_kreislauf_topics
+      WHERE project_id = ${projectId}::uuid AND stage IN ('erkannt', 'beauftragt') AND published_at IS NULL AND handed_over_at IS NULL
+    `;
   } catch (error) {
     if (!isMissingTableError(error)) throw error;
   }
-}
-
-/** Freigegebene Landingpages gelten ab dem Tag der Freigabe als online (Admins können das Datum korrigieren). */
-export async function syncPublishedFromLandingpages(projectId: string): Promise<void> {
-  await guard(async () => {
-    await sql`
-      UPDATE fragen_kreislauf_topics t SET
-        published_at = CURRENT_DATE, page_url = COALESCE(t.page_url, lp.url),
-        baseline = jsonb_build_object('chatCount', t.chat_count),
-        stage = CASE WHEN t.stage = 'erledigt' THEN t.stage ELSE 'online' END, updated_at = NOW()
-      FROM landingpages lp
-      WHERE t.project_id = ${projectId}::uuid AND lp.id = t.landingpage_id AND lp.user_id = t.project_id
-        AND lp.status = 'Freigegeben' AND t.published_at IS NULL
-    `;
-  });
 }
 
 export async function saveEffect(projectId: string, topicId: string, effect: FragenKreislaufEffect): Promise<void> {
@@ -205,26 +187,38 @@ export async function saveEffect(projectId: string, topicId: string, effect: Fra
   });
 }
 
-export async function listLandingpageOptions(projectId: string): Promise<FragenKreislaufLandingpageOption[]> {
-  const { rows } = await sql`
-    SELECT id, url, haupt_keyword, status FROM landingpages
-    WHERE user_id = ${projectId}::uuid ORDER BY updated_at DESC NULLS LAST LIMIT 200
-  `;
-  return rows.map((row) => ({
-    id: Number(row.id),
-    url: String(row.url),
-    title: row.haupt_keyword ? String(row.haupt_keyword) : String(row.url),
-    status: String(row.status ?? ''),
-  }));
-}
-
 // ── Aktionen aus dem Widget ───────────────────────────────────────────────
 
+/** Übergabe an die Betreuung merken (nur offene Themen; der Stand bleibt offen) */
 export async function markHandedOver(projectId: string, topicId: string, userId: string | null): Promise<boolean> {
   return guard(async () => {
     const { rowCount } = await sql`
-      UPDATE fragen_kreislauf_topics SET stage = 'beauftragt', handed_over_at = NOW(), handed_over_by = ${userId}::uuid, updated_at = NOW()
-      WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage = 'erkannt'
+      UPDATE fragen_kreislauf_topics SET handed_over_at = NOW(), handed_over_by = ${userId}::uuid, updated_at = NOW()
+      WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage IN ('erkannt', 'beauftragt')
+        AND published_at IS NULL AND handed_over_at IS NULL
+    `;
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** „Habe ich umgesetzt“: Messung beginnt an diesem Tag, mit der aktuellen Zahl offener Chat-Fragen als Ausgangswert */
+export async function setImplemented(projectId: string, topicId: string, day: string): Promise<boolean> {
+  return guard(async () => {
+    const { rowCount } = await sql`
+      UPDATE fragen_kreislauf_topics SET published_at = ${day}::date, baseline = jsonb_build_object('chatCount', chat_count),
+        effect = NULL, stage = 'online', updated_at = NOW()
+      WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage IN ('erkannt', 'beauftragt') AND published_at IS NULL
+    `;
+    return (rowCount ?? 0) > 0;
+  });
+}
+
+/** „Zurücknehmen“: Thema wieder offen, Messung verworfen */
+export async function reopenTopic(projectId: string, topicId: string): Promise<boolean> {
+  return guard(async () => {
+    const { rowCount } = await sql`
+      UPDATE fragen_kreislauf_topics SET published_at = NULL, baseline = NULL, effect = NULL, stage = 'erkannt', updated_at = NOW()
+      WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage IN ('online', 'wirkung')
     `;
     return (rowCount ?? 0) > 0;
   });
@@ -235,50 +229,25 @@ export async function setDismissed(projectId: string, topicId: string, dismissed
     const { rowCount } = dismissed
       ? await sql`
           UPDATE fragen_kreislauf_topics SET stage = 'erledigt', updated_at = NOW()
-          WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid
+          WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage <> 'erledigt'
         `
       : await sql`
           UPDATE fragen_kreislauf_topics SET updated_at = NOW(), stage = CASE
-            WHEN effect IS NOT NULL THEN 'wirkung' WHEN published_at IS NOT NULL THEN 'online'
-            WHEN handed_over_at IS NOT NULL OR landingpage_id IS NOT NULL THEN 'beauftragt' ELSE 'erkannt' END
+            WHEN effect IS NOT NULL THEN 'wirkung' WHEN published_at IS NOT NULL THEN 'online' ELSE 'erkannt' END
           WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage = 'erledigt'
         `;
     return (rowCount ?? 0) > 0;
   });
 }
 
-export async function linkLandingpage(projectId: string, topicId: string, landingpageId: number | null): Promise<boolean> {
-  return guard(async () => {
-    if (landingpageId !== null) {
-      const { rows } = await sql`SELECT 1 FROM landingpages WHERE id = ${landingpageId} AND user_id = ${projectId}::uuid`;
-      if (rows.length === 0) return false;
-    }
-    const { rowCount } = await sql`
-      UPDATE fragen_kreislauf_topics SET landingpage_id = ${landingpageId}, updated_at = NOW(),
-        stage = CASE WHEN stage = 'erkannt' AND ${landingpageId}::int IS NOT NULL THEN 'beauftragt' ELSE stage END
-      WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage <> 'erledigt'
-    `;
-    return (rowCount ?? 0) > 0;
-  });
-}
-
-/** Veröffentlichungsdatum setzen oder zurücknehmen; ein neues Datum verwirft eine alte Wirkung. */
-export async function setPublished(projectId: string, topicId: string, publishedAt: string | null): Promise<boolean> {
-  return guard(async () => {
-    const { rowCount } = publishedAt
-      ? await sql`
-          UPDATE fragen_kreislauf_topics SET published_at = ${publishedAt}::date,
-            baseline = COALESCE(baseline, jsonb_build_object('chatCount', chat_count)), effect = NULL,
-            stage = 'online', updated_at = NOW()
-          WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage <> 'erledigt'
-        `
-      : await sql`
-          UPDATE fragen_kreislauf_topics SET published_at = NULL, effect = NULL, baseline = NULL, updated_at = NOW(),
-            stage = CASE WHEN handed_over_at IS NOT NULL OR landingpage_id IS NOT NULL THEN 'beauftragt' ELSE 'erkannt' END
-          WHERE id = ${topicId}::uuid AND project_id = ${projectId}::uuid AND stage <> 'erledigt'
-        `;
-    return (rowCount ?? 0) > 0;
-  });
+/** E-Mail-Adressen der Betreuung, die diesem Projekt zugewiesen ist (ohne Rückfall auf die Superadmins) */
+export async function assignedCaretakerEmails(projectId: string): Promise<string[]> {
+  const { rows } = await sql<{ email: string }>`
+    SELECT DISTINCT u.email FROM project_assignments pa
+    JOIN users u ON u.id = pa.user_id
+    WHERE pa.project_id = ${projectId}::uuid AND u.role IN ('ADMIN', 'SUPERADMIN') AND u.email IS NOT NULL
+  `;
+  return rows.map((row) => row.email.trim().toLowerCase());
 }
 
 // ── Läufe ─────────────────────────────────────────────────────────────────

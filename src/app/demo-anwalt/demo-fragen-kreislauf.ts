@@ -1,122 +1,131 @@
 // src/app/demo-anwalt/demo-fragen-kreislauf.ts
-// Fiktiver Fragen-Kreislauf der öffentlichen Demo: offene Chat-Fragen aus Charlotte,
-// abgeglichen mit Suchanfragen aus der Search Console, bis zur Wirkung der neuen Seite.
-// Die Chat-Fragen passen zu den Beispielfragen in demo-charlotte.ts.
-import type { FragenKreislaufData } from '@/lib/fragen-kreislauf/types';
+// Fiktive Daten für das Widget „Was Ihre Kunden wissen wollen“ in der öffentlichen Demo: offene Chat-Fragen aus
+// Charlotte, abgeglichen mit Suchanfragen aus der Search Console, mit Empfehlung und gemessener Wirkung.
+// Die Chat-Fragen und ihre Anzahl passen zu den Beispielfragen in demo-charlotte.ts; die Empfehlungen
+// folgen denselben Regeln wie im echten Widget (recommend in src/lib/fragen-kreislauf/logic.ts).
+import type { FragenKreislaufData, FragenKreislaufTopic } from '@/lib/fragen-kreislauf/types';
+import { buildSummary, firstResultsAt, sortTopics } from '@/lib/fragen-kreislauf/logic';
 import { DEMO_DAYS, DEMO_START } from './demo-extras';
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEMO_END = DEMO_START + (DEMO_DAYS - 1) * DAY;
 const daysBeforeEnd = (n: number) => new Date(DEMO_END - n * DAY).toISOString().slice(0, 10);
 
+const LOHN_SINCE = daysBeforeEnd(10);
+
+const topics: FragenKreislaufTopic[] = [
+  {
+    id: 'erstberatung',
+    title: 'Kosten der Erstberatung',
+    chatQuote: 'Was kostet eine Erstberatung im Arbeitsrecht?',
+    chatCount: 9,
+    googleSearches: 380,
+    category: 'website',
+    advice:
+      'Ergänzen Sie die Antwort auf Ihrer Seite /kosten/. Über Google kommen schon Menschen mit dieser Frage dorthin, finden die Antwort aber nicht.',
+    stage: 'offen',
+    examples: {
+      chatQuestions: ['Was kostet eine Erstberatung im Arbeitsrecht?', 'Wie hoch ist Ihr Stundensatz?'],
+      queries: ['erstberatung arbeitsrecht kosten', 'anwalt arbeitsrecht erstberatung wien'],
+    },
+  },
+  {
+    id: 'verfahrenshilfe',
+    title: 'Verfahrenshilfe bei Kündigungsanfechtung',
+    chatQuote: 'Gibt es Verfahrenshilfe für eine Kündigungsanfechtung?',
+    chatCount: 5,
+    googleSearches: 410,
+    category: 'seite',
+    advice: 'Viele Menschen suchen danach bei Google, finden Sie aber nicht. Eine eigene Seite zu diesem Thema kann Ihnen neue Anfragen bringen.',
+    stage: 'offen',
+    examples: {
+      chatQuestions: ['Gibt es Verfahrenshilfe für eine Kündigungsanfechtung?', 'Muss ich die Anfechtung selbst bezahlen?', 'Zahlt die AK den Anwalt?'],
+      queries: ['verfahrenshilfe kündigung anfechten', 'kündigungsanfechtung kosten', 'kündigung anfechten anwalt kosten wien'],
+    },
+  },
+  {
+    id: 'niederoesterreich',
+    title: 'Fälle aus Niederösterreich',
+    chatQuote: 'Übernehmen Sie auch Fälle aus Niederösterreich?',
+    chatCount: 7,
+    googleSearches: 260,
+    category: 'angebot',
+    advice:
+      'Kunden aus Niederösterreich fragen, ob Sie auch sie vertreten. Überlegen Sie, ob Sie das anbieten. Wenn ja, sagen Sie es auf der Kontaktseite. Bei Google wird auch danach gesucht: Bieten Sie es an, lohnt sich eine eigene Seite dazu.',
+    stage: 'offen',
+    examples: {
+      chatQuestions: ['Übernehmen Sie auch Fälle aus Niederösterreich?'],
+      queries: ['anwalt arbeitsrecht st. pölten', 'arbeitsrecht anwalt niederösterreich'],
+    },
+  },
+  {
+    id: 'samstag',
+    title: 'Termine am Samstag',
+    chatQuote: 'Kann ich einen Termin am Samstag bekommen?',
+    chatCount: 6,
+    googleSearches: 0,
+    category: 'angebot',
+    advice: 'Kunden wünschen sich Termine am Samstag. Überlegen Sie, ob Sie das anbieten können. Wenn ja, schreiben Sie es auf die Kontaktseite.',
+    stage: 'offen',
+  },
+  {
+    id: 'englisch',
+    title: 'Beratung auf Englisch',
+    chatQuote: 'Beraten Sie auch auf Englisch?',
+    chatCount: 4,
+    googleSearches: 690,
+    category: 'chatbot',
+    advice: 'Die Antwort steht schon auf Ihrer Seite /en/, aber der Chatbot kennt sie nicht. Ergänzen Sie die Antwort im Wissen Ihres Chatbots.',
+    stage: 'offen',
+    examples: { chatQuestions: [], queries: ['english speaking lawyer vienna', 'employment lawyer vienna english'] },
+  },
+  {
+    id: 'lohn',
+    title: 'Arbeitgeber zahlt den Lohn nicht',
+    chatQuote: 'Was tun, wenn der Arbeitgeber den Lohn nicht zahlt?',
+    chatCount: 3,
+    googleSearches: 1240,
+    category: 'seite',
+    advice: 'Viele Menschen suchen danach bei Google, finden Sie aber nicht. Eine eigene Seite zu diesem Thema kann Ihnen neue Anfragen bringen.',
+    stage: 'umgesetzt',
+    implemented: { since: LOHN_SINCE, firstResultsAt: firstResultsAt(LOHN_SINCE) },
+  },
+  {
+    id: 'scheidung',
+    title: 'Dauer einer einvernehmlichen Scheidung',
+    chatQuote: 'Wie lange dauert eine einvernehmliche Scheidung?',
+    chatCount: 4,
+    googleSearches: 1820,
+    category: 'seite',
+    advice: 'Viele Menschen suchen danach bei Google, finden Sie aber nicht. Eine eigene Seite zu diesem Thema kann Ihnen neue Anfragen bringen.',
+    stage: 'wirkung',
+    effect: {
+      since: daysBeforeEnd(75),
+      siteTrendPercent: -3,
+      stats: [
+        { label: 'Fragen im Chat dazu', before: 11, after: 4, note: '64 % seltener gefragt', good: true },
+        { label: 'Besucher von Google', before: 0, after: 38, note: 'neu dazugekommen', good: true },
+      ],
+    },
+  },
+  {
+    id: 'parken',
+    title: 'Parken bei der Kanzlei',
+    chatQuote: 'Wo kann ich in der Nähe der Kanzlei parken?',
+    chatCount: 2,
+    googleSearches: 0,
+    category: 'website',
+    advice: 'Beschreiben Sie auf der Kontaktseite, wo man in der Nähe parken kann oder welche Öffis halten.',
+    stage: 'ausgeblendet',
+  },
+];
+
+const sorted = sortTopics(topics);
+
 export const DEMO_FRAGEN_KREISLAUF: FragenKreislaufData = {
   days: 30,
-  summary:
-    'Drei Themen fragen Besucher im Chat und suchen sie bei Google, aber Ihre Website beantwortet sie nicht. ' +
-    'Am meisten bringt eine Seite zur Verfahrenshilfe bei Kündigungsanfechtung. ' +
-    'Die Seite zur Scheidungsdauer wirkt: Die Frage kommt im Chat um zwei Drittel seltener.',
-  topics: [
-    {
-      id: 'verfahrenshilfe',
-      title: 'Verfahrenshilfe bei Kündigungsanfechtung',
-      chatQuote: 'Gibt es Verfahrenshilfe für eine Kündigungsanfechtung?',
-      chatCount: 5,
-      google: { query: 'verfahrenshilfe kündigung anfechten', impressions: 410, position: 31 },
-      page: { label: 'keine passende Seite', state: 'keine' },
-      potential: 'hoch',
-      stage: 'erkannt',
-      brief: {
-        keyword: 'verfahrenshilfe kündigungsanfechtung',
-        url: '/arbeitsrecht/kuendigung/verfahrenshilfe/',
-        chatQuestions: [
-          'Gibt es Verfahrenshilfe für eine Kündigungsanfechtung?',
-          'Muss ich die Anfechtung selbst bezahlen?',
-          'Zahlt die AK den Anwalt?',
-        ],
-        queries: ['verfahrenshilfe kündigung anfechten', 'kündigungsanfechtung kosten', 'kündigung anfechten anwalt kosten wien'],
-      },
-    },
-    {
-      id: 'erstberatung',
-      title: 'Kosten der Erstberatung im Arbeitsrecht',
-      chatQuote: 'Was kostet eine Erstberatung im Arbeitsrecht?',
-      chatCount: 9,
-      google: { query: 'erstberatung arbeitsrecht kosten', impressions: 380, position: 18 },
-      page: { label: '/kosten beantwortet es nur allgemein', state: 'teilweise' },
-      potential: 'hoch',
-      stage: 'erkannt',
-      brief: {
-        keyword: 'erstberatung arbeitsrecht kosten',
-        url: '/kosten/ (Abschnitt Arbeitsrecht ergänzen)',
-        chatQuestions: ['Was kostet eine Erstberatung im Arbeitsrecht?', 'Wie hoch ist Ihr Stundensatz?'],
-        queries: ['erstberatung arbeitsrecht kosten', 'anwalt arbeitsrecht erstberatung wien'],
-      },
-    },
-    {
-      id: 'niederoesterreich',
-      title: 'Fälle aus Niederösterreich',
-      chatQuote: 'Übernehmen Sie auch Fälle aus Niederösterreich?',
-      chatCount: 7,
-      google: { query: 'anwalt arbeitsrecht st. pölten', impressions: 260, position: 42 },
-      page: { label: 'keine passende Seite', state: 'keine' },
-      potential: 'mittel',
-      stage: 'erkannt',
-      brief: {
-        keyword: 'anwalt arbeitsrecht niederösterreich',
-        url: '/arbeitsrecht/niederoesterreich/',
-        chatQuestions: ['Übernehmen Sie auch Fälle aus Niederösterreich?'],
-        queries: ['anwalt arbeitsrecht st. pölten', 'arbeitsrecht anwalt niederösterreich'],
-      },
-    },
-    {
-      id: 'samstag',
-      title: 'Termine am Samstag',
-      chatQuote: 'Kann ich einen Termin am Samstag bekommen?',
-      chatCount: 6,
-      page: { label: 'keine eigene Seite nötig', state: 'unnoetig' },
-      potential: 'kurz',
-      stage: 'erkannt',
-    },
-    {
-      id: 'lohn',
-      title: 'Arbeitgeber zahlt den Lohn nicht',
-      chatQuote: 'Was tun, wenn der Arbeitgeber den Lohn nicht zahlt?',
-      chatCount: 3,
-      google: { query: 'arbeitgeber zahlt lohn nicht', impressions: 1240, position: 27 },
-      page: { label: 'Entwurf liegt zur Freigabe bereit', state: 'neu' },
-      potential: 'hoch',
-      stage: 'beauftragt',
-      draft: { title: 'Lohn nicht bezahlt: Ihre Rechte', since: daysBeforeEnd(3) },
-    },
-    {
-      id: 'englisch',
-      title: 'Beratung auf Englisch',
-      chatQuote: 'Beraten Sie auch auf Englisch?',
-      chatCount: 4,
-      google: { query: 'english speaking lawyer vienna', impressions: 690, position: 38 },
-      page: { label: '/en/', state: 'neu' },
-      potential: 'mittel',
-      stage: 'online',
-      online: { since: daysBeforeEnd(10), firstResultsAt: daysBeforeEnd(-4) },
-    },
-    {
-      id: 'scheidung',
-      title: 'Dauer einer einvernehmlichen Scheidung',
-      chatQuote: 'Wie lange dauert eine einvernehmliche Scheidung?',
-      chatCount: 4,
-      google: { query: 'einvernehmliche scheidung dauer', impressions: 1820, position: 6.4 },
-      page: { label: '/familienrecht/scheidung/dauer/', state: 'neu' },
-      potential: 'hoch',
-      stage: 'wirkung',
-      effect: {
-        since: daysBeforeEnd(75),
-        siteTrendPercent: -3,
-        rows: [
-          { label: 'Fragen im Chat ohne Antwort', before: '11', after: '4', change: '−64 %', good: true },
-          { label: 'Klicks aus Google', before: '0', after: '38', change: 'neu', good: true },
-          { label: 'Position bei Google', before: '26', after: '6,4', change: '+19,6', good: true },
-        ],
-      },
-    },
-  ],
+  summary: buildSummary(sorted),
+  topics: sorted,
+  canHandOver: false,
+  demoToday: daysBeforeEnd(0),
 };

@@ -1,27 +1,24 @@
 // src/lib/fragen-kreislauf/logic.ts
-// Reine Rechenlogik des Fragen-Kreislaufs, ohne Datenbank und Netz (testbar in tests/data-modules).
-// Potenzial und Seitenlage folgen festen Schwellen, die Einordnung ist ein fester Satzbau:
-// Zahlen kommen nur aus den gemessenen Werten, nie aus der KI.
+// Reine Rechenlogik des Widgets „Was Ihre Kunden wissen wollen“, ohne Datenbank und Netz (testbar in tests/data-modules).
+// Die Empfehlung folgt festen Regeln aus den Suchdaten; die KI sagt nur, ob eine Frage das Angebot betrifft,
+// und liefert einen Satz dazu. Zahlen kommen nur aus den gemessenen Werten, nie aus der KI.
 import type {
+  FragenKreislaufAskKind,
+  FragenKreislaufCategory,
   FragenKreislaufEffect,
-  FragenKreislaufEffectRow,
-  FragenKreislaufKurzReason,
-  FragenKreislaufPageState,
-  FragenKreislaufPotential,
+  FragenKreislaufEffectStat,
   FragenKreislaufStage,
   FragenKreislaufStoredStage,
   FragenKreislaufTopic,
 } from './types';
 
-/** Ab so vielen Einblendungen in 28 Tagen lohnt eine eigene Seite deutlich */
-export const HIGH_IMPRESSIONS = 300;
-/** Darunter wird ein Thema bei Google kaum gesucht */
+/** Ab so vielen Einblendungen in 28 Tagen wird ein Thema bei Google gesucht */
 export const MIN_IMPRESSIONS = 50;
-/** Bis zu dieser Position gilt eine Seite als gut gefunden */
+/** Bis zu dieser Position beantwortet eine vorhandene Seite das Thema bei Google schon */
 export const GOOD_POSITION = 10;
 /** Bis zu dieser Position gilt eine Seite als vorhanden, aber ausbaufähig */
 export const RANKING_POSITION = 20;
-/** Vergleichszeitraum vor und nach der Veröffentlichung */
+/** Vergleichszeitraum vor und nach „Habe ich umgesetzt“ */
 export const EFFECT_WINDOW_DAYS = 30;
 /** Search Console ergänzt die letzten Tage oft noch */
 export const GSC_LAG_DAYS = 3;
@@ -52,10 +49,6 @@ function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
 
-function formatDecimal(value: number) {
-  return round1(value).toLocaleString('de-AT');
-}
-
 /** Pfad einer URL für die Anzeige (https://kanzlei.at/kosten/ → /kosten/) */
 export function pathOf(url: string): string {
   try {
@@ -68,6 +61,11 @@ export function pathOf(url: string): string {
 
 export function addDays(isoDate: string, days: number): string {
   return new Date(Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+}
+
+/** Heutiges Datum in Wien (für „Umgesetzt am“) */
+export function todayInVienna(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Vienna' }).format(now);
 }
 
 export function summarizeQueries(rows: GscQueryRow[]): QuerySummary {
@@ -109,130 +107,150 @@ export function summarizeQueries(rows: GscQueryRow[]): QuerySummary {
   };
 }
 
-export interface TopicAssessment {
-  potential: FragenKreislaufPotential;
-  kurzReason?: FragenKreislaufKurzReason;
-  page: { label: string; state: FragenKreislaufPageState };
+export interface Recommendation {
+  category: FragenKreislaufCategory;
+  advice: string;
 }
 
-/** Potenzial und Seitenlage eines erkannten Themas aus den Suchdaten */
-export function assessTopic(summary: QuerySummary): TopicAssessment {
-  if (summary.impressions < MIN_IMPRESSIONS) {
-    return { potential: 'kurz', kurzReason: 'kaum-gesucht', page: { label: 'keine eigene Seite nötig', state: 'unnoetig' } };
-  }
+const FALLBACK_ADVICE = {
+  angebot: 'Kunden fragen danach. Überlegen Sie, ob Sie das anbieten können. Wenn ja, schreiben Sie es auf Ihre Website.',
+  website:
+    'Ihre Website beantwortet diese Frage noch nicht. Schreiben Sie die Antwort auf die passende Seite, zum Beispiel zu Ihren Leistungen oder auf die Kontaktseite.',
+} as const;
+
+/**
+ * Empfehlung aus Einordnung und Suchdaten:
+ * - Angebot: Die Frage betrifft etwas, das der Betrieb (noch) nicht anbietet – das entscheidet der Kunde selbst.
+ * - Chatbot: Eine eigene Seite wird bei Google schon gut gefunden; nur der Chatbot kennt die Antwort nicht.
+ * - Eigene Seite: Bei Google wird danach gesucht, und keine Seite der Website taucht dafür vorne auf.
+ * - Website ergänzen: sonst, mit Verweis auf eine Seite, die schon Besucher dafür bekommt.
+ */
+export function recommend(summary: QuerySummary, askKind: FragenKreislaufAskKind | null, aiAdvice: string | null): Recommendation {
+  const searched = summary.impressions >= MIN_IMPRESSIONS;
   const { bestPage } = summary;
+  if (askKind === 'angebot') {
+    const extra = searched ? ' Bei Google wird auch danach gesucht: Bieten Sie es an, lohnt sich eine eigene Seite dazu.' : '';
+    return { category: 'angebot', advice: `${aiAdvice ?? FALLBACK_ADVICE.angebot}${extra}` };
+  }
   if (bestPage && bestPage.position <= GOOD_POSITION) {
     return {
-      potential: 'kurz',
-      kurzReason: 'seite-vorhanden',
-      page: { label: `${pathOf(bestPage.page)} rankt bereits auf Pos. ${formatDecimal(bestPage.position)}`, state: 'unnoetig' },
+      category: 'chatbot',
+      advice: `Die Antwort steht schon auf Ihrer Seite ${pathOf(bestPage.page)}, aber der Chatbot kennt sie nicht. Ergänzen Sie die Antwort im Wissen Ihres Chatbots.`,
     };
   }
-  const potential: FragenKreislaufPotential = summary.impressions >= HIGH_IMPRESSIONS ? 'hoch' : 'mittel';
-  if (bestPage) {
+  if (searched && bestPage) {
     return {
-      potential,
-      page: { label: `${pathOf(bestPage.page)} rankt nur auf Pos. ${formatDecimal(bestPage.position)}`, state: 'teilweise' },
+      category: 'website',
+      advice: `Ergänzen Sie die Antwort auf Ihrer Seite ${pathOf(bestPage.page)}. Über Google kommen schon Menschen mit dieser Frage dorthin, finden die Antwort aber nicht.`,
     };
   }
-  return { potential, page: { label: 'keine passende Seite', state: 'keine' } };
+  if (searched) {
+    return {
+      category: 'seite',
+      advice: 'Viele Menschen suchen danach bei Google, finden Sie aber nicht. Eine eigene Seite zu diesem Thema kann Ihnen neue Anfragen bringen.',
+    };
+  }
+  return { category: 'website', advice: aiAdvice ?? FALLBACK_ADVICE.website };
 }
 
-/** Rangfolge der offenen Themen: Suchnachfrage zählt, jede Chat-Frage wiegt 25 Einblendungen auf. */
-export function topicScore(topic: Pick<FragenKreislaufTopic, 'chatCount' | 'google'>): number {
-  return (topic.google?.impressions ?? 0) + topic.chatCount * 25;
+/**
+ * Rangfolge der offenen Themen: Suchnachfrage zählt, jede Chat-Frage wiegt 25 Einblendungen auf.
+ * Beim Chatbot ist die Suchnachfrage schon gedeckt (eine Seite wird gefunden), dort zählt nur der Chat.
+ */
+export function topicScore(topic: Pick<FragenKreislaufTopic, 'chatCount' | 'googleSearches' | 'category'>): number {
+  return (topic.category === 'chatbot' ? 0 : topic.googleSearches) + topic.chatCount * 25;
 }
 
 export interface StageInput {
   storedStage: FragenKreislaufStoredStage;
-  handedOverAt: string | null;
-  landingpageId: number | null;
-  publishedAt: string | null;
+  implementedAt: string | null;
   hasEffect: boolean;
 }
 
-/** Angezeigter Stand; null für ausgeblendete Themen */
-export function deriveStage(input: StageInput): FragenKreislaufStage | null {
-  if (input.storedStage === 'erledigt') return null;
+export function deriveStage(input: StageInput): FragenKreislaufStage {
+  if (input.storedStage === 'erledigt') return 'ausgeblendet';
   if (input.hasEffect) return 'wirkung';
-  if (input.publishedAt) return 'online';
-  if (input.handedOverAt || input.landingpageId) return 'beauftragt';
-  return 'erkannt';
+  if (input.implementedAt) return 'umgesetzt';
+  return 'offen';
 }
 
-/** Ab wann gibt es Vorher-nachher-Werte? (30 Tage nach der Veröffentlichung plus Verzögerung der Search Console) */
-export function firstResultsAt(publishedAt: string): string {
-  return addDays(publishedAt, EFFECT_WINDOW_DAYS + GSC_LAG_DAYS);
+/** Ab wann gibt es Vorher-nachher-Werte? (30 Tage nach „Habe ich umgesetzt“ plus Verzögerung der Search Console) */
+export function firstResultsAt(implementedAt: string): string {
+  return addDays(implementedAt, EFFECT_WINDOW_DAYS + GSC_LAG_DAYS);
 }
 
-export function isEffectDue(publishedAt: string, today: string): boolean {
-  return firstResultsAt(publishedAt) <= today.slice(0, 10);
+export function isEffectDue(implementedAt: string, today: string): boolean {
+  return firstResultsAt(implementedAt) <= today.slice(0, 10);
 }
 
-/** Vergleichszeiträume: 30 Tage vor dem Veröffentlichungstag und 30 Tage ab ihm */
-export function effectWindows(publishedAt: string) {
+/** Vergleichszeiträume: 30 Tage vor dem Tag der Umsetzung und 30 Tage ab ihm */
+export function effectWindows(implementedAt: string) {
   return {
-    before: { from: addDays(publishedAt, -EFFECT_WINDOW_DAYS), to: addDays(publishedAt, -1) },
-    after: { from: publishedAt.slice(0, 10), to: addDays(publishedAt, EFFECT_WINDOW_DAYS - 1) },
+    before: { from: addDays(implementedAt, -EFFECT_WINDOW_DAYS), to: addDays(implementedAt, -1) },
+    after: { from: implementedAt.slice(0, 10), to: addDays(implementedAt, EFFECT_WINDOW_DAYS - 1) },
   };
 }
 
-function percentChange(before: number, after: number): string {
-  if (before === 0) return after === 0 ? '±0' : 'neu';
-  const pct = Math.round(((after - before) / before) * 100);
-  if (pct === 0) return '±0 %';
-  return `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %`;
+function percent(before: number, after: number) {
+  return Math.round((Math.abs(after - before) / before) * 100);
+}
+
+function chatNote(before: number, after: number) {
+  if (after < before) return before > 0 ? `${percent(before, after)} % seltener gefragt` : 'seltener gefragt';
+  if (after === before) return 'gleich oft gefragt';
+  return 'öfter gefragt als vorher';
+}
+
+function visitorsNote(before: number, after: number) {
+  if (before === 0) return after === 0 ? 'noch keine Besucher' : 'neu dazugekommen';
+  if (after >= before * 2) return 'mehr als doppelt so viele';
+  if (after > before) return `${percent(before, after)} % mehr`;
+  if (after === before) return 'gleich viele';
+  return `${percent(before, after)} % weniger`;
 }
 
 export interface EffectInput {
-  publishedAt: string;
+  implementedAt: string;
   chatBefore: number;
   chatAfter: number;
-  page: {
-    before: { clicks: number; impressions: number; position: number | null };
-    after: { clicks: number; impressions: number; position: number | null };
-  };
+  /** Klicks aus Google für die Suchanfragen des Themas; null ohne passende Suchanfragen */
+  google: { before: number; after: number } | null;
   /** Klicks der ganzen Website im selben Zeitraum; null, wenn nicht abrufbar */
   site: { beforeClicks: number; afterClicks: number } | null;
 }
 
 export function buildEffect(input: EffectInput): FragenKreislaufEffect {
-  const { page } = input;
-  const rows: FragenKreislaufEffectRow[] = [
+  const stats: FragenKreislaufEffectStat[] = [
     {
-      label: 'Fragen im Chat ohne Antwort',
-      before: input.chatBefore.toLocaleString('de-AT'),
-      after: input.chatAfter.toLocaleString('de-AT'),
-      change: percentChange(input.chatBefore, input.chatAfter),
+      label: 'Fragen im Chat dazu',
+      before: input.chatBefore,
+      after: input.chatAfter,
+      note: chatNote(input.chatBefore, input.chatAfter),
       good: input.chatAfter <= input.chatBefore,
     },
-    {
-      label: 'Klicks aus Google',
-      before: page.before.clicks.toLocaleString('de-AT'),
-      after: page.after.clicks.toLocaleString('de-AT'),
-      change: percentChange(page.before.clicks, page.after.clicks),
-      good: page.after.clicks >= page.before.clicks,
-    },
   ];
-  const beforePos = page.before.impressions > 0 ? page.before.position : null;
-  const afterPos = page.after.impressions > 0 ? page.after.position : null;
-  if (beforePos !== null || afterPos !== null) {
-    const diff = beforePos !== null && afterPos !== null ? round1(beforePos - afterPos) : null;
-    rows.push({
-      label: 'Position bei Google',
-      before: beforePos === null ? '–' : formatDecimal(beforePos),
-      after: afterPos === null ? '–' : formatDecimal(afterPos),
-      change: diff === null ? (afterPos !== null ? 'neu' : '–') : diff === 0 ? '±0' : `${diff > 0 ? '+' : '−'}${formatDecimal(Math.abs(diff))}`,
-      good: diff === null ? afterPos !== null : diff >= 0,
-    });
-  }
   let siteTrendPercent: number | null = null;
-  if (input.site) {
-    const otherBefore = Math.max(0, input.site.beforeClicks - page.before.clicks);
-    const otherAfter = Math.max(0, input.site.afterClicks - page.after.clicks);
-    if (otherBefore > 0) siteTrendPercent = Math.round(((otherAfter - otherBefore) / otherBefore) * 100);
+  if (input.google) {
+    const { before, after } = input.google;
+    stats.push({ label: 'Besucher von Google', before, after, note: visitorsNote(before, after), good: after >= before });
+    if (input.site) {
+      const otherBefore = Math.max(0, input.site.beforeClicks - before);
+      const otherAfter = Math.max(0, input.site.afterClicks - after);
+      if (otherBefore > 0) siteTrendPercent = Math.round(((otherAfter - otherBefore) / otherBefore) * 100);
+    }
   }
-  return { since: input.publishedAt.slice(0, 10), rows, siteTrendPercent };
+  return { since: input.implementedAt.slice(0, 10), stats, siteTrendPercent };
+}
+
+/** Einordnung des Website-Trends neben den Google-Besuchern des Themas */
+export function trendNote(effect: FragenKreislaufEffect): string | null {
+  const trend = effect.siteTrendPercent;
+  const visitors = effect.stats.find((stat) => stat.label === 'Besucher von Google');
+  if (trend === null || !visitors) return null;
+  const topicPercent = visitors.before > 0 ? ((visitors.after - visitors.before) / visitors.before) * 100 : visitors.after > 0 ? Infinity : 0;
+  if (topicPercent > trend + 10) return 'Ihr Thema hat stärker zugelegt als der Rest der Website.';
+  if (topicPercent < trend - 10) return 'Ihr Thema hat sich schwächer entwickelt als der Rest der Website.';
+  return 'Ähnlich wie der Rest der Website, also eher ein allgemeiner Trend.';
 }
 
 function quote(title: string) {
@@ -241,39 +259,29 @@ function quote(title: string) {
 
 /** Einordnung in festem Satzbau aus den angezeigten Themen */
 export function buildSummary(topics: FragenKreislaufTopic[]): string {
-  if (topics.length === 0) return 'In den letzten 30 Tagen gab es keine offenen Fragen an den Chatbot, zu denen eine neue Seite fehlt.';
+  const open = topics.filter((topic) => topic.stage === 'offen').sort((a, b) => topicScore(b) - topicScore(a));
   const sentences: string[] = [];
-  const open = topics
-    .filter((topic) => topic.stage === 'erkannt' && topic.potential !== 'kurz')
-    .sort((a, b) => topicScore(b) - topicScore(a));
   if (open.length === 1) {
-    sentences.push('Zu einem Thema fragen Besucher im Chat und suchen bei Google, ohne dass Ihre Website es gut beantwortet.');
-    sentences.push(`Eine Seite zu ${quote(open[0].title)} lohnt sich.`);
+    sentences.push(`Eine Frage Ihrer Kunden beantworten Website oder Angebot noch nicht: ${quote(open[0].title)}.`);
   } else if (open.length > 1) {
-    sentences.push(`Zu ${open.length} Themen fragen Besucher im Chat und suchen bei Google, ohne dass Ihre Website sie gut beantwortet.`);
-    sentences.push(`Am meisten bringt eine Seite zu ${quote(open[0].title)}.`);
-  } else if (topics.some((topic) => topic.stage === 'erkannt')) {
-    sentences.push('Die offenen Fragen aus dem Chat werden bei Google kaum gesucht oder Ihre Website beantwortet sie schon. Kurze Antworten für den Chatbot reichen.');
+    sentences.push(`${open.length} Fragen Ihrer Kunden beantworten Website oder Angebot noch nicht. Am wichtigsten: ${quote(open[0].title)}.`);
   }
-  const effects = topics.filter((topic) => topic.effect);
-  const chatWin = effects
-    .map((topic) => {
-      const row = topic.effect?.rows[0];
-      const before = row ? Number(row.before.replace(/\D/g, '')) : 0;
-      const after = row ? Number(row.after.replace(/\D/g, '')) : 0;
-      return { topic, before, after };
-    })
-    .filter((entry) => entry.before > 0 && entry.after < entry.before)
-    .sort((a, b) => (b.before - b.after) / b.before - (a.before - a.after) / a.before)[0];
-  if (chatWin) {
-    const pct = Math.round(((chatWin.before - chatWin.after) / chatWin.before) * 100);
-    sentences.push(`Die Seite zu ${quote(chatWin.topic.title)} wirkt: Die Frage kommt im Chat um ${pct} % seltener.`);
+  const win = topics
+    .map((topic) => ({ topic, chat: topic.effect?.stats[0] }))
+    .filter((entry) => entry.chat && entry.chat.before > 0 && entry.chat.after < entry.chat.before)
+    .sort((a, b) => (b.chat!.before - b.chat!.after) / b.chat!.before - (a.chat!.before - a.chat!.after) / a.chat!.before)[0];
+  if (win?.chat) {
+    sentences.push(
+      `Seit Sie ${quote(win.topic.title)} umgesetzt haben, kommt die Frage im Chat ${percent(win.chat.before, win.chat.after)} % seltener.`,
+    );
   }
-  const waiting = topics.filter((topic) => topic.draft).length;
-  if (waiting > 0) {
-    sentences.push(waiting === 1 ? 'Ein Entwurf wartet auf Ihre Freigabe.' : `${waiting} Entwürfe warten auf Ihre Freigabe.`);
+  if (sentences.length === 0) {
+    sentences.push(
+      topics.some((topic) => topic.stage === 'umgesetzt' || topic.stage === 'wirkung')
+        ? 'Alle offenen Fragen sind erledigt. Was Ihre Änderungen bewirken, misst DataPeak automatisch.'
+        : 'Gerade gibt es keine offenen Fragen.',
+    );
   }
-  if (sentences.length === 0) sentences.push('Alle Themen sind beauftragt oder online; die Wirkung misst DataPeak automatisch.');
   return sentences.join(' ');
 }
 
@@ -281,82 +289,49 @@ export interface StoredTopicView {
   id: string;
   title: string;
   keyword: string | null;
-  suggestedUrl: string | null;
   chatQuote: string | null;
   chatQuestions: string[];
   chatCount: number;
   queries: GscQueryRow[];
+  askKind: FragenKreislaufAskKind | null;
+  advice: string | null;
   storedStage: FragenKreislaufStoredStage;
   handedOverAt: string | null;
-  landingpage: { id: number; url: string; title: string; status: string; updatedAt: string } | null;
-  pageUrl: string | null;
-  publishedAt: string | null;
+  /** Tag von „Habe ich umgesetzt“ (Spalte published_at) */
+  implementedAt: string | null;
   effect: FragenKreislaufEffect | null;
 }
 
-/** Gespeichertes Thema → Anzeigeform des Widgets; null für ausgeblendete Themen */
-export function toTopic(row: StoredTopicView): FragenKreislaufTopic | null {
-  const stage = deriveStage({
-    storedStage: row.storedStage,
-    handedOverAt: row.handedOverAt,
-    landingpageId: row.landingpage?.id ?? null,
-    publishedAt: row.publishedAt,
-    hasEffect: Boolean(row.effect),
-  });
-  if (!stage) return null;
+/** Gespeichertes Thema → Anzeigeform des Widgets */
+export function toTopic(row: StoredTopicView): FragenKreislaufTopic {
+  const stage = deriveStage({ storedStage: row.storedStage, implementedAt: row.implementedAt, hasEffect: Boolean(row.effect) });
   const summary = summarizeQueries(row.queries);
-  const assessment = assessTopic(summary);
-  const pageUrl = row.pageUrl ?? row.landingpage?.url ?? null;
-  const draft =
-    stage === 'beauftragt' && row.landingpage && row.landingpage.status === 'In Prüfung'
-      ? { title: row.landingpage.title, since: row.landingpage.updatedAt.slice(0, 10) }
-      : undefined;
-  let page = assessment.page;
-  if (stage !== 'erkannt') {
-    page = pageUrl
-      ? { label: pathOf(pageUrl), state: 'neu' }
-      : { label: draft ? 'Entwurf liegt zur Freigabe bereit' : 'Ihre Betreuung schreibt die Seite', state: 'neu' };
-  }
+  const { category, advice } = recommend(summary, row.askKind, row.advice);
   const topic: FragenKreislaufTopic = {
     id: row.id,
     title: row.title,
     chatQuote: row.chatQuote ?? row.title,
     chatCount: row.chatCount,
-    page,
-    potential: assessment.potential,
+    googleSearches: summary.impressions,
+    category,
+    advice,
     stage,
-    landingpageId: row.landingpage?.id ?? null,
   };
-  if (assessment.kurzReason) topic.kurzReason = assessment.kurzReason;
-  if (summary.impressions > 0 && summary.topQuery && summary.position !== null) {
-    topic.google = { query: summary.topQuery, impressions: summary.impressions, position: summary.position };
+  const queries = [...new Set(row.queries.map((query) => query.query))].slice(0, 5);
+  if (row.chatQuestions.length > 1 || queries.length > 0) {
+    topic.examples = { chatQuestions: row.chatQuestions.slice(0, 5), queries };
   }
-  if (stage === 'erkannt' && assessment.potential !== 'kurz') {
-    topic.brief = {
-      keyword: row.keyword ?? summary.topQuery ?? row.title,
-      url: row.suggestedUrl ?? '',
-      chatQuestions: row.chatQuestions.slice(0, 5),
-      queries: [...new Set(row.queries.map((query) => query.query))].slice(0, 5),
-    };
-  }
-  if (stage === 'beauftragt' && row.handedOverAt) topic.handedOverAt = row.handedOverAt.slice(0, 10);
-  if (draft) topic.draft = draft;
-  if (stage === 'online' && row.publishedAt) {
-    topic.online = { since: row.publishedAt.slice(0, 10), firstResultsAt: firstResultsAt(row.publishedAt) };
+  if (row.handedOverAt && stage === 'offen') topic.handedOverAt = row.handedOverAt.slice(0, 10);
+  if (stage === 'umgesetzt' && row.implementedAt) {
+    topic.implemented = { since: row.implementedAt, firstResultsAt: firstResultsAt(row.implementedAt) };
   }
   if (row.effect) topic.effect = row.effect;
   return topic;
 }
 
-const STAGE_ORDER: Record<FragenKreislaufStage, number> = { erkannt: 0, beauftragt: 1, online: 2, wirkung: 3 };
+const STAGE_ORDER: Record<FragenKreislaufStage, number> = { offen: 0, umgesetzt: 1, wirkung: 2, ausgeblendet: 3 };
 
-/** Reihenfolge im Widget: Stufe, dann Rangfolge */
+/** Reihenfolge im Widget: Stand, dann Rangfolge */
 export function sortTopics(topics: FragenKreislaufTopic[]): FragenKreislaufTopic[] {
-  return [...topics].sort((a, b) => {
-    const stage = STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage];
-    if (stage !== 0) return stage;
-    const kurz = Number(a.potential === 'kurz') - Number(b.potential === 'kurz');
-    if (kurz !== 0) return kurz;
-    return topicScore(b) - topicScore(a);
-  });
+  return [...topics].sort((a, b) => STAGE_ORDER[a.stage] - STAGE_ORDER[b.stage] || topicScore(b) - topicScore(a));
 }

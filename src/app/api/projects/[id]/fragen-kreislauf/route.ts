@@ -1,6 +1,7 @@
-// /api/projects/[id]/fragen-kreislauf – Widget „Offene Fragen“ (Charlotte-Fragen × Search Console)
-// GET: Themen mit Stand; ein fälliger Abgleich läuft nach der Antwort im Hintergrund weiter.
-// POST: Thema übergeben, erledigt/wieder offen, Landingpage zuordnen und Veröffentlichung setzen (Admins).
+// /api/projects/[id]/fragen-kreislauf – Widget „Was Ihre Kunden wissen wollen“ (Charlotte-Fragen × Search Console)
+// GET: Themen mit Empfehlung und Stand; ein fälliger Abgleich läuft nach der Antwort im Hintergrund weiter.
+// POST: „Habe ich umgesetzt“ und zurücknehmen, „Nicht relevant“ und wieder anzeigen, an die Betreuung übergeben
+// (nur wenn dem Projekt eine Betreuung zugewiesen ist).
 // Nur mit Sitzung (keine Gastlinks): Die Themen enthalten Fragetexte von Website-Besuchern.
 // Ablauf und Löschregeln: src/lib/fragen-kreislauf/service.ts und repository.ts
 import { NextRequest, NextResponse, after } from 'next/server';
@@ -8,15 +9,16 @@ import { auth } from '@/lib/auth';
 import { canAccessProject } from '@/lib/project-access';
 import { logger } from '@/lib/logger';
 import { getFragenKreislauf } from '@/lib/fragen-kreislauf/service';
-import { toTopic } from '@/lib/fragen-kreislauf/logic';
+import { toTopic, todayInVienna } from '@/lib/fragen-kreislauf/logic';
 import {
   FragenKreislaufMigrationError,
-  linkLandingpage,
+  assignedCaretakerEmails,
   loadSiteUrl,
   loadTopics,
   markHandedOver,
+  reopenTopic,
   setDismissed,
-  setPublished,
+  setImplemented,
 } from '@/lib/fragen-kreislauf/repository';
 import { notifyHandover } from '@/lib/fragen-kreislauf/notify';
 import type { FragenKreislaufAction } from '@/lib/fragen-kreislauf/types';
@@ -26,7 +28,6 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 240;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const noStore = { 'Cache-Control': 'no-store' };
 
 async function authorize(context: { params: Promise<{ id: string }> }) {
@@ -61,20 +62,12 @@ function parseAction(body: unknown): FragenKreislaufAction | null {
   const topicId = typeof input.topicId === 'string' && UUID.test(input.topicId) ? input.topicId : null;
   if (!topicId) return null;
   switch (input.action) {
-    case 'handover':
+    case 'implemented':
+    case 'reopen':
     case 'dismiss':
     case 'restore':
+    case 'handover':
       return { action: input.action, topicId };
-    case 'link': {
-      const id = input.landingpageId;
-      if (id === null) return { action: 'link', topicId, landingpageId: null };
-      return Number.isInteger(id) && (id as number) > 0 ? { action: 'link', topicId, landingpageId: id as number } : null;
-    }
-    case 'publish': {
-      const date = input.publishedAt;
-      if (date === null) return { action: 'publish', topicId, publishedAt: null };
-      return typeof date === 'string' && DATE.test(date) && !Number.isNaN(Date.parse(date)) ? { action: 'publish', topicId, publishedAt: date } : null;
-    }
     default:
       return null;
   }
@@ -88,15 +81,15 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 
   const action = parseAction(await request.json().catch(() => null));
   if (!action) return NextResponse.json({ message: 'Ungültige Anfrage' }, { status: 400 });
-  if ((action.action === 'link' || action.action === 'publish') && !isAdmin) {
-    return NextResponse.json({ message: 'Nur für Admins' }, { status: 403 });
-  }
 
   try {
     let changed = false;
     let notified: number | undefined;
     switch (action.action) {
       case 'handover': {
+        if ((await assignedCaretakerEmails(projectId)).length === 0) {
+          return NextResponse.json({ message: 'Für dieses Projekt ist keine Betreuung eingetragen.' }, { status: 409 });
+        }
         changed = await markHandedOver(projectId, action.topicId, session.user.id);
         if (changed) {
           const [topics, site] = await Promise.all([loadTopics(projectId), loadSiteUrl(projectId)]);
@@ -113,18 +106,18 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
         }
         break;
       }
+      case 'implemented':
+        changed = await setImplemented(projectId, action.topicId, todayInVienna());
+        break;
+      case 'reopen':
+        changed = await reopenTopic(projectId, action.topicId);
+        break;
       case 'dismiss':
       case 'restore':
         changed = await setDismissed(projectId, action.topicId, action.action === 'dismiss');
         break;
-      case 'link':
-        changed = await linkLandingpage(projectId, action.topicId, action.landingpageId);
-        break;
-      case 'publish':
-        changed = await setPublished(projectId, action.topicId, action.publishedAt);
-        break;
     }
-    if (!changed) return NextResponse.json({ message: 'Thema nicht gefunden oder Stand passt nicht.' }, { status: 409 });
+    if (!changed) return NextResponse.json({ message: 'Das Thema hat sich gerade geändert. Bitte die Seite neu laden.' }, { status: 409 });
     return NextResponse.json({ ok: true, ...(notified !== undefined ? { notified } : {}) }, { headers: noStore });
   } catch (error) {
     if (error instanceof FragenKreislaufMigrationError) {

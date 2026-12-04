@@ -1,10 +1,18 @@
 // src/lib/fragen-kreislauf/notify.ts
 // E-Mail an die Betreuung, wenn ein Thema aus dem Fragen-Kreislauf übergeben wird.
-import { recipientsFor } from '@/lib/alerts/service';
+// Nur an die Betreuung, die dem Projekt zugewiesen ist; ohne sie bietet das Widget keine Übergabe an.
+import { assignedCaretakerEmails } from './repository';
 import { sendBrevoMail } from '@/lib/brevo-mail';
 import { reportBaseUrl } from '@/lib/monthly-report/service';
 import { logger } from '@/lib/logger';
-import type { FragenKreislaufTopic } from './types';
+import type { FragenKreislaufCategory, FragenKreislaufTopic } from './types';
+
+const CATEGORY_LABEL: Record<FragenKreislaufCategory, string> = {
+  angebot: 'Angebot prüfen',
+  website: 'Auf der Website ergänzen',
+  seite: 'Eigene Seite lohnt sich',
+  chatbot: 'Dem Chatbot beibringen',
+};
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -15,12 +23,11 @@ export function buildHandoverMail(input: { domain: string; projectUrl: string; t
   const lines: [string, string][] = [
     ['Thema', topic.title],
     ['Im Chat ohne Antwort', `${topic.chatCount}× in 30 Tagen`],
+    ['Google', topic.googleSearches > 0 ? `${topic.googleSearches.toLocaleString('de-AT')} Einblendungen in 28 Tagen` : 'kaum gesucht'],
+    ['Empfehlung', `${CATEGORY_LABEL[topic.category]}: ${topic.advice}`],
   ];
-  if (topic.google) lines.push(['Google', `${topic.google.impressions.toLocaleString('de-AT')} Einblendungen, Pos. ${topic.google.position.toLocaleString('de-AT')}`]);
-  if (topic.brief?.keyword) lines.push(['Haupt-Keyword', topic.brief.keyword]);
-  if (topic.brief?.url) lines.push(['Seite (Vorschlag)', topic.brief.url]);
-  const questions = topic.brief?.chatQuestions ?? [];
-  const queries = topic.brief?.queries ?? [];
+  const questions = topic.examples?.chatQuestions.length ? topic.examples.chatQuestions : [topic.chatQuote];
+  const queries = topic.examples?.queries ?? [];
   const subject = `Neues Thema für ${input.domain}: ${topic.title}`;
   const text = [
     `${input.handedOverBy} hat im Dashboard ein Thema an Sie übergeben.`,
@@ -30,7 +37,7 @@ export function buildHandoverMail(input: { domain: string; projectUrl: string; t
     queries.length ? `\nSuchanfragen bei Google:\n${queries.map((q) => `- ${q}`).join('\n')}` : '',
     '',
     `Dashboard: ${input.projectUrl}`,
-    'Wenn der Entwurf fertig ist, legen Sie ihn in der Landingpage-Freigabe an und ordnen ihn im Widget „Offene Fragen“ dem Thema zu.',
+    'Wenn es umgesetzt ist, klicken Sie im Widget „Was Ihre Kunden wissen wollen“ auf „Habe ich umgesetzt“. Dann misst DataPeak die Wirkung.',
   ].join('\n');
   const list = (title: string, items: string[]) =>
     items.length
@@ -44,7 +51,7 @@ export function buildHandoverMail(input: { domain: string; projectUrl: string; t
   ${list('Fragen aus dem Chat', questions)}
   ${list('Suchanfragen bei Google', queries)}
   <p style="margin:20px 0 8px"><a href="${escapeHtml(input.projectUrl)}" style="color:#0b57d0">Im Dashboard öffnen</a></p>
-  <p style="margin:0;color:#6e6e73;font-size:12px">Wenn der Entwurf fertig ist, legen Sie ihn in der Landingpage-Freigabe an und ordnen ihn im Widget „Offene Fragen“ dem Thema zu.</p>
+  <p style="margin:0;color:#6e6e73;font-size:12px">Wenn es umgesetzt ist, klicken Sie im Widget „Was Ihre Kunden wissen wollen“ auf „Habe ich umgesetzt“. Dann misst DataPeak die Wirkung.</p>
 </div>`;
   return { subject, text, html };
 }
@@ -52,7 +59,7 @@ export function buildHandoverMail(input: { domain: string; projectUrl: string; t
 /** Benachrichtigt die Betreuer; Fehler beim Versand brechen die Übergabe nicht ab. */
 export async function notifyHandover(input: { projectId: string; domain: string; topic: FragenKreislaufTopic; handedOverBy: string }) {
   try {
-    const recipients = await recipientsFor(input.projectId);
+    const recipients = await assignedCaretakerEmails(input.projectId);
     const mail = buildHandoverMail({ ...input, projectUrl: `${reportBaseUrl()}/projekt/${input.projectId}#section-fragen-kreislauf` });
     await Promise.all(recipients.map((email) => sendBrevoMail(email, mail)));
     return recipients.length;
