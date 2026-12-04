@@ -2,7 +2,7 @@
 // Fiktiver Fragen-Kreislauf der öffentlichen Demo: offene Chat-Fragen aus Charlotte,
 // abgeglichen mit Suchanfragen aus der Search Console, bis zur Wirkung der neuen Seite.
 // Die Chat-Fragen passen zu den Beispielfragen in demo-charlotte.ts.
-import type { FragenKreislaufData } from '@/lib/charlotte/types';
+import type { FragenKreislaufData } from '@/lib/fragen-kreislauf/types';
 import { DEMO_DAYS, DEMO_START } from './demo-extras';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -97,7 +97,7 @@ export const DEMO_FRAGEN_KREISLAUF: FragenKreislaufData = {
       page: { label: '/en/', state: 'neu' },
       potential: 'mittel',
       stage: 'online',
-      online: { since: daysBeforeEnd(10), indexedSince: daysBeforeEnd(7), firstResultsAt: daysBeforeEnd(-4) },
+      online: { since: daysBeforeEnd(10), firstResultsAt: daysBeforeEnd(-4) },
     },
     {
       id: 'scheidung',
@@ -112,10 +112,9 @@ export const DEMO_FRAGEN_KREISLAUF: FragenKreislaufData = {
         since: daysBeforeEnd(75),
         siteTrendPercent: -3,
         rows: [
-          { label: 'Fragen im Chat ohne Antwort', before: '11', after: '4', change: '−64 %' },
-          { label: 'Klicks aus Google', before: '0', after: '38', change: 'neu' },
-          { label: 'Position bei Google', before: '26', after: '6,4', change: '+19,6' },
-          { label: 'Anfragen über die Seite', before: '–', after: '5', change: 'neu' },
+          { label: 'Fragen im Chat ohne Antwort', before: '11', after: '4', change: '−64 %', good: true },
+          { label: 'Klicks aus Google', before: '0', after: '38', change: 'neu', good: true },
+          { label: 'Position bei Google', before: '26', after: '6,4', change: '+19,6', good: true },
         ],
       },
     },
