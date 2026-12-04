@@ -1,8 +1,46 @@
 // src/app/admin/edit/[id]/sections/LocalSeoSection.tsx
 'use client';
 
+import { useState } from 'react';
 import type { ProjectLocation } from '@/types';
 import { listToCsv, csvToList } from './edit-user-form-helpers';
+
+interface CsvInputProps {
+  value?: string[];
+  onChange: (items: string[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+}
+
+// Behält den getippten Text (inkl. Komma am Ende), damit man den nächsten
+// Eintrag schreiben kann. Gespeichert wird weiterhin die bereinigte Liste.
+function CsvInput({ value, onChange, placeholder, disabled }: CsvInputProps) {
+  const [draft, setDraft] = useState(() => listToCsv(value));
+  const [lastValue, setLastValue] = useState(value);
+
+  // Liste wurde von außen geändert (z. B. Standort entfernt): Text neu setzen
+  if (value !== lastValue) {
+    setLastValue(value);
+    if (listToCsv(csvToList(draft)) !== listToCsv(value)) {
+      setDraft(listToCsv(value));
+    }
+  }
+
+  return (
+    <input
+      type="text"
+      value={draft}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        onChange(csvToList(event.target.value));
+      }}
+      onBlur={() => setDraft(listToCsv(csvToList(draft)))}
+      placeholder={placeholder}
+      className="dp-field mt-1"
+      disabled={disabled}
+    />
+  );
+}
 
 interface LocalSeoSectionProps {
   projectLocations: ProjectLocation[];
@@ -171,23 +209,19 @@ export default function LocalSeoSection({
                 </div>
                 <div className="sm:col-span-2">
                   <label className="dp-label text-13">Landingpages (kommagetrennt)</label>
-                  <input
-                    type="text"
-                    value={listToCsv(location.landingPages)}
-                    onChange={(event) => updateProjectLocation(index, 'landingPages', csvToList(event.target.value))}
+                  <CsvInput
+                    value={location.landingPages}
+                    onChange={(items) => updateProjectLocation(index, 'landingPages', items)}
                     placeholder="/rechtsanwalt-wien/, /standort-wien/"
-                    className="dp-field mt-1"
                     disabled={isSubmitting}
                   />
                 </div>
                 <div className="sm:col-span-2">
                   <label className="dp-label text-13">Keywords/Aliase (kommagetrennt)</label>
-                  <input
-                    type="text"
-                    value={listToCsv(location.keywords)}
-                    onChange={(event) => updateProjectLocation(index, 'keywords', csvToList(event.target.value))}
+                  <CsvInput
+                    value={location.keywords}
+                    onChange={(items) => updateProjectLocation(index, 'keywords', items)}
                     placeholder="wien, 1010, innere stadt, rechtsanwalt wien"
-                    className="dp-field mt-1"
                     disabled={isSubmitting}
                   />
                 </div>
