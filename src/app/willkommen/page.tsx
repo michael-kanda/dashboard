@@ -20,9 +20,9 @@ import {
   ListCheck,
   Search,
   Stars,
-  ChatDotsFill,
 } from 'react-bootstrap-icons';
 import AccessRequestButton from '@/components/marketing/AccessRequestButton';
+import CharlotteMark from '@/components/marketing/CharlotteMark';
 import ClosingCta from '@/components/marketing/ClosingCta';
 import DashboardTour from '@/components/marketing/DashboardTour';
 import DataMaxChatPreview from '@/components/marketing/DataMaxChatPreview';
@@ -61,6 +61,12 @@ export const metadata: Metadata = {
 
 const CONTACT_MAIL = 'michael@datapeak.at';
 
+// Beispielfragen für die Charlotte-Karte (erfunden, passend zur Demo-Kanzlei)
+const CHARLOTTE_QUESTIONS = [
+  { question: 'Was kostet ein Erstgespräch?', count: 23, open: false },
+  { question: 'Übernehmen Sie auch Fälle in Graz?', count: 14, open: true },
+  { question: 'Wie schnell bekomme ich einen Termin?', count: 9, open: false },
+];
 const SOURCES = ['Search Console', 'Analytics 4', 'Google Ads', 'Unternehmensprofile', 'Charlotte (optional)'];
 
 const PILLARS = [
@@ -420,16 +426,38 @@ export default async function LandingPage() {
             </p>
           </div>
 
-          <div className="dp-reveal mt-4 flex gap-4 rounded-container border border-border bg-surface p-5">
-            <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px] bg-accent-tint text-accent">
-              <ChatDotsFill size={16} aria-hidden="true" />
-            </span>
-            <p className="text-15 leading-[1.6]">
-              <span className="font-semibold text-heading">Optional: Fragen an Ihren Chatbot.</span>{' '}
-              Läuft auf Ihrer Website der KI-Chatbot{' '}
-              <a href="https://fragcharlotte.at" target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">Charlotte</a>,
-              zeigt DataPeak auf Wunsch auch, was Besucher fragen und welche Fragen offen blieben. Beide Produkte funktionieren auch einzeln.
-            </p>
+          <div className="dp-reveal mt-4 grid gap-6 rounded-container border border-border bg-surface p-6 md:grid-cols-[1fr_1.1fr] md:items-center">
+            <div>
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[12px] bg-accent-tint">
+                  <CharlotteMark className="h-6 w-6" />
+                </span>
+                <p className="text-12 font-semibold uppercase tracking-[0.12em] text-accent">Optional · Charlotte</p>
+              </div>
+              <h3 className="mt-3 text-18 font-semibold tracking-[-0.015em] text-heading">Fragen an Ihren Chatbot, direkt im Dashboard.</h3>
+              <p className="mt-2 text-15 leading-[1.6]">
+                Läuft auf Ihrer Website der KI-Chatbot{' '}
+                <a href="https://fragcharlotte.at" target="_blank" rel="noopener noreferrer" className="dp-underline font-medium text-accent focus-visible:outline-none">Charlotte</a>,
+                zeigt DataPeak, was Besucher fragen und welche Fragen offen blieben. Beide Produkte funktionieren auch einzeln.
+              </p>
+            </div>
+            <div className="rounded-[12px] border border-border-subtle bg-section-alt p-4" aria-hidden="true">
+              <div className="flex items-center justify-between text-12 text-muted">
+                <span className="font-semibold text-heading">Fragen an Charlotte</span>
+                <span>Beispiel · letzte 30 Tage</span>
+              </div>
+              <ul className="mt-3 space-y-2">
+                {CHARLOTTE_QUESTIONS.map(({ question, count, open }) => (
+                  <li key={question} className="flex items-center gap-3 rounded-[8px] bg-surface px-3 py-2 text-13">
+                    <span className="flex-1 text-heading">{question}</span>
+                    {open && (
+                      <span className="rounded-full bg-[#F4A261]/15 px-2 py-0.5 text-11 font-semibold text-[#C2672A] dark:text-[#F4A261]">offen</span>
+                    )}
+                    <span className="w-6 text-right font-semibold tabular-nums text-body">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </section>
