@@ -86,3 +86,11 @@ export const CharlotteWidget = dynamic(
     loading: () => <WidgetLoading label="Charlotte" />,
   },
 );
+
+export const FragenKreislaufWidget = dynamic(
+  () => import('@/components/FragenKreislaufWidget'),
+  {
+    ssr: false,
+    loading: () => <WidgetLoading label="Offene Fragen" />,
+  },
+);

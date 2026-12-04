@@ -4,6 +4,7 @@
 // Deterministisch: Wochentag und Tagesindex bestimmen die Werte, keine Zufallszahlen.
 import type { CharlotteDashboardData, CharlotteQuestions } from '@/lib/charlotte/types';
 import { DEMO_DAYS, DEMO_START } from './demo-extras';
+import { DEMO_FRAGEN_KREISLAUF } from './demo-fragen-kreislauf';
 
 const DAY = 24 * 60 * 60 * 1000;
 const DEMO_END = DEMO_START + (DEMO_DAYS - 1) * DAY;
@@ -73,5 +74,6 @@ export function buildDemoCharlotte(days: number): CharlotteDashboardData {
     daily,
     fetchedAt: `${isoDate(DEMO_END + DAY)}T06:00:00.000Z`,
     demoQuestions: DEMO_QUESTIONS,
+    demoFragenKreislauf: DEMO_FRAGEN_KREISLAUF,
   };
 }

@@ -199,6 +199,7 @@ export default function ProjectDashboard({
           isLoading={isLoading}
           dateRange={dateRange}
           projectId={projectId}
+          isDemo={isDemo}
         />
 
         {model.canShow('dataInfo') && (
