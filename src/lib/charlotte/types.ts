@@ -47,6 +47,44 @@ export interface CharlotteDashboardData {
   fetchedAt: string;
   /** Nur Demo-Daten: Beispielfragen direkt im Snapshot (echte Fragetexte nie). */
   demoQuestions?: CharlotteQuestions;
+  /** Nur Demo-Daten: Fragen-Kreislauf (Chat-Fragen × Search Console → neue Seite → Wirkung). */
+  demoFragenKreislauf?: FragenKreislaufData;
+}
+
+/** Stand eines Themas im Fragen-Kreislauf */
+export type FragenKreislaufStage = 'erkannt' | 'beauftragt' | 'online' | 'wirkung';
+
+export interface FragenKreislaufTopic {
+  id: string;
+  title: string;
+  /** Häufigste Formulierung im Chat, wörtlich */
+  chatQuote: string;
+  /** So oft in den letzten 30 Tagen ohne Antwort gefragt */
+  chatCount: number;
+  google?: { query: string; impressions: number; position: number };
+  page: { label: string; state: 'keine' | 'teilweise' | 'neu' | 'unnoetig' };
+  potential: 'hoch' | 'mittel' | 'kurz';
+  stage: FragenKreislaufStage;
+  /** Vorschlag für die neue Seite (nur bei Stufe „erkannt“ mit Suchvolumen) */
+  brief?: { keyword: string; url: string; chatQuestions: string[]; queries: string[] };
+  /** Stufe „beauftragt“: Titel des Entwurfs und seit wann er auf die Freigabe wartet */
+  draft?: { title: string; since: string };
+  /** Stufe „online“: Veröffentlichung, Indexierung und ab wann es erste Werte gibt */
+  online?: { since: string; indexedSince?: string; firstResultsAt: string };
+  /** Stufe „wirkung“: je 30 Tage vor und nach der Veröffentlichung */
+  effect?: {
+    since: string;
+    rows: { label: string; before: string; after: string; change: string }[];
+    /** Veränderung der übrigen Seiten im selben Zeitraum, in Prozent */
+    siteTrendPercent: number;
+  };
+}
+
+export interface FragenKreislaufData {
+  days: number;
+  /** Einordnung in Klartext (im Echtbetrieb von DataMax) */
+  summary: string;
+  topics: FragenKreislaufTopic[];
 }
 
 export interface CharlotteQuestionGroup {

@@ -5,13 +5,14 @@ import type { ProjectDashboardViewModel } from './view-model';
 import GoogleAdsWidget from '@/components/GoogleAdsWidget';
 import SemrushTopKeywords from '@/components/SemrushTopKeywords';
 import SemrushTopKeywords02 from '@/components/SemrushTopKeywords02';
-import { CharlotteWidget, TableauPieChart } from './dynamic-widgets';
+import { CharlotteWidget, FragenKreislaufWidget, TableauPieChart } from './dynamic-widgets';
 
 interface DashboardAcquisitionWidgetsProps {
   model: ProjectDashboardViewModel;
   isLoading: boolean;
   dateRange: DateRangeOption;
   projectId?: string;
+  isDemo?: boolean;
 }
 
 export default function DashboardAcquisitionWidgets({
@@ -19,6 +20,7 @@ export default function DashboardAcquisitionWidgets({
   isLoading,
   dateRange,
   projectId,
+  isDemo = false,
 }: DashboardAcquisitionWidgetsProps) {
   const { trafficBreakdowns, trafficBreakdownCount } = model.render;
   const ga4 = model.modules.ga4.data;
@@ -87,6 +89,13 @@ export default function DashboardAcquisitionWidgets({
             isAdmin={model.isAdmin}
             reportingPeriod={model.reportingPeriod}
           />
+        </div>
+      )}
+
+      {/* Fragen-Kreislauf: vorerst nur mit Demodaten (Fragetexte gibt es nur für Kunden, nicht im Gastlink) */}
+      {model.render.charlotte && model.render.charlotteQuestions && model.charlotte?.status === 'available' && model.charlotte.demoFragenKreislauf && (
+        <div id="section-fragen-kreislauf" className="mt-8 scroll-mt-20">
+          <FragenKreislaufWidget data={model.charlotte.demoFragenKreislauf} isDemo={isDemo} />
         </div>
       )}
 
