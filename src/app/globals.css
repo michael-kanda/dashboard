@@ -238,7 +238,9 @@
     background: linear-gradient(var(--dp-accent), var(--dp-accent)) 100% 100% / 0 2px no-repeat;
     transition: background-size 0.32s cubic-bezier(0.3, 0.7, 0.2, 1), color 0.15s;
   }
-  .dp-underline:is(:hover, :focus-visible, [aria-current="true"]) {
+  /* .dp-underline-host: Link mit Symbol, die Linie sitzt nur unter dem Text darin */
+  .dp-underline:is(:hover, :focus-visible, [aria-current="true"]),
+  .dp-underline-host:is(:hover, :focus-visible) .dp-underline {
     background-position: 0 100%;
     background-size: 100% 2px;
   }
