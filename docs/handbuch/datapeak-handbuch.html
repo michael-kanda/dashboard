@@ -36,7 +36,7 @@
   <h2>Inhalt<span class="dot">.</span></h2>
   <ol class="toc">
     <li><span class="n">1</span><span class="tt"><b>So arbeitet DataPeak</b><small>Was DataPeak kann und was bewusst nicht</small></span><span class="pg">3</span></li>
-    <li><span class="n">2</span><span class="tt"><b>Anmelden</b><small>Zugang, Zwei-Faktor-Code, Abmeldung</small></span><span class="pg">4</span></li>
+    <li><span class="n">2</span><span class="tt"><b>Anmelden</b><small>Zugang, Passkey, Zwei-Faktor-Code, Abmeldung</small></span><span class="pg">4</span></li>
     <li><span class="n">3</span><span class="tt"><b>Das Dashboard im Überblick</b><small>Wo Sie was finden</small></span><span class="pg">5</span></li>
     <li><span class="n">4</span><span class="tt"><b>Zeitraum und Aktualität</b><small>Wie frisch die Zahlen sind und womit verglichen wird</small></span><span class="pg">6</span></li>
     <li><span class="n">5</span><span class="tt"><b>Kennzahlen und Verlauf</b><small>Was die Zahlen bedeuten, Wetter und Feiertage</small></span><span class="pg">7</span></li>
@@ -140,8 +140,11 @@
   <ol class="steps">
     <li>In der Seitenleiste auf <span class="kbd">Zwei-Faktor-Anmeldung</span> und dann <span class="kbd">Jetzt einrichten</span> klicken.</li>
     <li>Den QR-Code mit einer Authenticator-App scannen, z. B. Google Authenticator, Microsoft Authenticator oder 1Password.</li>
-    <li>Den angezeigten Code eingeben und <span class="kbd">Aktivieren</span>. Danach erhalten Sie acht Wiederherstellungscodes. Mit <span class="kbd">Codes herunterladen</span> speichern und gut aufbewahren: Jeder Code funktioniert einmal, falls Sie Ihr Handy nicht zur Hand haben.</li>
+    <li>Den Code eingeben, <span class="kbd">Aktivieren</span> klicken und die acht Wiederherstellungscodes mit <span class="kbd">Codes herunterladen</span> sichern. Jeder funktioniert einmal, falls das Handy fehlt.</li>
   </ol>
+
+  <h3>Passkey: ohne Passwort und Code</h3>
+  <p>Seitenleiste → <span class="kbd">Passkeys</span> → <span class="kbd">Passkey einrichten</span>, mit Fingerabdruck, Gesicht oder PIN bestätigen. Danach genügt <span class="kbd">Mit Passkey anmelden</span>.</p>
 
   <div class="box honest">
     <div class="lbl">Gut zu wissen</div>
@@ -656,7 +659,7 @@
     <div>
       <h3>Was DataPeak speichert</h3>
       <ul class="dots">
-        <li>Ihr Konto: E-Mail-Adresse, Passwort (nur verschlüsselt als Prüfwert), Rolle und, falls aktiv, den Zwei-Faktor-Schlüssel verschlüsselt.</li>
+        <li>Ihr Konto: E-Mail-Adresse, Passwort (nur als Prüfwert), Rolle, falls aktiv den Zwei-Faktor-Schlüssel verschlüsselt und von Passkeys nur den öffentlichen Teil.</li>
         <li>Die Einstellungen Ihres Projekts, z. B. welche Search-Console- und Analytics-Konten gelesen werden.</li>
         <li>Die abgerufenen Zahlen (Summen wie Klicks, Besuche, Suchbegriffe, Seiten), damit das Dashboard schnell öffnet.</li>
         <li>KI-Analysen und gruppierte Fragen, damit sie nicht neu erstellt werden müssen.</li>
@@ -732,7 +735,8 @@
     <tr><td>Ein Bereich zeigt keine Daten oder einen Fehler.</td><td>Meist fehlt der Zugriff auf ein Google-Konto, etwa nach einem Wechsel der Agentur oder neuen Berechtigungen. Schreiben Sie uns, wir prüfen die Verbindung.</td></tr>
     <tr><td>Ein Bereich aus dem Handbuch fehlt bei mir.</td><td>Nicht jeder Bereich ist in jedem Projekt eingeschaltet, Google Ads, Fragen-Radar und Fragen an den Chatbot zum Beispiel nur auf Wunsch. Sagen Sie uns, was Sie sehen möchten.</td></tr>
     <tr><td>Ich habe mein Passwort vergessen.</td><td>Auf der Anmeldeseite „Passwort vergessen?“ anklicken und die E-Mail-Adresse eingeben. Der Link gilt 60 Minuten. Keine E-Mail erhalten? Spam-Ordner prüfen oder uns schreiben.</td></tr>
-    <tr><td>Handy mit dem Zwei-Faktor-Code verloren.</td><td>Mit einem der acht Wiederherstellungscodes anmelden. Sind auch die weg, setzen wir die Zwei-Faktor-Anmeldung zurück.</td></tr>
+    <tr><td>Handy mit dem Zwei-Faktor-Code verloren.</td><td>Mit einem der acht Wiederherstellungscodes anmelden. Sind auch die weg, setzen wir die Zwei-Faktor-Anmeldung zurück, dabei entfernen wir auch Ihre Passkeys.</td></tr>
+    <tr><td>Ein Gerät mit Passkey ist weg.</td><td>Mit Passwort oder einem anderen Gerät anmelden und unter <span class="kbd">Passkeys</span> das verlorene Gerät entfernen.</td></tr>
     <tr><td>DataMax antwortet nicht mehr.</td><td>Vermutlich ist das Tageslimit erreicht („Tageslimit erreicht“). Ab Mitternacht geht es weiter.</td></tr>
     <tr><td>Kann ich das Dashboard am Handy nutzen?</td><td>Ja, auf Handy, Tablet und Computer, hell, dunkel oder automatisch wie Ihr Gerät (Schalter „Darstellung“ in der Seitenleiste).</td></tr>
     <tr><td>Kann ich DataPeak jemandem zeigen, der keinen Zugang hat?</td><td>Mit einem Gastlink für 24 Stunden (Kapitel 13) oder mit der öffentlichen Demo unter app.datapeak.at/demo-anwalt. Die Demo zeigt eine erfundene Kanzlei mit Beispieldaten, auch das Fragen-Radar. DataMax lässt sich dort mit bis zu fünf Fragen ausprobieren.</td></tr>
@@ -743,7 +747,7 @@
     Schreiben Sie an <b>michael@datapeak.at</b> oder rufen Sie an unter <b>+43 664 94 60 890</b>. Am schnellsten geht es mit dem Namen Ihrer Website und einem Bildschirmfoto.
   </div>
 
-  <p class="small" style="position:absolute;left:18mm;right:18mm;bottom:16mm">DataPeak · datapeak.at · Dashboard: app.datapeak.at · Stand November 2026. Funktionen können sich weiterentwickeln. Die aktuelle Fassung finden Sie im Dashboard unter „Handbuch (PDF)“ und unter www.datapeak.at/downloads/datapeak-handbuch.pdf.</p>
+  <p class="small" style="position:absolute;left:18mm;right:18mm;bottom:16mm">DataPeak · datapeak.at · Dashboard: app.datapeak.at · Stand Dezember 2026. Funktionen können sich weiterentwickeln. Die aktuelle Fassung finden Sie im Dashboard unter „Handbuch (PDF)“ und unter www.datapeak.at/downloads/datapeak-handbuch.pdf.</p>
   <div class="pfoot"><span>DataPeak · Handbuch</span><span>19</span></div>
 </section>
 
