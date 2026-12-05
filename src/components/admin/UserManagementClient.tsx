@@ -154,7 +154,7 @@ export default function UserManagementClient({ initialUsers, sessionUser }: Prop
 
   // Superadmin: Zwei-Faktor-Anmeldung zurücksetzen (z. B. verlorenes Handy)
   const handleTwoFactorReset = async (userId: string, email: string) => {
-    if (!window.confirm(`Zwei-Faktor-Anmeldung von ${email} zurücksetzen? Die Person muss sie danach neu einrichten.`)) return;
+    if (!window.confirm(`Zwei-Faktor-Anmeldung von ${email} zurücksetzen? Auch alle Passkeys des Kontos werden entfernt. Die Person muss beides danach neu einrichten.`)) return;
     try {
       const response = await fetch(`/api/users/${userId}/two-factor-reset`, { method: 'POST' });
       const result = await response.json().catch(() => ({}));
