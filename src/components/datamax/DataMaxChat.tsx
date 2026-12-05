@@ -31,6 +31,67 @@ const FONT_SIZES = [
 const DEFAULT_FONT_INDEX = 1; // text-sm
 
 // ============================================================================
+// Handy: Chat an den sichtbaren Bereich binden
+// ============================================================================
+
+/** Gleiche Grenze wie Tailwinds `sm` (640px): darunter gilt die Handy-Darstellung. */
+const MOBILE_QUERY = '(max-width: 639px)';
+
+interface ViewportBox {
+  top: number;
+  height: number;
+}
+
+/**
+ * Liefert auf dem Handy Lage und Höhe des sichtbaren Bereichs (visualViewport).
+ * Geht die Tastatur auf, wird dieser Bereich kleiner, der Layout-Viewport aber
+ * nicht. Ein Panel mit `bottom`/`100vh` ragt dann oben aus dem Bild. Mit diesen
+ * Werten sitzt die Kopfzeile oben im sichtbaren Bereich und das Eingabefeld
+ * direkt über der Tastatur. Auf größeren Bildschirmen: null (Desktop unverändert).
+ */
+function useMobileViewportBox(active: boolean): ViewportBox | null {
+  const [box, setBox] = useState<ViewportBox | null>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const mq = window.matchMedia(MOBILE_QUERY);
+    const vv = window.visualViewport;
+    let frame = 0;
+
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (!mq.matches) {
+          setBox(null);
+          return;
+        }
+        setBox(vv
+          ? { top: vv.offsetTop, height: vv.height }
+          : { top: 0, height: window.innerHeight });
+      });
+    };
+
+    update();
+    vv?.addEventListener('resize', update);
+    vv?.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    mq.addEventListener('change', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      vv?.removeEventListener('resize', update);
+      vv?.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+      mq.removeEventListener('change', update);
+    };
+  }, [active]);
+
+  return active ? box : null;
+}
+
+/** Abstand des Panels zum Rand auf dem Handy (außer im Vollbild). */
+const MOBILE_GAP = 8;
+
+// ============================================================================
 // Component
 // ============================================================================
 
@@ -74,6 +135,26 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
   });
 
   const fontSizeClass = FONT_SIZES[fontSizeIndex].class;
+  // iOS zoomt in Eingabefelder unter 16px hinein; auf dem Handy daher mindestens text-base.
+  const inputMobileFontClass = fontSizeIndex < 2 ? 'max-sm:text-base' : '';
+
+  const mobileBox = useMobileViewportBox(isOpen);
+  const mobileGap = isFullscreen ? 0 : MOBILE_GAP;
+  // Nur auf dem Handy gesetzt; überschreibt dort Position und Höhe aus den Klassen.
+  const mobilePanelStyle: React.CSSProperties | undefined = mobileBox
+    ? {
+        top: mobileBox.top + mobileGap,
+        bottom: 'auto',
+        left: mobileGap,
+        right: mobileGap,
+        width: 'auto',
+        maxWidth: 'none',
+        height: Math.max(mobileBox.height - 2 * mobileGap, 0),
+        maxHeight: 'none',
+        // Die Tastatur schiebt sich selbst ein; eine eigene Animation hinkt hinterher.
+        transitionProperty: 'none',
+      }
+    : undefined;
   // Tageslimit: ohne Angabe (Superadmin) unbegrenzt.
   const limitReached = usage?.remaining === 0;
 
@@ -94,9 +175,10 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
     }
   }, [isOpen, messages.length, loadSuggestedQuestions]);
 
-  // Focus auf Input beim Öffnen
+  // Focus auf Input beim Öffnen – nur mit Maus/Trackpad. Auf dem Touchscreen
+  // würde sonst sofort die Tastatur aufgehen und die Vorschläge verdecken.
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && window.matchMedia('(pointer: fine)').matches) {
       setTimeout(() => inputRef.current?.focus(), 100);
     }
   }, [isOpen]);
@@ -167,6 +249,7 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            style={mobilePanelStyle}
             className={`
               fixed z-50
               dashboard-widget-surface shadow-2xl
@@ -257,7 +340,7 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
 
             {/* Messages Area */}
             <div className={`
-              flex-1 overflow-y-auto p-4 space-y-4 bg-surface-secondary
+              flex-1 min-h-0 overflow-y-auto max-sm:overscroll-contain p-4 space-y-4 bg-surface-secondary
               ${isFullscreen ? 'max-w-4xl mx-auto w-full' : ''}
             `}>
               {messages.length === 0 && historyLoading ? (
@@ -300,7 +383,7 @@ export function DataMaxChat({ projectId, dateRange = '30d', comparisonMode = 'vo
                   className={`
                     flex-1 px-4 py-2.5
                     bg-surface-secondary border border-border-subtle rounded-md
-                    ${fontSizeClass} text-heading
+                    ${fontSizeClass} ${inputMobileFontClass} text-heading
                     placeholder:text-placeholder
                     focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/15
                     disabled:opacity-50
