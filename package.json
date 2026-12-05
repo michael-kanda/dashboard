@@ -20,6 +20,8 @@
     "@radix-ui/react-slot": "^1.2.3",
     "@react-pdf/renderer": "^4.3.1",
     "@sentry/nextjs": "^10.78.0",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "@vercel/analytics": "2.0.1",
     "@vercel/postgres": "^0.10.0",
     "ai": "^7.0.184",
@@ -64,5 +66,11 @@
   },
   "engines": {
     "node": ">=22"
+  },
+  "overrides": {
+    "next-auth": {
+      "@simplewebauthn/browser": "$@simplewebauthn/browser",
+      "@simplewebauthn/server": "$@simplewebauthn/server"
+    }
   }
 }

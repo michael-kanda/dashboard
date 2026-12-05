@@ -78,6 +78,9 @@ const publicRoutes = new Set([
   'src/app/api/password/reset/route.ts',
   // Abmelden vom Monatsbericht: nur mit gültiger HMAC-Signatur aus der E-Mail (src/lib/monthly-report/token.ts).
   'src/app/api/monatsbericht/abmelden/route.ts',
+  // Optionen für die Anmeldung mit Passkey: gibt nur eine Einmal-Challenge aus (5 Minuten),
+  // höchstens 500 offen (src/lib/passkeys/repository.ts). Geprüft wird beim Login in src/lib/auth.ts.
+  'src/app/api/passkey/login-options/route.ts',
 ]);
 const authPattern = /\bauth\(\)|\bgetServerSession\(|\brequireContentStudioProject\(|\bCRON_SECRET\b/;
 

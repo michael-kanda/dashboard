@@ -5,10 +5,13 @@ import { getSession, signIn } from 'next-auth/react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { Eye, EyeSlash, Lock } from 'react-bootstrap-icons';
+import { startAuthentication } from '@simplewebauthn/browser';
+import { Eye, EyeSlash, Fingerprint, Lock } from 'react-bootstrap-icons';
 import ThemeSwitch from '@/components/ThemeSwitch';
 import { CodeInput } from '@/components/ui/CodeInput';
 import { Spinner } from '@/components/ui/Spinner';
+import { passkeyErrorMessage } from '@/lib/passkeys/client-messages';
+import { usePasskeySupport } from '@/lib/passkeys/use-passkey-support';
 
 interface LoginFormProps {
   callbackUrl?: string;
@@ -28,6 +31,8 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState('');
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  // Passkey-Button nur, wenn der Browser Passkeys kann (erst nach dem Laden bekannt).
+  const passkeySupported = usePasskeySupport();
 
   const switchCodeType = () => {
     setUseRecoveryCode((current) => !current);
@@ -81,14 +86,49 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
           ? 'Der Code stimmt nicht oder wurde schon benutzt.'
           : 'E-Mail oder Passwort ist falsch.');
     } else {
-      const session = await getSession();
-      setSuccessAnsprache(session?.user?.ansprache?.trim() || '');
-      setIsSuccess(true);
+      await showSuccess();
+    }
+  };
 
-      setTimeout(() => {
-        router.push(callbackUrl);
-        router.refresh();
-      }, 3000);
+  const showSuccess = async () => {
+    const session = await getSession();
+    setSuccessAnsprache(session?.user?.ansprache?.trim() || '');
+    setIsSuccess(true);
+
+    setTimeout(() => {
+      router.push(callbackUrl);
+      router.refresh();
+    }, 3000);
+  };
+
+  // Anmeldung mit Passkey: ersetzt Passwort und Code, eine E-Mail braucht es nicht.
+  const loginWithPasskey = async () => {
+    if (isLoading) return;
+    setError('');
+    setIsLoading(true);
+    try {
+      const optionsResponse = await fetch('/api/passkey/login-options', { method: 'POST', cache: 'no-store' });
+      const optionsJSON = await optionsResponse.json().catch(() => ({}));
+      if (!optionsResponse.ok) throw new Error(optionsJSON.message || 'Die Anmeldung mit Passkey ist gerade nicht möglich.');
+      const assertion = await startAuthentication({ optionsJSON });
+      const result = await signIn('passkey', {
+        redirect: false,
+        callbackUrl,
+        response: JSON.stringify(assertion),
+      });
+      if (result?.error) {
+        setIsLoading(false);
+        setError(result.code === 'locked'
+          ? 'Zu viele Fehlversuche. Bitte in 15 Minuten erneut versuchen.'
+          : result.code === 'passkey_unavailable'
+            ? 'Die Anmeldung mit Passkey ist noch nicht freigeschaltet.'
+            : 'Dieser Passkey ist nicht (mehr) gültig. Bitte mit Passwort anmelden.');
+        return;
+      }
+      await showSuccess();
+    } catch (err) {
+      setIsLoading(false);
+      setError(passkeyErrorMessage(err, 'login'));
     }
   };
 
@@ -218,6 +258,24 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
                 {isLoading && <Spinner size={14} className="" />}
                 {isLoading ? 'Prüfe Daten …' : 'Anmelden'}
               </button>
+              {passkeySupported && !needsCode && (
+                <>
+                  <div className="flex items-center gap-3 text-13 text-muted" aria-hidden="true">
+                    <span className="h-px flex-1 bg-border-subtle" />
+                    oder
+                    <span className="h-px flex-1 bg-border-subtle" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void loginWithPasskey()}
+                    className="flex h-9 w-full items-center justify-center gap-2 rounded-control border border-border bg-surface px-4 text-14 font-semibold text-heading transition-colors duration-150 ease-out hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                    disabled={isLoading || isSuccess}
+                  >
+                    <Fingerprint size={15} aria-hidden="true" />
+                    Mit Passkey anmelden
+                  </button>
+                </>
+              )}
               <p className="flex items-center justify-center gap-1.5 text-13 text-muted">
                 <Lock size={11} aria-hidden="true" />
                 Sichere Verbindung
