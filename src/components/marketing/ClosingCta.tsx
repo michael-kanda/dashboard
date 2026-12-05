@@ -66,12 +66,12 @@ export default function ClosingCta({ demoHref }: { demoHref: string }) {
           <a
             href={HANDBOOK_PATH}
             download={HANDBOOK_FILENAME}
-            className="mt-6 inline-flex items-start gap-2 text-15 font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="dp-underline-host mt-6 inline-flex items-start gap-2 text-15 font-medium text-accent focus-visible:outline-none"
           >
             <Download size={15} aria-hidden="true" className="mt-[3px] flex-shrink-0" />
             {/* Text in einem Element, sonst wird jedes Wortstück zur eigenen Flex-Spalte */}
             <span>
-              Handbuch herunterladen <span className="whitespace-nowrap text-muted">({HANDBOOK_META})</span>
+              <span className="dp-underline">Handbuch herunterladen</span> <span className="whitespace-nowrap text-muted">({HANDBOOK_META})</span>
             </span>
           </a>
         </div>
