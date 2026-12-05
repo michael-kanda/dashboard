@@ -436,8 +436,8 @@ export default async function LandingPage() {
               </div>
               <h3 className="mt-3 text-18 font-semibold tracking-[-0.015em] text-heading">Fragen an Ihren Chatbot, direkt im Dashboard.</h3>
               <p className="mt-2 text-15 leading-[1.6]">
-                Läuft auf Ihrer Website der KI-Chatbot{' '}
-                <a href="https://fragcharlotte.at" target="_blank" rel="noopener noreferrer" className="dp-underline font-medium text-accent focus-visible:outline-none">Charlotte</a>,
+                Läuft auf Ihrer Website der{' '}
+                <a href="https://fragcharlotte.at" target="_blank" rel="noopener noreferrer" className="dp-underline font-medium text-accent focus-visible:outline-none">KI-Chatbot Charlotte</a>,
                 zeigt DataPeak, was Besucher fragen und welche Fragen offen blieben. Beide Produkte funktionieren auch einzeln.
               </p>
             </div>
