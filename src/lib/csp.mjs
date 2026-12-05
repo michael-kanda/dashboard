@@ -15,6 +15,8 @@
 // - connect-src: eigene APIs, Analytics über /_vercel; Sentry über den Tunnel /monitoring oder,
 //   ohne Sentry-Build-Plugin, direkt an den EU-Ingest
 // - worker-src blob:: Sentry Replay komprimiert in einem Web Worker
+// - fragcharlotte.at (nur www.datapeak.at, Option charlotte): Chatbot Charlotte lädt sein Widget-Skript
+//   und schickt Chat und Zählereignisse dorthin (next.config.mjs, MarketingShell)
 
 export const CSP_ENFORCE = false;
 export const CSP_HEADER = CSP_ENFORCE ? 'Content-Security-Policy' : 'Content-Security-Policy-Report-Only';
@@ -22,15 +24,18 @@ export const CSP_HEADER = CSP_ENFORCE ? 'Content-Security-Policy' : 'Content-Sec
 const SENTRY_CSP_REPORT_URI =
   'https://o4510442605051905.ingest.de.sentry.io/api/4510442606755920/security/?sentry_key=47443b3ff6edf164f0a58f55f12bd41e';
 
-/** @param {{ isDev?: boolean }} [options] */
-export function buildCsp({ isDev = false } = {}) {
+export const CHARLOTTE_ORIGIN = 'https://fragcharlotte.at';
+
+/** @param {{ isDev?: boolean, charlotte?: boolean }} [options] */
+export function buildCsp({ isDev = false, charlotte = false } = {}) {
+  const extra = charlotte ? ` ${CHARLOTTE_ORIGIN}` : '';
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}${extra}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self' https://*.ingest.de.sentry.io${isDev ? ' ws: http://localhost:*' : ''}`,
+    `connect-src 'self' https://*.ingest.de.sentry.io${isDev ? ' ws: http://localhost:*' : ''}${extra}`,
     "worker-src 'self' blob:",
     "frame-src 'none'",
     "form-action 'self'",

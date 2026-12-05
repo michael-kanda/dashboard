@@ -42,7 +42,8 @@ export default function CookieHint() {
   if (state === 'hidden') return null;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+    // Rechts am Handy Platz für den Chat-Knopf von Charlotte (56 px, 20 px vom Rand), sonst läge der Hinweis darüber.
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center pl-4 pr-[88px] pb-[max(16px,env(safe-area-inset-bottom))] sm:px-4">
       <div
         role="status"
         className={`dp-toast-in pointer-events-auto relative w-full max-w-[440px] overflow-hidden rounded-[20px] border border-border bg-surface shadow-dialog transition-opacity duration-200

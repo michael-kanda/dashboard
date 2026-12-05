@@ -62,6 +62,13 @@ const nextConfig = {
           { key: CSP_HEADER, value: buildCsp({ isDev: process.env.NODE_ENV === 'development' }) },
         ],
       },
+      // Landingpage (www.datapeak.at, lokal marketing.localhost): zusätzlich der Chatbot Charlotte.
+      // Steht nach der allgemeinen Regel und ersetzt deren Policy.
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(www\\.)?datapeak\\.at|marketing\\.localhost' }],
+        headers: [{ key: CSP_HEADER, value: buildCsp({ isDev: process.env.NODE_ENV === 'development', charlotte: true }) }],
+      },
       {
         source: '/:path*',
         missing: [{ type: 'host', value: '(www\\.)?datapeak\\.at' }],

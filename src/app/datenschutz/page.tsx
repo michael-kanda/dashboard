@@ -220,6 +220,21 @@ export default function DatenschutzPage() {
               nicht aktiv (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO).
             </li>
             <li>
+              <strong>Chatbot Charlotte (nur www.datapeak.at):</strong> Auf der
+              öffentlichen Website können Sie Fragen an unseren Chatbot Charlotte
+              (fragcharlotte.at) stellen. Das Fenster wird von fragcharlotte.at
+              geladen. Was Sie in den Chat schreiben, geht samt bisherigem Verlauf
+              und der aufgerufenen Seite an Charlotte, damit eine Antwort erstellt
+              werden kann. Gezählt werden außerdem Seitenaufrufe (nur der Pfad der
+              Seite), geöffnete Chats, angeklickte Quellen und Ihre Bewertung
+              einer Antwort. Es werden keine Cookies gesetzt; eine zufällige
+              Gesprächskennung liegt nur im Speicher des Browser-Tabs
+              (sessionStorage) und verschwindet mit dem Schließen des Tabs. Bitte
+              geben Sie im Chat keine sensiblen Daten ein (Rechtsgrundlage: Art. 6
+              Abs. 1 lit. f DSGVO, unser Interesse, Fragen von Besuchern rasch zu
+              beantworten).
+            </li>
+            <li>
               <strong>Brevo (E-Mail-Versand):</strong> Für den Versand von
               Systembenachrichtigungen (z.B. bei Statusänderungen), der
               E-Mail mit dem Link zum Zurücksetzen des Passworts, des
@@ -390,7 +405,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 4. Dezember 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 5. Dezember 2026</p>
       </div>
     </div>
   );

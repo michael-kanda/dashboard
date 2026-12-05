@@ -11,6 +11,14 @@ test('CSP: Skripte nur von der eigenen Domain, Meldungen an Sentry, kein eval in
   assert.equal(CSP_HEADER, 'Content-Security-Policy-Report-Only');
 });
 
+test('CSP: Charlotte nur, wenn ausdrücklich erlaubt (Landingpage)', () => {
+  assert.ok(!buildCsp().includes('fragcharlotte.at'));
+  const csp = buildCsp({ charlotte: true });
+  assert.match(csp, /script-src 'self' 'unsafe-inline' https:\/\/fragcharlotte\.at(;|$)/);
+  assert.match(csp, /connect-src [^;]*https:\/\/fragcharlotte\.at/);
+  assert.match(csp, /frame-src 'none'/);
+});
+
 test('CSP in der Entwicklung erlaubt eval und meldet nichts', () => {
   const csp = buildCsp({ isDev: true });
   assert.match(csp, /'unsafe-eval'/);
