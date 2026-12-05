@@ -1,6 +1,7 @@
 // src/components/marketing/MarketingShell.tsx
 // Rahmen für www.datapeak.at: Kopfzeile, Inhalt, Fußzeile. Ohne Sidebar und ohne Login.
 import { headers } from 'next/headers';
+import Script from 'next/script';
 import { Analytics } from '@vercel/analytics/next';
 import ThemeProvider from '@/components/ThemeProvider';
 import { appOriginFor } from '@/lib/site-hosts';
@@ -23,6 +24,16 @@ export default async function MarketingShell({ children }: { children: React.Rea
       <ScrollReveal />
       {/* Vercel Web Analytics nur auf der Landingpage, ohne Cookies. */}
       <Analytics />
+      {/* Chatbot Charlotte (fragcharlotte.at) für Fragen der Besucher. Ohne Cookies, die Gesprächs-ID
+          liegt nur im sessionStorage des Tabs. CSP: src/lib/csp.mjs, Datenschutz: Abschnitt 4. */}
+      <Script
+        src="https://fragcharlotte.at/widget.js"
+        data-tenant="datapeak"
+        data-color="#2997ff"
+        data-position="right"
+        data-pageviews="true"
+        strategy="lazyOnload"
+      />
     </ThemeProvider>
   );
 }
