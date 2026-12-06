@@ -1,7 +1,7 @@
 // src/app/llms.txt/route.ts
 // Kurzfassung von www.datapeak.at für KI-Assistenten und KI-Suchmaschinen (llms.txt, https://llmstxt.org).
 // Nur auf der Marketing-Domain; das Dashboard (app.datapeak.at) soll nicht beschrieben werden.
-// Inhalte bitte mit der Landingpage (src/app/willkommen/page.tsx) abgleichen, wenn sich dort etwas ändert.
+// Inhalte bitte mit der Landingpage (src/app/(marketing)/willkommen/page.tsx) abgleichen, wenn sich dort etwas ändert.
 import { HANDBOOK_PATH } from '@/lib/handbook';
 import { APP_ORIGIN, isMarketingHost, MARKETING_ORIGIN } from '@/lib/site-hosts';
 

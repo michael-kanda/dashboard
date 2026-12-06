@@ -3,7 +3,8 @@
    ───────────────────────────────────────────────────────────
    Single source of truth for every design value in the app.
    Edit here → changes propagate everywhere automatically.
-   Import this file in globals.css AFTER @import "tailwindcss".
+   Eingebunden über foundation.css, das globals.css (Dashboard) und
+   marketing.css (Landingpage) nach @import "tailwindcss" laden.
 
    INDEX:
      01  Typography

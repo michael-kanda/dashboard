@@ -68,7 +68,7 @@ export default function CookieHint() {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        {/* Restzeit (8 s, Dauer in globals.css .dp-countdown); endet die Animation, blendet sich der Hinweis aus */}
+        {/* Restzeit (8 s, Dauer in foundation.css .dp-countdown); endet die Animation, blendet sich der Hinweis aus */}
         <div
           aria-hidden="true"
           className="dp-countdown absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent"
