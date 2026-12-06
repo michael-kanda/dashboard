@@ -51,6 +51,9 @@ export default async function ProjectPage(
 
   const { projectUser, dashboardData, indexingStatus, fallbackRange } = data;
   const supportEmail = projectUser.assigned_admins || projectUser.creator_email || '';
+  // Kunden und die Kundenansicht lesen die Anrede frisch aus dem Projekt, nicht aus dem
+  // Login-Token: sonst fehlt sie, wenn sie erst nach dem Anmelden hinterlegt wurde.
+  const ansprache = (isStaff && !customerView ? session.user.ansprache : projectUser.ansprache) || null;
   const timelineActive = projectUser.project_timeline_active === true;
   const isDataMaxEnabled = projectUser.data_max_enabled !== false;
   const effectiveDashboardData = dashboardData ?? {};
@@ -74,7 +77,7 @@ export default async function ProjectPage(
         userRole={customerView ? 'BENUTZER' : viewerRole}
         viewerRole={viewerRole}
         userEmail={supportEmail}
-        userAnsprache={(customerView ? projectUser.ansprache : session.user.ansprache) || null}
+        userAnsprache={ansprache}
         showLandingPages={projectUser.settings_show_landingpages !== false}
         showGoogleAds={projectUser.settings_show_google_ads === true}
         showPromptTracking={projectUser.settings_show_prompt_tracking === true}

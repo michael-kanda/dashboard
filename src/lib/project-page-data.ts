@@ -23,6 +23,7 @@ export async function loadProjectPageData(projectId: string, dateRange: string) 
         u.email, 
         u.role, 
         u.domain,
+        u.ansprache,
         u.gsc_site_url, 
         u.sitemap_url,
         u.ga4_property_id,
