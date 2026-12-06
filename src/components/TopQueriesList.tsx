@@ -281,7 +281,7 @@ export default function TopQueriesList({
                       {formattedPath ? (
                         <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted" title={query.url}>
                           <Link45deg size={12} className="flex-shrink-0 text-faint" />
-                          <span className="truncate font-mono text-12">{formattedPath}</span>
+                          <span className="truncate">{formattedPath}</span>
                         </div>
                       ) : (
                         <div className="text-xs italic text-faint">Keine Landingpage zugeordnet</div>
