@@ -15,9 +15,13 @@ const SWIPE_MIN = 50;
 // Hell und dunkel als zwei Bilder; das ausgeblendete lädt der Browser nicht.
 // Die Dateien sind schon fertige WebP-Bilder, next/image bringt hier nichts.
 /* eslint-disable @next/next/no-img-element */
-// Mit `sizes` gibt es zusätzlich die halbe Breite (1280 px, Datei „-sm“), die Handys statt 2560 px laden.
+// Mit `sizes` (nur das Vorschaubild) gibt es zusätzlich die halbe Breite (1280 px, Datei „-sm“)
+// und eine kleine Breite (768 px, „-xs“), damit Handys nicht 2560 px laden. 768 statt 640 px,
+// weil PageSpeed am Handy mit 412 px Breite und 1,75-facher Pixeldichte rechnet.
 function ThemedImage({ name, alt, className, sizes }: { name: string; alt: string; className: string; sizes?: string }) {
-  const srcSet = (theme: string) => (sizes ? `/tour/${name}-sm-${theme}.webp 1280w, /tour/${name}-${theme}.webp 2560w` : undefined);
+  const srcSet = (theme: string) => (sizes
+    ? `/tour/${name}-xs-${theme}.webp 768w, /tour/${name}-sm-${theme}.webp 1280w, /tour/${name}-${theme}.webp 2560w`
+    : undefined);
   return (
     <>
       <img src={`/tour/${name}-light.webp`} srcSet={srcSet('light')} sizes={sizes} alt={alt} className={`${className} dark:hidden`} loading="lazy" decoding="async" />
