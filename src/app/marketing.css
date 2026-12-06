@@ -1,0 +1,22 @@
+/* src/app/marketing.css
+ * Stylesheet der Landingpage (www.datapeak.at: Startseite, Impressum, Datenschutz),
+ * eingebunden in src/app/(marketing)/layout.tsx.
+ *
+ * Eigenes, kleines Stylesheet statt globals.css: Dieses CSS blockiert das erste Rendern,
+ * und das Dashboard-CSS war für die Landingpage rund fünfmal so groß wie nötig (PageSpeed).
+ * Tailwind sucht Klassen nur in den Dateien unten (source(none) schaltet die Suche im
+ * ganzen Projekt ab). Nutzt die Landingpage eine neue Komponente außerhalb dieser Pfade,
+ * hier eine @source-Zeile ergänzen, sonst fehlen ihre Klassen.
+ */
+@import "tailwindcss" source(none);
+
+/* Seiten der Gruppe (marketing); *marketing* statt (marketing), Klammern sind im Muster Sonderzeichen */
+@source "./*marketing*/**/*.tsx";
+@source "./layout.tsx";
+@source "../components/marketing";
+@source "../components/layout/Footer.tsx";
+@source "../components/ThemeSwitch.tsx";
+@source "../components/ThemeProvider.tsx";
+@source "../components/ui/Spinner.tsx";
+
+@import "./foundation.css";
