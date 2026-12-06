@@ -6,6 +6,8 @@ interface ComparisonModeToggleProps {
   value: ComparisonMode;
   onChange: (value: ComparisonMode) => void;
   className?: string;
+  /** 'segmented': schmale Leiste mit „Vergleich mit“, wie im Dashboard-Kopf. */
+  variant?: 'buttons' | 'segmented';
 }
 
 const OPTIONS: Array<{ value: ComparisonMode; title: string }> = [
@@ -14,7 +16,37 @@ const OPTIONS: Array<{ value: ComparisonMode; title: string }> = [
 ];
 
 // Wählt, womit Veränderungen und Vorher-Werte verglichen werden.
-export default function ComparisonModeToggle({ value, onChange, className = '' }: ComparisonModeToggleProps) {
+export default function ComparisonModeToggle({ value, onChange, className = '', variant = 'buttons' }: ComparisonModeToggleProps) {
+  if (variant === 'segmented') {
+    return (
+      <div className={`flex items-center gap-2 ${className}`}>
+        <span className="whitespace-nowrap text-13 text-muted">Vergleich mit</span>
+        <div role="radiogroup" aria-label="Vergleich mit" className="grid flex-1 grid-cols-2 gap-0.5 rounded-md bg-surface-secondary p-0.5 sm:flex-none">
+          {OPTIONS.map((option) => {
+            const selected = value === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                title={option.title}
+                onClick={() => onChange(option.value)}
+                className={`whitespace-nowrap rounded-[5px] px-2.5 py-1 text-center text-xs font-medium transition-colors duration-150 ${
+                  selected
+                    ? 'bg-surface text-heading ring-1 ring-border'
+                    : 'text-muted hover:text-heading'
+                }`}
+              >
+                {COMPARISON_LABELS[option.value]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`flex items-center gap-2 ${className}`}>
       <span id="comparison-mode-label" className="text-13 text-muted">Vergleich:</span>

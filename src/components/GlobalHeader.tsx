@@ -1,7 +1,8 @@
 // src/components/GlobalHeader.tsx
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { Check2, Clock, Copy } from 'react-bootstrap-icons';
 import { StatusPill } from '@/components/ui/Status';
 import { Avatar } from '@/components/ui/AvatarStack';
 import DateRangeSelector, { type DateRangeOption } from '@/components/DateRangeSelector';
@@ -45,33 +46,72 @@ export default function GlobalHeader({
   const userGreeting = trimmedAnsprache ? `${greeting}, ${trimmedAnsprache}` : greeting;
 
   return (
-    <header className="z-40 -mx-[clamp(16px,3vw,40px)] mb-[22px] border-b border-border-subtle bg-page px-[clamp(16px,3vw,40px)] pb-4 pt-1 print:hidden sm:sticky sm:top-0">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+    <header className="z-40 -mx-[clamp(16px,3vw,40px)] mb-[22px] border-b border-border-subtle bg-page px-[clamp(16px,3vw,40px)] pt-1 print:hidden sm:sticky sm:top-0">
+      {/* Ebene 1: wer das Projekt ist */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-29 font-bold leading-[1.1] tracking-[-0.02em] text-heading">{domain || 'Projekt Dashboard'}</h1>
             {isAdmin && <StatusPill>Admin</StatusPill>}
           </div>
-          <div className="mt-1.5 flex flex-col items-start gap-1 text-14 text-muted">
-            {isAdmin && projectId && <span className="font-mono text-13">ID: {projectId}</span>}
-            {!isAdmin && !isGuest && <span>{userGreeting}</span>}
-            {userEmail && (
-              <span className="inline-flex items-center gap-1.5">
-                <Avatar email={userEmail} size={22} />
-                <span>Betreut durch {userEmail.toLowerCase()}</span>
-              </span>
-            )}
-          </div>
+          {isAdmin && projectId && <ProjectIdLine projectId={projectId} />}
+          {!isAdmin && !isGuest && <p className="mt-1 text-14 text-muted">{userGreeting}</p>}
         </div>
 
-        <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:items-end">
-          <span className="text-13 text-muted">Daten bis gestern, die letzten Tage ergänzt Google noch</span>
-          <DateRangeSelector value={dateRange} onChange={onDateRangeChange} className="w-full sm:w-auto" />
+        {userEmail && (
+          <span className="inline-flex items-center gap-1.5 text-14 text-muted">
+            <Avatar email={userEmail} size={22} />
+            <span>Betreut durch {userEmail.toLowerCase()}</span>
+          </span>
+        )}
+      </div>
+
+      {/* Ebene 2: Werkzeugleiste für Zeitraum und Vergleich */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-subtle py-2.5">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+          <DateRangeSelector value={dateRange} onChange={onDateRangeChange} variant="segmented" className="w-full sm:w-auto" />
           {onComparisonModeChange && (
-            <ComparisonModeToggle value={comparisonMode} onChange={onComparisonModeChange} className="w-full sm:w-auto" />
+            <ComparisonModeToggle value={comparisonMode} onChange={onComparisonModeChange} variant="segmented" className="w-full sm:w-auto" />
           )}
         </div>
+        <span
+          className="inline-flex items-center gap-1.5 text-13 text-faint"
+          title="Daten bis gestern, die letzten Tage ergänzt Google noch"
+        >
+          <Clock size={13} aria-hidden="true" />
+          Stand: gestern<span className="sr-only">, die letzten Tage ergänzt Google noch</span>
+        </span>
       </div>
     </header>
+  );
+}
+
+// Projekt-ID für Admins, mit Kopier-Knopf (z. B. für Support oder Datenbank).
+function ProjectIdLine({ projectId }: { projectId: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(projectId);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Ohne Zwischenablage-Recht bleibt die ID zum Markieren sichtbar.
+    }
+  };
+
+  return (
+    <div className="mt-1 flex items-center gap-1.5 text-13 text-faint">
+      <span className="font-mono">ID {projectId}</span>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={copied ? 'ID kopiert' : 'ID kopieren'}
+        title={copied ? 'Kopiert' : 'ID kopieren'}
+        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-secondary hover:text-heading"
+      >
+        {copied ? <Check2 size={13} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+      </button>
+    </div>
   );
 }
