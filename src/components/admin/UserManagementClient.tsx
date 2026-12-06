@@ -1,9 +1,11 @@
 // src/components/admin/UserManagementClient.tsx
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, type ReactNode } from 'react';
 import type { User } from '@/lib/schemas';
+import type { ProjectDesignInfo } from '@/lib/theme';
 import { PersonCircle, PersonPlus } from 'react-bootstrap-icons';
 import { toast } from 'sonner';
 import LogoManager from '@/app/(app)/admin/LogoManager';
@@ -33,15 +35,38 @@ function FormRow({ id, label, children }: { id: string; label: ReactNode; childr
   );
 }
 
+// Vorlage des Projekts; „wie alle“ heißt: keine eigenen Farben, es gilt das allgemeine Design.
+function ProjectDesignCell({ user, design, canEdit }: { user: User; design?: ProjectDesignInfo; canEdit: boolean }) {
+  if (user.role !== 'BENUTZER' || !design) return <span className="text-muted">–</span>;
+  const content = (
+    <>
+      <span className={design.own ? 'font-medium text-heading' : 'text-body'}>{design.label}</span>
+      <span className="ml-1.5 text-12 text-muted">{design.own ? 'eigene Farben' : 'wie alle'}</span>
+    </>
+  );
+  if (!canEdit) return <span className="whitespace-nowrap">{content}</span>;
+  return (
+    <Link
+      href={`/admin/design?projekt=${encodeURIComponent(String(user.id).toLowerCase())}`}
+      className="whitespace-nowrap rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+      title="Design dieses Projekts bearbeiten"
+    >
+      {content}
+    </Link>
+  );
+}
+
 interface Props {
   initialUsers: User[];
+  /** Design je Projekt-ID (klein geschrieben) */
+  designs?: Record<string, ProjectDesignInfo>;
   sessionUser: {
     role: string;
     mandant_id?: string | null;
   };
 }
 
-export default function UserManagementClient({ initialUsers, sessionUser }: Props) {
+export default function UserManagementClient({ initialUsers, sessionUser, designs = {} }: Props) {
   const router = useRouter();
   
   const [users, setUsers] = useState<User[]>(initialUsers);
@@ -192,13 +217,14 @@ export default function UserManagementClient({ initialUsers, sessionUser }: Prop
         ]}
       />
 
-      <DataList label="Nutzer" minWidth={960}>
+      <DataList label="Nutzer" minWidth={1080}>
         <DataListHead>
           <Th>Nutzer</Th>
           <Th>Rolle</Th>
           <Th>Label</Th>
           <Th>Domain</Th>
           <Th>Betreuung</Th>
+          <Th>Design</Th>
           <Th className="text-right"><span className="sr-only">Aktionen</span></Th>
         </DataListHead>
         <tbody>
@@ -245,6 +271,9 @@ export default function UserManagementClient({ initialUsers, sessionUser }: Prop
                     <AvatarStack emails={user.assigned_admins ? user.assigned_admins.split(', ') : []} />
                   )}
                 </Td>
+                <Td>
+                  <ProjectDesignCell user={user} design={designs[String(user.id).toLowerCase()]} canEdit={isSuperAdmin} />
+                </Td>
                 <Td className="text-right">
                   <div className="flex justify-end gap-1.5">
                     <ButtonLink href={`/admin/edit/${user.id}`} aria-label={`${user.email} bearbeiten`}>Bearbeiten</ButtonLink>
@@ -264,7 +293,7 @@ export default function UserManagementClient({ initialUsers, sessionUser }: Prop
             );
           })}
           {filteredUsers.length === 0 && (
-            <EmptyRow colSpan={6}>{users.length === 0 ? 'Keine Benutzer vorhanden' : 'Keine Ergebnisse für die Suche'}</EmptyRow>
+            <EmptyRow colSpan={7}>{users.length === 0 ? 'Keine Benutzer vorhanden' : 'Keine Ergebnisse für die Suche'}</EmptyRow>
           )}
         </tbody>
       </DataList>

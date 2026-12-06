@@ -2,11 +2,14 @@
 import { sql } from '@vercel/postgres';
 import { unstable_cache } from 'next/cache';
 import {
+  customPresetListSchema,
+  customPresetSchema,
   DEFAULT_THEME,
   EMPTY_PROJECT_THEME,
   isProjectThemeEmpty,
   projectThemeSchema,
   themeSchema,
+  type CustomPreset,
   type ProjectTheme,
   type ThemeSettings,
 } from './theme';
@@ -112,4 +115,39 @@ export async function saveProjectTheme(projectId: string, theme: ProjectTheme, u
     ON CONFLICT (key) DO UPDATE
       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
   `;
+}
+
+// ── Eigene Vorlagen, Schlüssel theme:presets ──
+
+const PRESETS_KEY = 'theme:presets';
+
+// Ungültige Einträge werden übersprungen statt die ganze Liste zu verwerfen.
+export async function readCustomPresets(): Promise<CustomPreset[]> {
+  try {
+    const { rows } = await sql`SELECT value FROM app_settings WHERE key = ${PRESETS_KEY}`;
+    const value: unknown = rows[0]?.value;
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry) => {
+      const parsed = customPresetSchema.safeParse(entry);
+      return parsed.success ? [parsed.data] : [];
+    });
+  } catch (error) {
+    console.error('[Theme] Eigene Vorlagen laden fehlgeschlagen:', error);
+    return [];
+  }
+}
+
+export async function saveCustomPresets(presets: CustomPreset[], updatedBy: string): Promise<CustomPreset[]> {
+  const list = customPresetListSchema.parse(presets);
+  if (list.length === 0) {
+    await sql`DELETE FROM app_settings WHERE key = ${PRESETS_KEY}`;
+    return list;
+  }
+  await sql`
+    INSERT INTO app_settings (key, value, updated_by, updated_at)
+    VALUES (${PRESETS_KEY}, ${JSON.stringify(list)}::jsonb, ${updatedBy}, NOW())
+    ON CONFLICT (key) DO UPDATE
+      SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+  `;
+  return list;
 }

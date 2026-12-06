@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowCounterclockwise, Check2, Download, Upload } from 'react-bootstrap-icons';
+import { ArrowCounterclockwise, Check2, Download, Plus, Upload } from 'react-bootstrap-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { PageContainer, PageHeader, SectionTitle } from '@/components/ui/Page';
 import { GroupedRow, GroupedSection } from '@/components/ui/GroupedList';
@@ -12,8 +12,11 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { Toggle } from '@/components/ui/Toggle';
 import { StatusDot } from '@/components/ui/Status';
 import { inputClasses } from '@/components/ui/Field';
+import { Dialog } from '@/components/ui/Dialog';
 import {
   BRAND_NAME_MAX,
+  CUSTOM_PRESET_MAX,
+  CUSTOM_PRESET_NAME_MAX,
   DEFAULT_FONT_SIZE,
   DEFAULT_RADIUS,
   DEFAULT_THEME,
@@ -33,6 +36,8 @@ import {
   THEME_SIDEBAR_FIELDS,
   applyPreset,
   brandInitials,
+  createCustomPreset,
+  customPresetToPreset,
   effectiveColor,
   findContrastIssues,
   isProjectThemeEmpty,
@@ -44,6 +49,7 @@ import {
   projectThemeSchema,
   themeSchema,
   themeToCss,
+  type CustomPreset,
   type FontSizeKey,
   type FontWeightKey,
   type ProjectTheme,
@@ -163,26 +169,58 @@ function useLivePreview(theme: ThemeSettings) {
 // Kleine Farbproben einer Vorlage im aktuellen Modus.
 const PRESET_SWATCHES: ThemeColorKey[] = ['sidebar', 'page', 'surface', 'accent', 'headerBg'];
 
-function PresetCard({ preset, mode, selected, onSelect }: { preset: ThemePreset; mode: ThemeMode; selected: boolean; onSelect: () => void }) {
+function PresetCard({
+  preset,
+  mode,
+  selected,
+  onSelect,
+  onRename,
+  onDelete,
+}: {
+  preset: ThemePreset;
+  mode: ThemeMode;
+  selected: boolean;
+  onSelect: () => void;
+  onRename?: () => void;
+  onDelete?: () => void;
+}) {
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={`flex flex-col gap-2 rounded-container border bg-surface p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-accent
+    <div
+      className={`flex flex-col overflow-hidden rounded-container border bg-surface transition-colors
         ${selected ? 'border-accent ring-1 ring-accent' : 'border-card-border hover:border-border'}`}
     >
-      <span className="flex overflow-hidden rounded-md border border-border-subtle" aria-hidden="true">
-        {PRESET_SWATCHES.map((key) => (
-          <span key={key} className="h-6 flex-1" style={{ background: effectiveColor(preset.theme, mode, key) }} />
-        ))}
-      </span>
-      <span className="flex items-center justify-between gap-2">
-        <span className="text-15 font-semibold text-heading">{preset.label}</span>
-        {selected && <Check2 size={16} className="text-accent" aria-hidden="true" />}
-      </span>
-      <span className="text-13 text-muted">{preset.description}</span>
-    </button>
+      <button
+        type="button"
+        aria-pressed={selected}
+        onClick={onSelect}
+        className="flex flex-1 flex-col gap-2 p-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+      >
+        <span className="flex overflow-hidden rounded-md border border-border-subtle" aria-hidden="true">
+          {PRESET_SWATCHES.map((key) => (
+            <span key={key} className="h-6 flex-1" style={{ background: effectiveColor(preset.theme, mode, key) }} />
+          ))}
+        </span>
+        <span className="flex items-center justify-between gap-2">
+          <span className="min-w-0 break-words text-15 font-semibold text-heading">{preset.label}</span>
+          {selected && <Check2 size={16} className="flex-shrink-0 text-accent" aria-hidden="true" />}
+        </span>
+        <span className="text-13 text-muted">{preset.description}</span>
+      </button>
+      {(onRename || onDelete) && (
+        <div className="flex gap-1 border-t border-border-subtle px-1.5 py-1">
+          {onRename && (
+            <Button variant="plain" size="sm" onClick={onRename} aria-label={`Vorlage „${preset.label}“ umbenennen`}>
+              Umbenennen
+            </Button>
+          )}
+          {onDelete && (
+            <Button variant="destructive" size="sm" onClick={onDelete} aria-label={`Vorlage „${preset.label}“ löschen`}>
+              Löschen
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -203,21 +241,32 @@ function fileSlug(label: string): string {
 export default function DesignSettingsClient({
   initialTheme,
   initialProjectThemes,
+  initialCustomPresets,
   projects,
+  initialScope,
 }: {
   initialTheme: ThemeSettings;
   initialProjectThemes: Record<string, ProjectTheme>;
+  initialCustomPresets: CustomPreset[];
   projects: DesignProject[];
+  initialScope?: string;
 }) {
   const router = useRouter();
   const { theme: mode, setTheme: setMode } = useTheme();
-  const [scope, setScope] = useState<string>(GLOBAL_SCOPE);
+  const [scope, setScope] = useState<string>(initialScope ?? GLOBAL_SCOPE);
   const [saved, setSaved] = useState(initialTheme);
   const [theme, setTheme] = useState(initialTheme);
   const [projectThemes, setProjectThemes] = useState(initialProjectThemes);
-  const [projectDraft, setProjectDraft] = useState<ProjectTheme>(EMPTY_PROJECT_THEME);
+  const [projectDraft, setProjectDraft] = useState<ProjectTheme>(
+    (initialScope && initialProjectThemes[initialScope]) || EMPTY_PROJECT_THEME,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const [customPresets, setCustomPresets] = useState(initialCustomPresets);
+  // Dialog zum Anlegen oder Umbenennen einer eigenen Vorlage
+  const [presetDialog, setPresetDialog] = useState<{ id: string | null; name: string } | null>(null);
+  const [isSavingPresets, setIsSavingPresets] = useState(false);
+  const allPresets = useMemo(() => [...THEME_PRESETS, ...customPresets.map(customPresetToPreset)], [customPresets]);
 
   const isProject = scope !== GLOBAL_SCOPE;
   const project = projects.find((p) => p.id === scope);
@@ -234,7 +283,7 @@ export default function DesignSettingsClient({
   const contrastIssues = useMemo(() => findContrastIssues(view), [view]);
   const validation = useMemo(() => themeSchema.safeParse(theme), [theme]);
   const brandError = validation.success ? null : validation.error.issues.find((issue) => issue.path[0] === 'brand')?.message ?? null;
-  const selectedPreset = isProject ? matchingProjectPresetId(saved, projectDraft) : matchingPresetId(theme);
+  const selectedPreset = isProject ? matchingProjectPresetId(saved, projectDraft, allPresets) : matchingPresetId(theme, allPresets);
 
   const changeScope = (next: string) => {
     if (next === scope) return;
@@ -287,6 +336,59 @@ export default function DesignSettingsClient({
       else sizes[key] = value;
       return { ...prev, sizes };
     });
+  };
+
+  // Speichert die ganze Liste eigener Vorlagen; gibt bei Erfolg true zurück.
+  const persistPresets = async (next: CustomPreset[], success: string): Promise<boolean> => {
+    setIsSavingPresets(true);
+    try {
+      const res = await fetch('/api/admin/theme/presets', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ presets: next }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Vorlagen konnten nicht gespeichert werden');
+      setCustomPresets(data.presets);
+      toast.success(success);
+      return true;
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Vorlagen konnten nicht gespeichert werden');
+      return false;
+    } finally {
+      setIsSavingPresets(false);
+    }
+  };
+
+  const presetName = presetDialog?.name.trim() ?? '';
+  const presetNameTaken = allPresets.some(
+    (preset) => preset.id !== presetDialog?.id && preset.label.toLocaleLowerCase('de') === presetName.toLocaleLowerCase('de'),
+  );
+  const presetNameError = presetName === ''
+    ? null
+    : /[<>]/.test(presetName)
+      ? 'Bitte ohne spitze Klammern'
+      : presetNameTaken
+        ? 'Diesen Namen gibt es schon'
+        : null;
+
+  const submitPresetDialog = async () => {
+    if (!presetDialog || presetName === '' || presetNameError) return;
+    let ok: boolean;
+    if (presetDialog.id === null) {
+      // So, wie die Vorschau es gerade zeigt, auch mit ungespeicherten Änderungen.
+      const created = createCustomPreset(presetName, view, `custom-${crypto.randomUUID()}`);
+      ok = await persistPresets([...customPresets, created], `Vorlage „${presetName}“ gespeichert`);
+    } else {
+      const next = customPresets.map((preset) => (preset.id === presetDialog.id ? { ...preset, label: presetName } : preset));
+      ok = await persistPresets(next, `Vorlage heißt jetzt „${presetName}“`);
+    }
+    if (ok) setPresetDialog(null);
+  };
+
+  const deletePreset = (preset: CustomPreset) => {
+    if (!window.confirm(`Vorlage „${preset.label}“ löschen? Das Design selbst bleibt, wie es ist.`)) return;
+    void persistPresets(customPresets.filter((p) => p.id !== preset.id), `Vorlage „${preset.label}“ gelöscht`);
   };
 
   const handleExport = () => {
@@ -431,6 +533,16 @@ export default function DesignSettingsClient({
               help={isProject ? 'Übernimmt nur die Farben der Vorlage für dieses Projekt.' : 'Setzt Farben, Rahmen, Schatten und Ecken. Schrift, Abstände, Logo und Name bleiben.'}
               actions={
                 <>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setPresetDialog({ id: null, name: '' })}
+                    disabled={customPresets.length >= CUSTOM_PRESET_MAX || isSavingPresets}
+                    title={customPresets.length >= CUSTOM_PRESET_MAX ? `Höchstens ${CUSTOM_PRESET_MAX} eigene Vorlagen` : undefined}
+                  >
+                    <Plus size={15} aria-hidden="true" className="mr-1" />
+                    Als Vorlage speichern
+                  </Button>
                   <Button variant="secondary" size="sm" onClick={handleExport}>
                     <Download size={13} aria-hidden="true" className="mr-1.5" />
                     Exportieren
@@ -463,7 +575,64 @@ export default function DesignSettingsClient({
                   onSelect={() => applyPresetHere(preset)}
                 />
               ))}
+              {customPresets.map((custom) => {
+                const preset = customPresetToPreset(custom);
+                return (
+                  <PresetCard
+                    key={preset.id}
+                    preset={preset}
+                    mode={mode}
+                    selected={selectedPreset === preset.id}
+                    onSelect={() => applyPresetHere(preset)}
+                    onRename={() => setPresetDialog({ id: custom.id, name: custom.label })}
+                    onDelete={() => deletePreset(custom)}
+                  />
+                );
+              })}
             </div>
+            <Dialog
+              open={presetDialog !== null}
+              onClose={() => !isSavingPresets && setPresetDialog(null)}
+              title={presetDialog?.id ? 'Vorlage umbenennen' : 'Als Vorlage speichern'}
+              footer={
+                <>
+                  <Button variant="plain" onClick={() => setPresetDialog(null)} disabled={isSavingPresets}>
+                    Abbrechen
+                  </Button>
+                  <Button type="submit" form="preset-form" disabled={presetName === '' || presetNameError !== null || isSavingPresets}>
+                    {isSavingPresets ? 'Speichert …' : 'Speichern'}
+                  </Button>
+                </>
+              }
+            >
+              <form
+                id="preset-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitPresetDialog();
+                }}
+              >
+                <label htmlFor="preset-name" className="block text-15 text-heading">Name der Vorlage</label>
+                <input
+                  id="preset-name"
+                  type="text"
+                  autoFocus
+                  autoComplete="off"
+                  maxLength={CUSTOM_PRESET_NAME_MAX}
+                  placeholder="z. B. Kanzlei Grün"
+                  value={presetDialog?.name ?? ''}
+                  aria-invalid={presetNameError !== null}
+                  aria-describedby="preset-name-hint"
+                  onChange={(e) => setPresetDialog((prev) => (prev ? { ...prev, name: e.target.value } : prev))}
+                  className={`${inputClasses} mt-1.5`}
+                />
+                <p id="preset-name-hint" className={`mt-1.5 text-13 ${presetNameError ? 'text-danger' : 'text-muted'}`}>
+                  {presetNameError ?? (presetDialog?.id
+                    ? 'Die Farben der Vorlage bleiben gleich.'
+                    : 'Speichert Farben, Rahmen, Schatten und Ecken so, wie die Vorschau sie gerade zeigt. Schrift, Abstände, Logo und Name gehören nicht dazu.')}
+                </p>
+              </form>
+            </Dialog>
             {isProject && isProjectThemeEmpty(projectDraft) && (
               <p className="mt-2 text-13 text-muted">Dieses Projekt hat keine eigenen Farben und folgt dem Design für alle Projekte.</p>
             )}

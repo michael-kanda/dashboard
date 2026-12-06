@@ -2,7 +2,7 @@
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { sql } from '@vercel/postgres';
-import { readAllProjectThemes, readTheme } from '@/lib/theme-store';
+import { readAllProjectThemes, readCustomPresets, readTheme } from '@/lib/theme-store';
 import DesignSettingsClient, { type DesignProject } from './DesignSettingsClient';
 
 export const dynamic = 'force-dynamic';
@@ -26,13 +26,30 @@ async function readProjects(): Promise<DesignProject[]> {
   }
 }
 
-export default async function DesignSettingsPage() {
+export default async function DesignSettingsPage({ searchParams }: { searchParams: Promise<{ projekt?: string | string[] }> }) {
   const session = await auth();
   if (session?.user?.role !== 'SUPERADMIN') {
     redirect('/login');
   }
 
-  const [initialTheme, projectThemes, projects] = await Promise.all([readTheme(), readAllProjectThemes(), readProjects()]);
+  const [initialTheme, projectThemes, customPresets, projects] = await Promise.all([
+    readTheme(),
+    readAllProjectThemes(),
+    readCustomPresets(),
+    readProjects(),
+  ]);
+  // Aus der Verwaltung verlinkt: dieses Projekt gleich auswählen
+  const { projekt } = await searchParams;
+  const wanted = typeof projekt === 'string' ? projekt.toLowerCase() : null;
+  const initialScope = wanted && projects.some((p) => p.id === wanted) ? wanted : undefined;
 
-  return <DesignSettingsClient initialTheme={initialTheme} initialProjectThemes={projectThemes} projects={projects} />;
+  return (
+    <DesignSettingsClient
+      initialTheme={initialTheme}
+      initialProjectThemes={projectThemes}
+      initialCustomPresets={customPresets}
+      projects={projects}
+      initialScope={initialScope}
+    />
+  );
 }

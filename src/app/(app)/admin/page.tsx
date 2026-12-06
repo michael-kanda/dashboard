@@ -3,6 +3,8 @@ import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { getUsersForManagement } from '@/services/userService';
 import UserManagementClient from '@/components/admin/UserManagementClient';
+import { readAllProjectThemes, readCustomPresets, readTheme } from '@/lib/theme-store';
+import { customPresetToPreset, describeProjectDesign, EMPTY_PROJECT_THEME, THEME_PRESETS, type ProjectDesignInfo } from '@/lib/theme';
 
 // Diese Seite ist eine Server Component
 export default async function AdminPage() {
@@ -13,12 +15,27 @@ export default async function AdminPage() {
   }
 
   // Typensicherer Aufruf - gibt Promise<User[]> zurück
-  const users = await getUsersForManagement(session.user);
+  const [users, theme, projectThemes, customPresets] = await Promise.all([
+    getUsersForManagement(session.user),
+    readTheme(),
+    readAllProjectThemes(),
+    readCustomPresets(),
+  ]);
+
+  // Welches Design jedes Projekt zeigt (Vorlage, eigene Farben oder wie alle Projekte)
+  const presets = [...THEME_PRESETS, ...customPresets.map(customPresetToPreset)];
+  const designs: Record<string, ProjectDesignInfo> = {};
+  for (const user of users) {
+    if (user.role !== 'BENUTZER') continue;
+    const id = String(user.id).toLowerCase();
+    designs[id] = describeProjectDesign(theme, projectThemes[id] ?? EMPTY_PROJECT_THEME, presets);
+  }
 
   return (
     <UserManagementClient
       initialUsers={users}
       sessionUser={session.user}
+      designs={designs}
     />
   );
 }

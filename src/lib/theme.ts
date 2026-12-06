@@ -185,9 +185,14 @@ const modeColors = z.partialRecord(z.enum(THEME_COLOR_KEYS), hexColor);
 const fontWeight = z.number().int().refine((value) => (ALLOWED_WEIGHTS as readonly number[]).includes(value));
 const fontSize = z.number().int().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).multipleOf(FONT_SIZE_STEP);
 
+// Freitext, der nur im Markup landet (von React maskiert): ohne spitze Klammern und Steuerzeichen.
+function plainName(max: number) {
+  return z.string().trim().min(1, 'Bitte einen Namen eingeben').max(max, `Höchstens ${max} Zeichen`).regex(/^[^<>\u0000-\u001F]+$/, 'Ungültige Zeichen');
+}
+
 // Name und Logo landen nur im Markup (von React maskiert), nie im CSS.
 const brandSchema = z.object({
-  name: z.string().trim().min(1).max(BRAND_NAME_MAX).regex(/^[^<>\u0000-\u001F]+$/, 'Ungültige Zeichen').optional(),
+  name: plainName(BRAND_NAME_MAX).optional(),
   logoUrl: z.string().trim().max(500, 'Adresse ist zu lang').url('Keine gültige Adresse').startsWith('https://', 'Logo-Adresse muss mit https:// beginnen').optional(),
 });
 export type ThemeBrand = z.infer<typeof brandSchema>;
@@ -544,6 +549,40 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ];
 
+// ── Eigene Vorlagen ─────────────────────────────────────────────────────────
+// Vom Superadmin gespeichert (app_settings, Schlüssel theme:presets); gleicher Umfang wie die festen.
+export const CUSTOM_PRESET_MAX = 24;
+export const CUSTOM_PRESET_NAME_MAX = 40;
+
+export const presetThemeSchema = themeSchema.pick({ light: true, dark: true, border: true, shadow: true, radius: true });
+
+export const customPresetSchema = z.object({
+  id: z.string().regex(/^custom-[a-z0-9-]{1,40}$/),
+  label: plainName(CUSTOM_PRESET_NAME_MAX),
+  theme: presetThemeSchema,
+});
+
+export const customPresetListSchema = z
+  .array(customPresetSchema)
+  .max(CUSTOM_PRESET_MAX, `Höchstens ${CUSTOM_PRESET_MAX} eigene Vorlagen`)
+  .refine((list) => new Set(list.map((preset) => preset.id)).size === list.length, 'Doppelte Vorlage');
+
+export type CustomPreset = z.infer<typeof customPresetSchema>;
+
+// Eigene Vorlage als Karte: Beschreibung kommt aus dem, was sie setzt.
+export function customPresetToPreset(preset: CustomPreset): ThemePreset {
+  return { id: preset.id, label: preset.label, description: 'Eigene Vorlage', theme: preset.theme };
+}
+
+// Aktuelles Design als Vorlage (nur Farben, Rahmen, Schatten, Ecken).
+export function createCustomPreset(label: string, theme: ThemeSettings, id: string): CustomPreset {
+  return customPresetSchema.parse({
+    id,
+    label,
+    theme: { light: theme.light, dark: theme.dark, border: theme.border, shadow: theme.shadow, radius: theme.radius },
+  });
+}
+
 // Übernimmt eine Vorlage; Schrift, Abstände, Logo und Name bleiben erhalten.
 export function applyPreset(theme: ThemeSettings, preset: ThemePreset): ThemeSettings {
   return themeSchema.parse({ ...theme, ...preset.theme });
@@ -555,9 +594,9 @@ function sameColors(a: ColorSource, b: ColorSource): boolean {
 }
 
 // Welche Vorlage dem Design gerade genau entspricht (für die Markierung in der Auswahl).
-export function matchingPresetId(theme: ThemeSettings): string | null {
+export function matchingPresetId(theme: ThemeSettings, presets: ThemePreset[] = THEME_PRESETS): string | null {
   return (
-    THEME_PRESETS.find(
+    presets.find(
       ({ theme: p }) => sameColors(theme, p) && theme.border === p.border && theme.shadow === p.shadow && theme.radius === p.radius,
     )?.id ?? null
   );
@@ -586,6 +625,26 @@ export function presetAsProjectTheme(preset: ThemePreset, base: ThemeSettings): 
   return out;
 }
 
-export function matchingProjectPresetId(base: ThemeSettings, project: ProjectTheme): string | null {
-  return THEME_PRESETS.find((preset) => sameColors(presetAsProjectTheme(preset, base), project))?.id ?? null;
+export function matchingProjectPresetId(
+  base: ThemeSettings,
+  project: ProjectTheme,
+  presets: ThemePreset[] = THEME_PRESETS,
+): string | null {
+  return presets.find((preset) => sameColors(presetAsProjectTheme(preset, base), project))?.id ?? null;
+}
+
+// Für die Projektliste in der Verwaltung: welches Design ein Projekt gerade zeigt.
+export interface ProjectDesignInfo {
+  label: string;
+  /** true: eigene Farben für dieses Projekt; false: folgt dem Design für alle Projekte */
+  own: boolean;
+}
+
+export function describeProjectDesign(base: ThemeSettings, project: ProjectTheme, presets: ThemePreset[] = THEME_PRESETS): ProjectDesignInfo {
+  if (isProjectThemeEmpty(project)) {
+    const id = matchingPresetId(base, presets);
+    return { label: presets.find((preset) => preset.id === id)?.label ?? 'Angepasst', own: false };
+  }
+  const id = matchingProjectPresetId(base, project, presets);
+  return { label: presets.find((preset) => preset.id === id)?.label ?? 'Eigene Farben', own: true };
 }

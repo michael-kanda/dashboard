@@ -4,7 +4,13 @@ import {
   applyPreset,
   brandInitials,
   contrastRatio,
+  createCustomPreset,
+  CUSTOM_PRESET_MAX,
+  customPresetListSchema,
+  customPresetSchema,
+  customPresetToPreset,
   DEFAULT_THEME,
+  describeProjectDesign,
   effectiveColor,
   findContrastIssues,
   matchingPresetId,
@@ -216,4 +222,57 @@ test('a preset for one project looks the same whatever the general design is', (
   }
   // Standard auf Standard: keine eigenen Farben nötig
   assert.deepEqual(presetAsProjectTheme(THEME_PRESETS[0], DEFAULT_THEME), { light: {}, dark: {} });
+});
+
+test('a custom preset stores colors and form, not fonts, density or brand', () => {
+  const theme = themeSchema.parse({
+    light: { accent: '#2F6B4F' },
+    radius: 6,
+    shadow: 'md',
+    density: 'compact',
+    brand: { name: 'Muster' },
+    weights: { bold: 800 },
+  });
+  const custom = createCustomPreset('  Kanzlei Grün ', theme, 'custom-1');
+  assert.equal(custom.label, 'Kanzlei Grün');
+  assert.deepEqual(Object.keys(custom.theme).sort(), ['border', 'dark', 'light', 'radius', 'shadow']);
+  // Angewendet auf ein anderes Design: Form und Farben kommen mit, der Rest bleibt.
+  const other = themeSchema.parse({ density: 'comfortable', brand: { name: 'Andere' } });
+  const applied = applyPreset(other, customPresetToPreset(custom));
+  assert.equal(applied.light.accent, '#2F6B4F');
+  assert.equal(applied.radius, 6);
+  assert.equal(applied.density, 'comfortable');
+  assert.equal(applied.brand.name, 'Andere');
+  const presets = [...THEME_PRESETS, customPresetToPreset(custom)];
+  assert.equal(matchingPresetId(applied, presets), 'custom-1');
+  assert.equal(matchingPresetId(applied), null);
+});
+
+test('custom presets are validated', () => {
+  const theme = DEFAULT_THEME;
+  assert.throws(() => createCustomPreset('<b>', theme, 'custom-1'));
+  assert.throws(() => createCustomPreset('   ', theme, 'custom-1'));
+  assert.throws(() => createCustomPreset('x'.repeat(41), theme, 'custom-1'));
+  assert.throws(() => createCustomPreset('Ok', theme, 'standard'));
+  assert.equal(customPresetSchema.safeParse({ id: 'custom-1', label: 'Ok', theme: { light: { accent: 'red' } } }).success, false);
+  const one = createCustomPreset('Eins', theme, 'custom-1');
+  assert.equal(customPresetListSchema.safeParse([one, one]).success, false);
+  const many = Array.from({ length: CUSTOM_PRESET_MAX + 1 }, (_, i) => createCustomPreset(`V${i}`, theme, `custom-${i}`));
+  assert.equal(customPresetListSchema.safeParse(many).success, false);
+  assert.equal(customPresetListSchema.safeParse(many.slice(0, CUSTOM_PRESET_MAX)).success, true);
+});
+
+test('project list names the design each project shows', () => {
+  const navy = THEME_PRESETS.find((preset) => preset.id === 'kanzlei-navy')!;
+  const warm = THEME_PRESETS.find((preset) => preset.id === 'warm')!;
+  const empty = { light: {}, dark: {} };
+  assert.deepEqual(describeProjectDesign(DEFAULT_THEME, empty), { label: 'Standard', own: false });
+  const base = applyPreset(DEFAULT_THEME, navy);
+  assert.deepEqual(describeProjectDesign(base, empty), { label: 'Kanzlei Navy', own: false });
+  assert.deepEqual(describeProjectDesign({ ...base, radius: 3 }, empty), { label: 'Angepasst', own: false });
+  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(warm, base)), { label: 'Warm', own: true });
+  assert.deepEqual(describeProjectDesign(base, { light: { accent: '#123456' }, dark: {} }), { label: 'Eigene Farben', own: true });
+  const custom = customPresetToPreset(createCustomPreset('Kanzlei Grün', themeSchema.parse({ light: { accent: '#2F6B4F' } }), 'custom-1'));
+  const presets = [...THEME_PRESETS, custom];
+  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(custom, base), presets), { label: 'Kanzlei Grün', own: true });
 });
