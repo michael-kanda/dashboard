@@ -4,7 +4,7 @@
 // Das Gesprächsgedächtnis gilt nur innerhalb der Sitzung: Der Browser schickt den Verlauf mit,
 // gespeichert wird nichts.
 import { NextRequest, NextResponse } from 'next/server';
-import { getDemoData } from '@/app/demo-anwalt/demo-ranges';
+import { getDemoData } from '@/app/(app)/demo-anwalt/demo-ranges';
 import { normalizeDateRange } from '@/lib/ai-chat/date-range';
 import { streamTextSafe, textStreamResponse } from '@/lib/ai-config';
 import { buildChatContext } from '@/lib/ai-chat/context';

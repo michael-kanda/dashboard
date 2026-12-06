@@ -46,6 +46,11 @@ function handleSiteRouting(req: NextRequest) {
     if (normalizeHost(host) === APP_HOST) return NextResponse.redirect(`${MARKETING_ORIGIN}/`, 308);
     return marketingResponse(req);
   }
+  // Impressum und Datenschutz gehören zur Landingpage (eigener Rahmen, eigenes Stylesheet):
+  // Aus dem Dashboard führen die Links nach www.datapeak.at. Lokal und in Previews bleiben sie hier.
+  if (MARKETING_PAGES.has(pathname) && normalizeHost(host) === APP_HOST) {
+    return NextResponse.redirect(`${MARKETING_ORIGIN}${pathname}`, 308);
+  }
   return null;
 }
 

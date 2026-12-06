@@ -1,11 +1,10 @@
 // src/app/layout.tsx
+// Gemeinsames Gerüst (html, head, body) für Dashboard und Landingpage. Bewusst ohne CSS-Import:
+// Jede Gruppe bindet ihr eigenes Stylesheet ein, damit die Landingpage nicht das ganze
+// Dashboard-CSS laden muss.
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import "./globals.css";
-import { Providers } from "./providers";
 import { headers } from 'next/headers';
-import MainLayout from '@/components/MainLayout';
-import MarketingShell from '@/components/marketing/MarketingShell';
 import { SITE_HEADER } from '@/lib/site-hosts';
 import { Toaster } from 'sonner';
 import * as Sentry from '@sentry/nextjs';
@@ -60,8 +59,6 @@ export default async function RootLayout({
 }>) {
   // Vom Superadmin gewählte Farben, Rahmen und Schatten; leer, solange nichts geändert wurde.
   const themeCss = themeToCss(await getCachedTheme());
-  // Die Middleware markiert Aufrufe der Landingpage (www.datapeak.at); dort gibt es keine Sidebar.
-  const isMarketing = (await headers()).get(SITE_HEADER) === 'marketing';
 
   return (
     <html lang="de" className={inter.variable} suppressHydrationWarning>
@@ -71,16 +68,10 @@ export default async function RootLayout({
       </head>
       <body className="bg-page">
         <Toaster position="top-right" richColors closeButton />
-        {/* Die Landingpage braucht keine Sitzung; ohne SessionProvider fragt sie /api/auth/session nicht ab. */}
-        {isMarketing ? (
-          <MarketingShell>{children}</MarketingShell>
-        ) : (
-          <Providers>
-            <MainLayout>
-              {children}
-            </MainLayout>
-          </Providers>
-        )}
+        {/* Rahmen und Stylesheet kommen aus den Gruppen: (app)/layout.tsx fürs Dashboard,
+            (marketing)/layout.tsx für die Landingpage. Die Landingpage braucht keine Sitzung;
+            ohne SessionProvider fragt sie /api/auth/session nicht ab. */}
+        {children}
       </body>
     </html>
   );
