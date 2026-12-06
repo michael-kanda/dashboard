@@ -15,6 +15,11 @@ export const THEME_COLOR_KEYS = [
   'muted',
   'border',
   'placeholder',
+  'headerBg',
+  'headerTitle',
+  'headerText',
+  'footerBg',
+  'footerText',
 ] as const;
 export type ThemeColorKey = (typeof THEME_COLOR_KEYS)[number];
 
@@ -31,6 +36,26 @@ export const THEME_COLOR_FIELDS: { key: ThemeColorKey; label: string; descriptio
   { key: 'placeholder', label: 'Platzhaltertext', description: 'Grauer Hinweis in leeren Eingabefeldern' },
 ];
 
+// Kopf- und Fußzeile folgen ohne eigene Farbe der hier genannten allgemeinen Farbe.
+export const THEME_COLOR_FALLBACK: Partial<Record<ThemeColorKey, ThemeColorKey>> = {
+  headerBg: 'page',
+  headerTitle: 'heading',
+  headerText: 'muted',
+  footerBg: 'page',
+  footerText: 'muted',
+};
+
+export const THEME_HEADER_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
+  { key: 'headerBg', label: 'Hintergrund', description: 'Fläche hinter Domain, Zeitraum und Vergleich' },
+  { key: 'headerTitle', label: 'Titel', description: 'Domain des Projekts' },
+  { key: 'headerText', label: 'Nebentext', description: 'Begrüßung, ID, „Betreut durch“, „Stand: gestern“' },
+];
+
+export const THEME_FOOTER_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
+  { key: 'footerBg', label: 'Hintergrund', description: 'Fläche der Fußzeile unter jeder Seite' },
+  { key: 'footerText', label: 'Text und Links', description: 'Copyright, Impressum, Datenschutz' },
+];
+
 // Muss zu design-tokens.css passen; die Rahmenfarbe ist dort halbtransparent, hier der sichtbare Mischwert.
 export const THEME_DEFAULT_COLORS: Record<ThemeMode, Record<ThemeColorKey, string>> = {
   light: {
@@ -44,6 +69,11 @@ export const THEME_DEFAULT_COLORS: Record<ThemeMode, Record<ThemeColorKey, strin
     muted: '#636366',
     border: '#EBEBEB',
     placeholder: '#8E8E93',
+    headerBg: '#FFFFFF',
+    headerTitle: '#1D1D1F',
+    headerText: '#636366',
+    footerBg: '#FFFFFF',
+    footerText: '#636366',
   },
   dark: {
     accent: '#2997FF',
@@ -56,6 +86,11 @@ export const THEME_DEFAULT_COLORS: Record<ThemeMode, Record<ThemeColorKey, strin
     muted: '#A1A1A6',
     border: '#333335',
     placeholder: '#7C7C80',
+    headerBg: '#161617',
+    headerTitle: '#F5F5F7',
+    headerText: '#A1A1A6',
+    footerBg: '#161617',
+    footerText: '#A1A1A6',
   },
 };
 
@@ -164,8 +199,12 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+// Eigene Farbe, sonst die Farbe, der der Bereich folgt (z. B. Kopfzeile → Seitenhintergrund), sonst Standard.
 export function effectiveColor(theme: ThemeSettings, mode: ThemeMode, key: ThemeColorKey): string {
-  return theme[mode][key] ?? THEME_DEFAULT_COLORS[mode][key];
+  const own = theme[mode][key];
+  if (own) return own;
+  const follows = THEME_COLOR_FALLBACK[key];
+  return follows ? effectiveColor(theme, mode, follows) : THEME_DEFAULT_COLORS[mode][key];
 }
 
 export interface ContrastIssue {
@@ -188,6 +227,9 @@ export function findContrastIssues(theme: ThemeSettings): ContrastIssue[] {
       ['Nebentext in der Sidebar', c('muted'), c('sidebar')],
       ['Akzentfarbe (Links) auf Widget-Hintergrund', c('accent'), c('surface')],
       ['Weiße Schrift auf Akzent-Buttons', '#FFFFFF', accentSolid],
+      ['Titel in der Kopfzeile', c('headerTitle'), c('headerBg')],
+      ['Nebentext in der Kopfzeile', c('headerText'), c('headerBg')],
+      ['Text in der Fußzeile', c('footerText'), c('footerBg')],
     ];
     for (const [label, fg, bg] of pairs) {
       const ratio = contrastRatio(fg, bg);
@@ -224,6 +266,12 @@ function modeDeclarations(theme: ThemeSettings, mode: ThemeMode): string[] {
   }
   if (colors.muted) set('--dp-text-muted', colors.muted);
   if (colors.placeholder) set('--dp-field-placeholder', colors.placeholder);
+  // Ohne eigenen Wert greifen in Header und Footer die allgemeinen Farben (var-Fallback im Markup).
+  if (colors.headerBg) set('--dp-header-bg', colors.headerBg);
+  if (colors.headerTitle) set('--dp-header-title', colors.headerTitle);
+  if (colors.headerText) set('--dp-header-text', colors.headerText);
+  if (colors.footerBg) set('--dp-footer-bg', colors.footerBg);
+  if (colors.footerText) set('--dp-footer-text', colors.footerText);
 
   if (!theme.border) set('--dp-card-border', 'transparent');
   else if (colors.border) set('--dp-card-border', colors.border);

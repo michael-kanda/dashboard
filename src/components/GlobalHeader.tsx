@@ -9,6 +9,12 @@ import DateRangeSelector, { type DateRangeOption } from '@/components/DateRangeS
 import ComparisonModeToggle from '@/components/ComparisonModeToggle';
 import type { ComparisonMode } from '@/lib/comparison';
 
+// Farben aus /admin/design (Kopfzeile); ohne eigene Angabe gelten die allgemeinen Farben.
+const HEADER_BG = 'bg-[var(--dp-header-bg,var(--dp-page))]';
+const HEADER_TITLE = 'text-[color:var(--dp-header-title,var(--dp-text-heading))]';
+const HEADER_TEXT = 'text-[color:var(--dp-header-text,var(--dp-text-muted))]';
+const HEADER_TEXT_FAINT = 'text-[color:var(--dp-header-text,var(--dp-text-faint))]';
+
 interface GlobalHeaderProps {
   domain?: string;
   projectId?: string;
@@ -46,20 +52,20 @@ export default function GlobalHeader({
   const userGreeting = trimmedAnsprache ? `${greeting}, ${trimmedAnsprache}` : greeting;
 
   return (
-    <header className="z-40 -mx-[clamp(16px,3vw,40px)] mb-[22px] border-b border-border-subtle bg-page px-[clamp(16px,3vw,40px)] pt-1 print:hidden sm:sticky sm:top-0">
+    <header className={`z-40 -mx-[clamp(16px,3vw,40px)] mb-[22px] border-b border-border-subtle ${HEADER_BG} px-[clamp(16px,3vw,40px)] pt-1 print:hidden sm:sticky sm:top-0`}>
       {/* Ebene 1: wer das Projekt ist */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 pb-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-29 font-bold leading-[1.1] tracking-[-0.02em] text-heading">{domain || 'Projekt Dashboard'}</h1>
+            <h1 className={`truncate text-29 font-bold leading-[1.1] tracking-[-0.02em] ${HEADER_TITLE}`}>{domain || 'Projekt Dashboard'}</h1>
             {isAdmin && <StatusPill>Admin</StatusPill>}
           </div>
           {isAdmin && projectId && <ProjectIdLine projectId={projectId} />}
-          {!isAdmin && !isGuest && <p className="mt-1 text-14 text-muted">{userGreeting}</p>}
+          {!isAdmin && !isGuest && <p className={`mt-1 text-14 ${HEADER_TEXT}`}>{userGreeting}</p>}
         </div>
 
         {userEmail && (
-          <span className="inline-flex items-center gap-1.5 text-14 text-muted">
+          <span className={`inline-flex items-center gap-1.5 text-14 ${HEADER_TEXT}`}>
             <Avatar email={userEmail} size={22} />
             <span>Betreut durch {userEmail.toLowerCase()}</span>
           </span>
@@ -75,7 +81,7 @@ export default function GlobalHeader({
           )}
         </div>
         <span
-          className="inline-flex items-center gap-1.5 text-13 text-faint"
+          className={`inline-flex items-center gap-1.5 text-13 ${HEADER_TEXT_FAINT}`}
           title="Daten bis gestern, die letzten Tage ergänzt Google noch"
         >
           <Clock size={13} aria-hidden="true" />
@@ -101,14 +107,14 @@ function ProjectIdLine({ projectId }: { projectId: string }) {
   };
 
   return (
-    <div className="mt-1 flex items-center gap-1.5 text-13 text-faint">
+    <div className={`mt-1 flex items-center gap-1.5 text-13 ${HEADER_TEXT_FAINT}`}>
       <span className="font-mono">ID {projectId}</span>
       <button
         type="button"
         onClick={copy}
         aria-label={copied ? 'ID kopiert' : 'ID kopieren'}
         title={copied ? 'Kopiert' : 'ID kopieren'}
-        className="inline-flex h-6 w-6 items-center justify-center rounded-md text-faint transition-colors hover:bg-surface-secondary hover:text-heading"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-surface-secondary hover:text-heading"
       >
         {copied ? <Check2 size={13} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
       </button>

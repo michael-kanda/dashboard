@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   contrastRatio,
   DEFAULT_THEME,
+  effectiveColor,
   findContrastIssues,
   normalizeHex,
   themeSchema,
@@ -83,4 +84,25 @@ test('placeholder color applies per mode', () => {
 test('themes saved before font sizes existed still load', () => {
   const parsed = themeSchema.parse({ light: { accent: '#0066CC' }, radius: 10 });
   assert.deepEqual(parsed.sizes, {});
+});
+
+test('header and footer follow the general colors until set', () => {
+  const theme = themeSchema.parse({ light: { page: '#F0F0F0', muted: '#555555' } });
+  assert.equal(effectiveColor(theme, 'light', 'headerBg'), '#F0F0F0');
+  assert.equal(effectiveColor(theme, 'light', 'footerText'), '#555555');
+  assert.doesNotMatch(themeToCss(theme), /--dp-header|--dp-footer/);
+
+  const custom = themeSchema.parse({ dark: { headerBg: '#003366', footerText: '#EEEEEE' } });
+  assert.equal(effectiveColor(custom, 'dark', 'headerBg'), '#003366');
+  const css = themeToCss(custom);
+  assert.match(css, /html\.dark\{[^}]*--dp-header-bg:#003366/);
+  assert.match(css, /html\.dark\{[^}]*--dp-footer-text:#EEEEEE/);
+  assert.doesNotMatch(css, /html:root:not/);
+  assert.equal(themeSchema.safeParse({ light: { headerBg: '#000;}x{' } }).success, false);
+});
+
+test('flags unreadable header and footer colors', () => {
+  const issues = findContrastIssues(themeSchema.parse({ light: { headerBg: '#1D1D1F', footerBg: '#636366' } }));
+  assert.ok(issues.some((issue) => issue.label === 'Titel in der Kopfzeile'));
+  assert.ok(issues.some((issue) => issue.label === 'Text in der Fußzeile'));
 });

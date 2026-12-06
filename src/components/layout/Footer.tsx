@@ -2,14 +2,16 @@
 // Gemeinsame Fußzeile für Dashboard und Landingpage.
 import Link from 'next/link';
 
-const linkClass = 'transition-colors duration-150 hover:text-heading hover:underline';
-
-/** Eine Zeile: © Jahr Michael Kanda – Komplize für Web & KI | Impressum | Datenschutzerklärung */
-export function FooterLine({ className = '' }: { className?: string }) {
+/**
+ * Eine Zeile: © Jahr Michael Kanda – Komplize für Web & KI | Impressum | Datenschutzerklärung
+ * colorClassName ersetzt die Textfarbe; dann bleibt beim Darüberfahren die Farbe und nur die Unterstreichung kommt dazu.
+ */
+export function FooterLine({ className = '', colorClassName }: { className?: string; colorClassName?: string }) {
   const currentYear = new Date().getFullYear();
+  const linkClass = `transition-colors duration-150 hover:underline ${colorClassName ? '' : 'hover:text-heading'}`;
 
   return (
-    <p className={`text-13 text-muted ${className}`}>
+    <p className={`text-13 ${colorClassName ?? 'text-muted'} ${className}`}>
       {/* Am Handy steht der Name in einer eigenen Zeile, die Links darunter */}
       <span className="block sm:inline">
         &copy; {currentYear}{' '}
@@ -28,8 +30,12 @@ export function FooterLine({ className = '' }: { className?: string }) {
 
 export default function Footer() {
   return (
-    <footer className="mt-12 w-full border-t border-border-subtle py-6">
-      <FooterLine className="w-full px-6 text-center" />
+    // Farben aus /admin/design (Fußzeile); ohne eigene Angabe gelten Seitenhintergrund und Nebentext.
+    <footer className="mt-12 w-full border-t border-border-subtle bg-[var(--dp-footer-bg,var(--dp-page))] py-6">
+      <FooterLine
+        className="w-full px-6 text-center"
+        colorClassName="text-[color:var(--dp-footer-text,var(--dp-text-muted))]"
+      />
     </footer>
   );
 }

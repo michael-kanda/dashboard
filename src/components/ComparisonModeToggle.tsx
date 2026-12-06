@@ -20,7 +20,7 @@ export default function ComparisonModeToggle({ value, onChange, className = '', 
   if (variant === 'segmented') {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
-        <span className="whitespace-nowrap text-13 text-muted">Vergleich mit</span>
+        <span className="whitespace-nowrap text-13 text-[color:var(--dp-header-text,var(--dp-text-muted))]">Vergleich mit</span>
         <div role="radiogroup" aria-label="Vergleich mit" className="grid flex-1 grid-cols-2 gap-0.5 rounded-md bg-surface-secondary p-0.5 sm:flex-none">
           {OPTIONS.map((option) => {
             const selected = value === option.value;

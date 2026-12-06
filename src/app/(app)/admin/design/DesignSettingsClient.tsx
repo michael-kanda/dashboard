@@ -23,8 +23,12 @@ import {
   MAX_RADIUS,
   MIN_FONT_SIZE,
   SHADOW_OPTIONS,
+  THEME_COLOR_FALLBACK,
   THEME_COLOR_FIELDS,
   THEME_DEFAULT_COLORS,
+  THEME_FOOTER_FIELDS,
+  THEME_HEADER_FIELDS,
+  effectiveColor,
   findContrastIssues,
   normalizeHex,
   themeToCss,
@@ -148,8 +152,10 @@ export default function DesignSettingsClient({ initialTheme }: { initialTheme: T
   const setColor = (key: ThemeColorKey, hex: string | null) => {
     setTheme((prev) => {
       const colors = { ...prev[mode] };
-      // Ein Wert gleich dem Standard ist keine Änderung.
-      if (hex === null || hex === THEME_DEFAULT_COLORS[mode][key]) delete colors[key];
+      // Ein Wert gleich dem Standard bzw. der Farbe, der der Bereich folgt, ist keine Änderung.
+      const follows = THEME_COLOR_FALLBACK[key];
+      const base = follows ? effectiveColor(prev, mode, follows) : THEME_DEFAULT_COLORS[mode][key];
+      if (hex === null || hex === base) delete colors[key];
       else colors[key] = hex;
       return { ...prev, [mode]: colors };
     });
@@ -172,6 +178,32 @@ export default function DesignSettingsClient({ initialTheme }: { initialTheme: T
       return { ...prev, sizes };
     });
   };
+
+  const renderColorRows = (fields: { key: ThemeColorKey; label: string; description: string }[], area?: string) =>
+    fields.map(({ key, label, description }) => {
+      const override = theme[mode][key];
+      const disabled = key === 'border' && !theme.border;
+      const fullLabel = area ? `${area}: ${label}` : label;
+      return (
+        <GroupedRow
+          key={key}
+          label={label}
+          description={disabled ? 'Rahmen sind ausgeschaltet' : description}
+          htmlFor={`color-${key}`}
+        >
+          <fieldset disabled={disabled} className={disabled ? 'opacity-50' : undefined}>
+            <ColorInput
+              id={`color-${key}`}
+              label={fullLabel}
+              value={effectiveColor(theme, mode, key)}
+              isDefault={!override}
+              onChange={(hex) => setColor(key, hex)}
+              onReset={() => setColor(key, null)}
+            />
+          </fieldset>
+        </GroupedRow>
+      );
+    });
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -198,7 +230,7 @@ export default function DesignSettingsClient({ initialTheme }: { initialTheme: T
     <PageContainer>
       <PageHeader
         title="Design"
-        subtitle={isDirty ? 'Ungespeicherte Änderungen, die Vorschau zeigt sie bereits' : 'Farben, Schrift, Rahmen und Schatten für alle Nutzer, auch auf der Landingpage'}
+        subtitle={isDirty ? 'Ungespeicherte Änderungen, die Vorschau zeigt sie bereits' : 'Farben, Kopf- und Fußzeile, Schrift, Rahmen und Schatten für alle Nutzer, auch auf der Landingpage'}
       >
         <Button variant="plain" onClick={() => setTheme(saved)} disabled={!isDirty || isSaving}>
           Verwerfen
@@ -216,32 +248,22 @@ export default function DesignSettingsClient({ initialTheme }: { initialTheme: T
               help={`Werte für den Modus „${MODE_LABEL[mode]}“. Leere Werte nutzen den Standard.`}
               actions={<SegmentedControl label="Modus" options={MODE_OPTIONS} value={mode} onChange={setMode} />}
             />
-            <GroupedSection>
-              {THEME_COLOR_FIELDS.map(({ key, label, description }) => {
-                const override = theme[mode][key];
-                const disabled = key === 'border' && !theme.border;
-                return (
-                  <GroupedRow
-                    key={key}
-                    label={label}
-                    description={disabled ? 'Rahmen sind ausgeschaltet' : description}
-                    htmlFor={`color-${key}`}
-                  >
-                    <fieldset disabled={disabled} className={disabled ? 'opacity-50' : undefined}>
-                      <ColorInput
-                        id={`color-${key}`}
-                        label={label}
-                        value={override ?? THEME_DEFAULT_COLORS[mode][key]}
-                        isDefault={!override}
-                        onChange={(hex) => setColor(key, hex)}
-                        onReset={() => setColor(key, null)}
-                      />
-                    </fieldset>
-                  </GroupedRow>
-                );
-              })}
-            </GroupedSection>
+            <GroupedSection>{renderColorRows(THEME_COLOR_FIELDS)}</GroupedSection>
           </section>
+
+          <GroupedSection
+            title="Kopfzeile"
+            help={`Oberer Bereich im Projekt-Dashboard, Modus „${MODE_LABEL[mode]}“. Ohne eigene Farbe gilt die allgemeine.`}
+          >
+            {renderColorRows(THEME_HEADER_FIELDS, 'Kopfzeile')}
+          </GroupedSection>
+
+          <GroupedSection
+            title="Fußzeile"
+            help={`Unter jeder Seite, Modus „${MODE_LABEL[mode]}“. Ohne eigene Farbe gilt die allgemeine.`}
+          >
+            {renderColorRows(THEME_FOOTER_FIELDS, 'Fußzeile')}
+          </GroupedSection>
 
           <GroupedSection title="Rahmen und Form" help="Gilt für Widgets, Listen und Kacheln in beiden Modi.">
             <GroupedRow label="Rahmen anzeigen" description="Feine Linie um jedes Widget">
@@ -353,6 +375,20 @@ export default function DesignSettingsClient({ initialTheme }: { initialTheme: T
               <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button size="sm" tabIndex={-1}>Button</Button>
                 <span className="text-14 font-medium text-accent">Link</span>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <SectionTitle title="Kopf- und Fußzeile" help="Verkleinert, wie im Projekt-Dashboard." />
+            <div className="dashboard-widget-surface overflow-hidden p-0" aria-hidden="true">
+              <div className="border-b border-border-subtle px-4 py-3" style={{ background: 'var(--dp-header-bg, var(--dp-page))' }}>
+                <p className="text-18 font-bold" style={{ color: 'var(--dp-header-title, var(--dp-text-heading))' }}>kanzlei-beispiel.at</p>
+                <p className="mt-0.5 text-12" style={{ color: 'var(--dp-header-text, var(--dp-text-muted))' }}>Guten Tag, Frau Muster · Stand: gestern</p>
+              </div>
+              <div className="h-14 bg-page" />
+              <div className="border-t border-border-subtle px-4 py-2.5 text-center text-12" style={{ background: 'var(--dp-footer-bg, var(--dp-page))', color: 'var(--dp-footer-text, var(--dp-text-muted))' }}>
+                © 2026 · Impressum · Datenschutzerklärung
               </div>
             </div>
           </section>
