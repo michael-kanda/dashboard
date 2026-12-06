@@ -20,13 +20,14 @@ export const THEME_COLOR_KEYS = [
   'headerText',
   'footerBg',
   'footerText',
+  'sidebarText',
+  'sidebarActive',
 ] as const;
 export type ThemeColorKey = (typeof THEME_COLOR_KEYS)[number];
 
 export const THEME_COLOR_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
   { key: 'accent', label: 'Akzentfarbe', description: 'Buttons, Links, aktive Einträge, Hauptlinie im Diagramm' },
   { key: 'page', label: 'Seitenhintergrund', description: 'Fläche hinter den Widgets' },
-  { key: 'sidebar', label: 'Sidebar', description: 'Hintergrund der Navigation links' },
   { key: 'surface', label: 'Widget-Hintergrund', description: 'Widgets, Listen, Dialoge' },
   { key: 'surfaceSecondary', label: 'Ruhige Flächen', description: 'Tabellenköpfe und Nebenflächen' },
   { key: 'heading', label: 'Überschriften', description: 'Titel und hervorgehobener Text' },
@@ -43,12 +44,20 @@ export const THEME_COLOR_FALLBACK: Partial<Record<ThemeColorKey, ThemeColorKey>>
   headerText: 'muted',
   footerBg: 'page',
   footerText: 'muted',
+  sidebarText: 'text',
+  sidebarActive: 'accent',
 };
 
 export const THEME_HEADER_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
   { key: 'headerBg', label: 'Hintergrund', description: 'Fläche hinter Domain, Zeitraum und Vergleich' },
   { key: 'headerTitle', label: 'Titel', description: 'Domain des Projekts' },
   { key: 'headerText', label: 'Nebentext', description: 'Begrüßung, ID, „Betreut durch“, „Stand: gestern“' },
+];
+
+export const THEME_SIDEBAR_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
+  { key: 'sidebar', label: 'Hintergrund', description: 'Fläche der Navigation links' },
+  { key: 'sidebarText', label: 'Text', description: 'Menüeinträge, Gruppentitel und Name' },
+  { key: 'sidebarActive', label: 'Aktiver Eintrag', description: 'Hintergrund der geöffneten Seite, Schrift darauf weiß' },
 ];
 
 export const THEME_FOOTER_FIELDS: { key: ThemeColorKey; label: string; description: string }[] = [
@@ -74,6 +83,8 @@ export const THEME_DEFAULT_COLORS: Record<ThemeMode, Record<ThemeColorKey, strin
     headerText: '#636366',
     footerBg: '#FFFFFF',
     footerText: '#636366',
+    sidebarText: '#3A3A3C',
+    sidebarActive: '#0066CC',
   },
   dark: {
     accent: '#2997FF',
@@ -91,6 +102,8 @@ export const THEME_DEFAULT_COLORS: Record<ThemeMode, Record<ThemeColorKey, strin
     headerText: '#A1A1A6',
     footerBg: '#161617',
     footerText: '#A1A1A6',
+    sidebarText: '#D1D1D6',
+    sidebarActive: '#0A6FD6',
   },
 };
 
@@ -151,6 +164,20 @@ export const FONT_SIZE_STEP = 5;
 export const DEFAULT_RADIUS = 14;
 export const MAX_RADIUS = 24;
 
+// Abstände: Faktor auf die Tailwind-Abstände im Inhaltsbereich (Sidebar bleibt gleich).
+export const DENSITY_LEVELS = ['compact', 'normal', 'comfortable'] as const;
+export type DensityLevel = (typeof DENSITY_LEVELS)[number];
+
+export const DENSITY_OPTIONS: { value: DensityLevel; label: string }[] = [
+  { value: 'compact', label: 'Kompakt' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'comfortable', label: 'Luftig' },
+];
+
+const DENSITY_FACTOR: Record<DensityLevel, number> = { compact: 0.875, normal: 1, comfortable: 1.125 };
+
+export const BRAND_NAME_MAX = 40;
+
 export const HEX_COLOR = /^#[0-9A-F]{6}$/;
 
 const hexColor = z.string().regex(HEX_COLOR, 'Farbe als #RRGGBB angeben');
@@ -158,10 +185,26 @@ const modeColors = z.partialRecord(z.enum(THEME_COLOR_KEYS), hexColor);
 const fontWeight = z.number().int().refine((value) => (ALLOWED_WEIGHTS as readonly number[]).includes(value));
 const fontSize = z.number().int().min(MIN_FONT_SIZE).max(MAX_FONT_SIZE).multipleOf(FONT_SIZE_STEP);
 
+// Name und Logo landen nur im Markup (von React maskiert), nie im CSS.
+const brandSchema = z.object({
+  name: z.string().trim().min(1).max(BRAND_NAME_MAX).regex(/^[^<>\u0000-\u001F]+$/, 'Ungültige Zeichen').optional(),
+  logoUrl: z.string().trim().max(500, 'Adresse ist zu lang').url('Keine gültige Adresse').startsWith('https://', 'Logo-Adresse muss mit https:// beginnen').optional(),
+});
+export type ThemeBrand = z.infer<typeof brandSchema>;
+
+// Kürzel im Quadrat ohne Logo: die ersten zwei Buchstaben des Namens, bei zwei Wörtern deren Anfänge.
+export function brandInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2);
+  return letters.toUpperCase();
+}
+
 // Nur diese Werte kommen ins CSS; alles andere wird abgelehnt.
 export const themeSchema = z.object({
   light: modeColors.default({}),
   dark: modeColors.default({}),
+  density: z.enum(DENSITY_LEVELS).default('normal'),
+  brand: brandSchema.default({}),
   border: z.boolean().default(true),
   shadow: z.enum(SHADOW_LEVELS).default('none'),
   radius: z.number().int().min(0).max(MAX_RADIUS).default(DEFAULT_RADIUS),
@@ -172,6 +215,36 @@ export const themeSchema = z.object({
 export type ThemeSettings = z.infer<typeof themeSchema>;
 
 export const DEFAULT_THEME: ThemeSettings = themeSchema.parse({});
+
+// Design eines einzelnen Projekts: nur Farben, alles andere gilt für alle Projekte.
+export const projectThemeSchema = z.object({
+  light: modeColors.default({}),
+  dark: modeColors.default({}),
+});
+export type ProjectTheme = z.infer<typeof projectThemeSchema>;
+
+export const EMPTY_PROJECT_THEME: ProjectTheme = { light: {}, dark: {} };
+
+export function isProjectThemeEmpty(project: ProjectTheme): boolean {
+  return Object.keys(project.light).length === 0 && Object.keys(project.dark).length === 0;
+}
+
+// Allgemeines Design mit den Projektfarben darüber.
+export function mergeProjectTheme(base: ThemeSettings, project: ProjectTheme): ThemeSettings {
+  return {
+    ...base,
+    light: { ...base.light, ...project.light },
+    dark: { ...base.dark, ...project.dark },
+  };
+}
+
+// CSS des allgemeinen Designs samt Projektfarben. Wird nach dem allgemeinen Design eingebunden und
+// gewinnt bei gleichen Selektoren; leer, wenn das Projekt keine eigenen Farben hat.
+export function projectThemeToCss(base: ThemeSettings, project: ProjectTheme): string {
+  const parsed = projectThemeSchema.safeParse(project);
+  if (!parsed.success || isProjectThemeEmpty(parsed.data)) return '';
+  return themeToCss(mergeProjectTheme(base, parsed.data));
+}
 
 // „#abc“, „abc“, „#aabbcc“ → „#AABBCC“; ungültig → null.
 export function normalizeHex(input: string): string | null {
@@ -186,6 +259,17 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
+// Mischt a mit b (share = Anteil von a), z. B. für gedämpften Text auf einer Fläche.
+export function mixHex(a: string, b: string, share: number): string {
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  const mix = (x: number, y: number) => Math.round(x * share + y * (1 - share)).toString(16).padStart(2, '0');
+  return `#${mix(ar, br)}${mix(ag, bg)}${mix(ab, bb)}`.toUpperCase();
+}
+
+// Gruppentitel und Rollen in der Sidebar: Sidebar-Text zu 78 % auf dem Sidebar-Hintergrund.
+const SIDEBAR_MUTED_SHARE = 0.78;
+
 function luminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map((channel) => {
     const c = channel / 255;
@@ -199,12 +283,32 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-// Eigene Farbe, sonst die Farbe, der der Bereich folgt (z. B. Kopfzeile → Seitenhintergrund), sonst Standard.
-export function effectiveColor(theme: ThemeSettings, mode: ThemeMode, key: ThemeColorKey): string {
+// Buttonfarbe zur Akzentfarbe: so weit abgedunkelt, dass weiße Schrift 4,5:1 erreicht.
+// Links behalten die (im Dunkelmodus meist hellere) Akzentfarbe selbst.
+export function readableSolid(accent: string): string {
+  for (let share = 1; share > 0; share -= 0.05) {
+    const candidate = mixHex(accent, '#000000', share);
+    if (contrastRatio('#FFFFFF', candidate) >= 4.5) return candidate;
+  }
+  return '#000000';
+}
+
+type ColorSource = Pick<ThemeSettings, 'light' | 'dark'>;
+
+function isOverridden(theme: ColorSource, mode: ThemeMode, key: ThemeColorKey): boolean {
+  if (theme[mode][key]) return true;
+  const follows = THEME_COLOR_FALLBACK[key];
+  return follows ? isOverridden(theme, mode, follows) : false;
+}
+
+// Eigene Farbe; sonst die geänderte Farbe, der der Bereich folgt (z. B. Kopfzeile → Seitenhintergrund);
+// sonst der eigene Standard.
+export function effectiveColor(theme: ColorSource, mode: ThemeMode, key: ThemeColorKey): string {
   const own = theme[mode][key];
   if (own) return own;
   const follows = THEME_COLOR_FALLBACK[key];
-  return follows ? effectiveColor(theme, mode, follows) : THEME_DEFAULT_COLORS[mode][key];
+  if (follows && isOverridden(theme, mode, follows)) return effectiveColor(theme, mode, follows);
+  return THEME_DEFAULT_COLORS[mode][key];
 }
 
 export interface ContrastIssue {
@@ -218,18 +322,20 @@ export function findContrastIssues(theme: ThemeSettings): ContrastIssue[] {
   const issues: ContrastIssue[] = [];
   for (const mode of ['light', 'dark'] as const) {
     const c = (key: ThemeColorKey) => effectiveColor(theme, mode, key);
-    const accentSolid = theme[mode].accent ?? DEFAULT_ACCENT_SOLID[mode];
+    const accentSolid = theme[mode].accent ? readableSolid(theme[mode].accent) : DEFAULT_ACCENT_SOLID[mode];
     const pairs: [string, string, string][] = [
       ['Überschriften auf Widget-Hintergrund', c('heading'), c('surface')],
       ['Fließtext auf Widget-Hintergrund', c('text'), c('surface')],
       ['Nebentext auf Widget-Hintergrund', c('muted'), c('surface')],
       ['Fließtext auf Seitenhintergrund', c('text'), c('page')],
-      ['Nebentext in der Sidebar', c('muted'), c('sidebar')],
+      ['Nebentext in der Sidebar', theme[mode].sidebarText ? mixHex(c('sidebarText'), c('sidebar'), SIDEBAR_MUTED_SHARE) : c('muted'), c('sidebar')],
       ['Akzentfarbe (Links) auf Widget-Hintergrund', c('accent'), c('surface')],
       ['Weiße Schrift auf Akzent-Buttons', '#FFFFFF', accentSolid],
       ['Titel in der Kopfzeile', c('headerTitle'), c('headerBg')],
       ['Nebentext in der Kopfzeile', c('headerText'), c('headerBg')],
       ['Text in der Fußzeile', c('footerText'), c('footerBg')],
+      ['Text in der Sidebar', c('sidebarText'), c('sidebar')],
+      ['Weiße Schrift auf aktivem Sidebar-Eintrag', '#FFFFFF', theme[mode].sidebarActive ?? accentSolid],
     ];
     for (const [label, fg, bg] of pairs) {
       const ratio = contrastRatio(fg, bg);
@@ -247,7 +353,7 @@ function modeDeclarations(theme: ThemeSettings, mode: ThemeMode): string[] {
   if (colors.accent) {
     const [r, g, b] = hexToRgb(colors.accent);
     set('--dp-accent', colors.accent);
-    set('--dp-accent-solid', colors.accent);
+    set('--dp-accent-solid', readableSolid(colors.accent));
     set('--dp-accent-tint', `rgba(${r}, ${g}, ${b}, ${mode === 'dark' ? 0.12 : 0.1})`);
     set('--dp-brand-hover', colors.accent);
     set('--dp-chart-1', colors.accent);
@@ -280,6 +386,29 @@ function modeDeclarations(theme: ThemeSettings, mode: ThemeMode): string[] {
   return out;
 }
 
+// Gilt nur im Bereich der Sidebar (data-sidebar-theme): dort werden die Textfarben und der
+// aktive Eintrag umgefärbt, ohne den Rest der Seite zu berühren.
+function sidebarDeclarations(theme: ThemeSettings, mode: ThemeMode): string[] {
+  const colors = theme[mode];
+  const out: string[] = [];
+  if (colors.sidebarText) {
+    const muted = mixHex(colors.sidebarText, effectiveColor(theme, mode, 'sidebar'), SIDEBAR_MUTED_SHARE);
+    for (const name of ['--dp-text-heading', '--dp-text-strong', '--dp-text-body', '--dp-text-secondary']) {
+      out.push(`${name}:${colors.sidebarText}`);
+    }
+    out.push(`--dp-text-muted:${muted}`, `--dp-text-faint:${muted}`);
+  }
+  if (colors.sidebarActive) out.push(`--dp-accent-solid:${colors.sidebarActive}`);
+  // Symbole und der aktive Abschnitt nutzen die Akzentfarbe. Ist sie auf der Sidebar schlecht lesbar
+  // (z. B. Dunkelblau auf dunkler Sidebar), nehmen sie dort die Textfarbe der Sidebar.
+  if (contrastRatio(effectiveColor(theme, mode, 'accent'), effectiveColor(theme, mode, 'sidebar')) < 4.5) {
+    const fg = effectiveColor(theme, mode, 'sidebarText');
+    const [r, g, b] = hexToRgb(fg);
+    out.push(`--dp-accent:${fg}`, `--dp-accent-tint:rgba(${r}, ${g}, ${b}, 0.14)`);
+  }
+  return out;
+}
+
 // Erzeugt nur Überschreibungen der Standardwerte. Die Selektoren sind spezifischer als :root und .dark
 // in design-tokens.css; :not(.dark) hält die hellen Werte aus dem Dunkelmodus heraus.
 export function themeToCss(input: ThemeSettings): string {
@@ -304,7 +433,159 @@ export function themeToCss(input: ThemeSettings): string {
 
   const blocks: string[] = [];
   if (global.length) blocks.push(`html:root{${global.join(';')}}`);
+  if (theme.density !== 'normal') blocks.push(`html:root .app-content{--spacing:${0.25 * DENSITY_FACTOR[theme.density]}rem}`);
   if (light.length) blocks.push(`html:root:not(.dark){${light.join(';')}}`);
   if (dark.length) blocks.push(`html.dark{${dark.join(';')}}`);
+  const sidebarLight = sidebarDeclarations(theme, 'light');
+  const sidebarDark = sidebarDeclarations(theme, 'dark');
+  if (sidebarLight.length) blocks.push(`html:root:not(.dark) [data-sidebar-theme]{${sidebarLight.join(';')}}`);
+  if (sidebarDark.length) blocks.push(`html.dark [data-sidebar-theme]{${sidebarDark.join(';')}}`);
   return blocks.join('\n');
+}
+
+// ── Vorlagen ────────────────────────────────────────────────────────────────
+// Eine Vorlage setzt Farben, Rahmen, Schatten und Ecken. Schrift, Abstände, Logo und Name bleiben.
+export interface ThemePreset {
+  id: string;
+  label: string;
+  description: string;
+  theme: Pick<ThemeSettings, 'light' | 'dark' | 'border' | 'shadow' | 'radius'>;
+}
+
+export const THEME_PRESETS: ThemePreset[] = [
+  {
+    id: 'standard',
+    label: 'Standard',
+    description: 'Hell und ruhig, blaue Akzente',
+    theme: { light: {}, dark: {}, border: true, shadow: 'none', radius: DEFAULT_RADIUS },
+  },
+  {
+    id: 'kanzlei-navy',
+    label: 'Kanzlei Navy',
+    description: 'Dunkelblaue Navigation, Kopf- und Fußzeile',
+    theme: {
+      light: {
+        accent: '#1F4E8C', page: '#F6F7F9', surface: '#FFFFFF', surfaceSecondary: '#F4F6F9',
+        heading: '#0F1E33', text: '#2E3A4B', muted: '#566275', border: '#E1E5EB',
+        sidebar: '#0F2A4A', sidebarText: '#E8EEF6', sidebarActive: '#2D6CB5',
+        headerBg: '#0F2A4A', headerTitle: '#FFFFFF', headerText: '#B8C7DA',
+        footerBg: '#0F2A4A', footerText: '#B8C7DA',
+      },
+      dark: {
+        accent: '#4D8FD6', page: '#0B1624', surface: '#12233A', surfaceSecondary: '#172B45',
+        heading: '#F2F5F9', text: '#CFD8E3', muted: '#94A3B8', border: '#24384F',
+        sidebar: '#0F2036', sidebarText: '#DCE6F2', sidebarActive: '#2D6CB5',
+        headerBg: '#0F2036', headerTitle: '#FFFFFF', headerText: '#A9B8CC',
+        footerBg: '#0F2036', footerText: '#A9B8CC',
+      },
+      border: true,
+      shadow: 'sm',
+      radius: 10,
+    },
+  },
+  {
+    id: 'warm',
+    label: 'Warm',
+    description: 'Cremetöne mit Terrakotta',
+    theme: {
+      light: {
+        accent: '#A34A1F', page: '#FBF8F4', surface: '#FFFFFF', surfaceSecondary: '#FAF6F1',
+        heading: '#2B2118', text: '#4A3F35', muted: '#6E6155', border: '#EADFD3',
+        sidebar: '#F3ECE3', sidebarText: '#4A3F35',
+      },
+      dark: {
+        accent: '#E0875A', page: '#1A1613', surface: '#241F1B', surfaceSecondary: '#2B2520',
+        heading: '#F6EFE8', text: '#DDD2C6', muted: '#A89A8C', border: '#3A322B',
+        sidebar: '#211C18', sidebarText: '#DDD2C6',
+      },
+      border: true,
+      shadow: 'md',
+      radius: 18,
+    },
+  },
+  {
+    id: 'natur',
+    label: 'Natur',
+    description: 'Gedecktes Grün, viel Weiß',
+    theme: {
+      light: {
+        accent: '#2F6B4F', page: '#F7F9F7', surface: '#FFFFFF', surfaceSecondary: '#F6FAF7',
+        heading: '#17261E', text: '#33443B', muted: '#5A6B62', border: '#DFE7E1',
+        sidebar: '#EEF3EF',
+      },
+      dark: {
+        accent: '#5FB088', page: '#121714', surface: '#1A221D', surfaceSecondary: '#202A24',
+        heading: '#EEF4F0', text: '#CBD7D0', muted: '#93A59B', border: '#2C3A32',
+        sidebar: '#161D19',
+      },
+      border: true,
+      shadow: 'none',
+      radius: 12,
+    },
+  },
+  {
+    id: 'hoher-kontrast',
+    label: 'Hoher Kontrast',
+    description: 'Maximale Lesbarkeit, deutliche Rahmen',
+    theme: {
+      light: {
+        accent: '#0040A0', heading: '#000000', text: '#111111', muted: '#3A3A3C',
+        border: '#8E8E93', placeholder: '#5A5A5E', surfaceSecondary: '#F2F2F7',
+      },
+      dark: {
+        accent: '#5C9BFF', page: '#000000', surface: '#000000', surfaceSecondary: '#111111',
+        heading: '#FFFFFF', text: '#F2F2F7', muted: '#C7C7CC', border: '#8E8E93',
+        placeholder: '#AEAEB2', sidebar: '#0A0A0A',
+      },
+      border: true,
+      shadow: 'none',
+      radius: 8,
+    },
+  },
+];
+
+// Übernimmt eine Vorlage; Schrift, Abstände, Logo und Name bleiben erhalten.
+export function applyPreset(theme: ThemeSettings, preset: ThemePreset): ThemeSettings {
+  return themeSchema.parse({ ...theme, ...preset.theme });
+}
+
+// Gleiche Farben, egal in welcher Reihenfolge die Schlüssel stehen (Postgres sortiert JSONB um).
+function sameColors(a: ColorSource, b: ColorSource): boolean {
+  return (['light', 'dark'] as const).every((mode) => THEME_COLOR_KEYS.every((key) => a[mode][key] === b[mode][key]));
+}
+
+// Welche Vorlage dem Design gerade genau entspricht (für die Markierung in der Auswahl).
+export function matchingPresetId(theme: ThemeSettings): string | null {
+  return (
+    THEME_PRESETS.find(
+      ({ theme: p }) => sameColors(theme, p) && theme.border === p.border && theme.shadow === p.shadow && theme.radius === p.radius,
+    )?.id ?? null
+  );
+}
+
+// Farbe, wie sie tatsächlich erscheint: der aktive Sidebar-Eintrag nutzt ohne eigene Farbe die Buttonfarbe.
+function renderedColor(theme: ColorSource, mode: ThemeMode, key: ThemeColorKey): string {
+  if (key === 'sidebarActive' && !theme[mode].sidebarActive) {
+    const accent = theme[mode].accent;
+    return accent ? readableSolid(accent) : DEFAULT_ACCENT_SOLID[mode];
+  }
+  return effectiveColor(theme, mode, key);
+}
+
+// Vorlage als Projektfarben: ihre eigenen Farben und dazu jede Farbe, die das allgemeine Design ändert,
+// damit das Projekt wirklich wie die Vorlage aussieht und nicht halb wie das allgemeine Design.
+export function presetAsProjectTheme(preset: ThemePreset, base: ThemeSettings): ProjectTheme {
+  const out: ProjectTheme = { light: {}, dark: {} };
+  for (const mode of ['light', 'dark'] as const) {
+    for (const key of THEME_COLOR_KEYS) {
+      const own = preset.theme[mode][key];
+      if (own) out[mode][key] = own;
+      else if (base[mode][key]) out[mode][key] = renderedColor(preset.theme, mode, key);
+    }
+  }
+  return out;
+}
+
+export function matchingProjectPresetId(base: ThemeSettings, project: ProjectTheme): string | null {
+  return THEME_PRESETS.find((preset) => sameColors(presetAsProjectTheme(preset, base), project))?.id ?? null;
 }

@@ -1,10 +1,30 @@
 // src/app/(app)/admin/design/page.tsx
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
-import { readTheme } from '@/lib/theme-store';
-import DesignSettingsClient from './DesignSettingsClient';
+import { sql } from '@vercel/postgres';
+import { readAllProjectThemes, readTheme } from '@/lib/theme-store';
+import DesignSettingsClient, { type DesignProject } from './DesignSettingsClient';
 
 export const dynamic = 'force-dynamic';
+
+// Projekte für die Auswahl „Gilt für“; ohne Datenbank bleibt nur „Alle Projekte“.
+async function readProjects(): Promise<DesignProject[]> {
+  try {
+    const { rows } = await sql<{ id: string; domain: string | null; is_demo: boolean | null }>`
+      SELECT id::text, domain, is_demo
+      FROM users
+      WHERE role = 'BENUTZER'
+      ORDER BY domain NULLS LAST
+    `;
+    return rows.map((row) => ({
+      id: row.id.toLowerCase(),
+      label: `${row.domain || 'Projekt ohne Domain'}${row.is_demo ? ' (Demo)' : ''}`,
+    }));
+  } catch (error) {
+    console.error('[Design] Projekte laden fehlgeschlagen:', error);
+    return [];
+  }
+}
 
 export default async function DesignSettingsPage() {
   const session = await auth();
@@ -12,5 +32,7 @@ export default async function DesignSettingsPage() {
     redirect('/login');
   }
 
-  return <DesignSettingsClient initialTheme={await readTheme()} />;
+  const [initialTheme, projectThemes, projects] = await Promise.all([readTheme(), readAllProjectThemes(), readProjects()]);
+
+  return <DesignSettingsClient initialTheme={initialTheme} initialProjectThemes={projectThemes} projects={projects} />;
 }

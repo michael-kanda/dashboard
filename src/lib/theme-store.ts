@@ -1,7 +1,15 @@
 // Laden und Speichern der Design-Einstellungen (Tabelle app_settings, Migration 008).
 import { sql } from '@vercel/postgres';
 import { unstable_cache } from 'next/cache';
-import { DEFAULT_THEME, themeSchema, type ThemeSettings } from './theme';
+import {
+  DEFAULT_THEME,
+  EMPTY_PROJECT_THEME,
+  isProjectThemeEmpty,
+  projectThemeSchema,
+  themeSchema,
+  type ProjectTheme,
+  type ThemeSettings,
+} from './theme';
 
 export const THEME_CACHE_TAG = 'app-theme';
 
@@ -46,6 +54,61 @@ export async function saveTheme(theme: ThemeSettings, updatedBy: string): Promis
   await sql`
     INSERT INTO app_settings (key, value, updated_by, updated_at)
     VALUES ('theme', ${JSON.stringify(theme)}::jsonb, ${updatedBy}, NOW())
+    ON CONFLICT (key) DO UPDATE
+      SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+  `;
+}
+
+// ── Design einzelner Projekte (nur Farben), gleiche Tabelle, Schlüssel theme:project:<id> ──
+
+const PROJECT_KEY_PREFIX = 'theme:project:';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isProjectId(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+// Für die Projektseite: Fehler oder fehlende Tabelle bedeuten einfach „keine eigenen Farben“.
+export async function readProjectTheme(projectId: string): Promise<ProjectTheme> {
+  if (!isProjectId(projectId)) return EMPTY_PROJECT_THEME;
+  try {
+    const key = `${PROJECT_KEY_PREFIX}${projectId.toLowerCase()}`;
+    const { rows } = await sql`SELECT value FROM app_settings WHERE key = ${key}`;
+    const parsed = projectThemeSchema.safeParse(rows[0]?.value ?? {});
+    return parsed.success ? parsed.data : EMPTY_PROJECT_THEME;
+  } catch (error) {
+    console.error('[Theme] Projektdesign laden fehlgeschlagen:', error);
+    return EMPTY_PROJECT_THEME;
+  }
+}
+
+// Für Admin → Design: alle Projekte mit eigenen Farben.
+export async function readAllProjectThemes(): Promise<Record<string, ProjectTheme>> {
+  try {
+    const pattern = `${PROJECT_KEY_PREFIX}%`;
+    const { rows } = await sql`SELECT key, value FROM app_settings WHERE key LIKE ${pattern}`;
+    const out: Record<string, ProjectTheme> = {};
+    for (const row of rows) {
+      const parsed = projectThemeSchema.safeParse(row.value ?? {});
+      if (parsed.success) out[String(row.key).slice(PROJECT_KEY_PREFIX.length)] = parsed.data;
+    }
+    return out;
+  } catch (error) {
+    console.error('[Theme] Projektdesigns laden fehlgeschlagen:', error);
+    return {};
+  }
+}
+
+// Ohne eigene Farben wird der Eintrag gelöscht, damit das Projekt wieder dem allgemeinen Design folgt.
+export async function saveProjectTheme(projectId: string, theme: ProjectTheme, updatedBy: string): Promise<void> {
+  const key = `${PROJECT_KEY_PREFIX}${projectId.toLowerCase()}`;
+  if (isProjectThemeEmpty(theme)) {
+    await sql`DELETE FROM app_settings WHERE key = ${key}`;
+    return;
+  }
+  await sql`
+    INSERT INTO app_settings (key, value, updated_by, updated_at)
+    VALUES (${key}, ${JSON.stringify(theme)}::jsonb, ${updatedBy}, NOW())
     ON CONFLICT (key) DO UPDATE
       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
   `;

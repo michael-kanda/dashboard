@@ -2,6 +2,7 @@
 import type { Metadata } from 'next';
 import { Eye } from 'react-bootstrap-icons';
 import ProjectDashboardClient from '@/components/ProjectDashboardClient';
+import ProjectThemeStyle from '@/components/ProjectThemeStyle';
 import type { DateRangeOption } from '@/types/date-range';
 import { loadProjectPageData } from '@/lib/project-page-data';
 import { resolveShareLink } from '@/lib/share-links';
@@ -77,6 +78,7 @@ export default async function SharedProjectPage(
 
   return (
     <>
+      <ProjectThemeStyle projectId={link.projectId} />
       <div className="flex items-center justify-center gap-2 border-b border-border bg-accent-tint px-4 py-2 text-14 text-heading print:hidden" role="status">
         <Eye size={15} aria-hidden="true" className="text-accent" />
         <span>Gastansicht, nur lesen. Gültig bis {expiresLabel} Uhr.</span>

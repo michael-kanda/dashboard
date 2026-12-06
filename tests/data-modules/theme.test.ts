@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  applyPreset,
+  brandInitials,
   contrastRatio,
   DEFAULT_THEME,
   effectiveColor,
   findContrastIssues,
+  matchingPresetId,
+  matchingProjectPresetId,
+  mergeProjectTheme,
   normalizeHex,
+  presetAsProjectTheme,
+  projectThemeSchema,
+  projectThemeToCss,
+  readableSolid,
+  THEME_PRESETS,
   themeSchema,
   themeToCss,
 } from '../../src/lib/theme.ts';
@@ -105,4 +115,105 @@ test('flags unreadable header and footer colors', () => {
   const issues = findContrastIssues(themeSchema.parse({ light: { headerBg: '#1D1D1F', footerBg: '#636366' } }));
   assert.ok(issues.some((issue) => issue.label === 'Titel in der Kopfzeile'));
   assert.ok(issues.some((issue) => issue.label === 'Text in der Fußzeile'));
+});
+
+test('sidebar colors apply only inside the sidebar', () => {
+  const css = themeToCss(themeSchema.parse({ light: { sidebar: '#0F2A4A', sidebarText: '#E8EEF6', sidebarActive: '#2D6CB5' } }));
+  assert.match(css, /html:root:not\(\.dark\)\{[^}]*--dp-sidebar:#0F2A4A/);
+  const scoped = css.match(/html:root:not\(\.dark\) \[data-sidebar-theme\]\{([^}]*)\}/)?.[1] ?? '';
+  assert.match(scoped, /--dp-text-body:#E8EEF6/);
+  assert.match(scoped, /--dp-accent-solid:#2D6CB5/);
+  assert.doesNotMatch(css, /html\.dark \[data-sidebar-theme\]/);
+  // Dunkle Akzentfarbe auf dunkler Sidebar: Symbole und aktiver Abschnitt nehmen dort die Sidebar-Schrift.
+  assert.match(scoped, /--dp-accent:#E8EEF6/);
+  // Ohne Sidebar-Farben kein eigener Block
+  assert.doesNotMatch(themeToCss(DEFAULT_THEME), /data-sidebar-theme/);
+  // Lesbare Akzentfarbe bleibt auch in der Sidebar
+  assert.doesNotMatch(themeToCss(themeSchema.parse({ light: { sidebar: '#EEF3EF', sidebarText: '#33443B' } })), /\[data-sidebar-theme\]\{[^}]*--dp-accent:/);
+});
+
+test('flags unreadable sidebar colors', () => {
+  const issues = findContrastIssues(themeSchema.parse({ light: { sidebar: '#0F2A4A', sidebarText: '#1D1D1F', sidebarActive: '#9CC3FF' } }));
+  assert.ok(issues.some((issue) => issue.label === 'Text in der Sidebar'));
+  assert.ok(issues.some((issue) => issue.label === 'Weiße Schrift auf aktivem Sidebar-Eintrag'));
+});
+
+test('density scales spacing in the content area only', () => {
+  assert.doesNotMatch(themeToCss(DEFAULT_THEME), /--spacing/);
+  assert.match(themeToCss(themeSchema.parse({ density: 'compact' })), /html:root \.app-content\{--spacing:0\.21875rem\}/);
+  assert.match(themeToCss(themeSchema.parse({ density: 'comfortable' })), /--spacing:0\.28125rem/);
+  assert.equal(themeSchema.safeParse({ density: 'riesig' }).success, false);
+});
+
+test('brand name and logo are validated and never reach the CSS', () => {
+  const theme = themeSchema.parse({ brand: { name: '  Kanzlei Muster  ', logoUrl: 'https://example.com/logo.png' } });
+  assert.equal(theme.brand.name, 'Kanzlei Muster');
+  assert.doesNotMatch(themeToCss(theme), /Kanzlei|example\.com/);
+  assert.equal(themeSchema.safeParse({ brand: { logoUrl: 'http://example.com/logo.png' } }).success, false);
+  assert.equal(themeSchema.safeParse({ brand: { logoUrl: 'javascript:alert(1)' } }).success, false);
+  assert.equal(themeSchema.safeParse({ brand: { name: '<script>' } }).success, false);
+  assert.equal(themeSchema.safeParse({ brand: { name: 'x'.repeat(41) } }).success, false);
+  assert.equal(brandInitials('Kanzlei Muster'), 'KM');
+  assert.equal(brandInitials('datapeak'), 'DA');
+});
+
+test('button color stays readable with white text', () => {
+  for (const accent of ['#E0875A', '#5C9BFF', '#FFD60A', '#0066CC']) {
+    assert.ok(contrastRatio('#FFFFFF', readableSolid(accent)) >= 4.5, accent);
+  }
+  assert.equal(readableSolid('#0066CC'), '#0066CC');
+});
+
+test('every preset passes the contrast check', () => {
+  for (const preset of THEME_PRESETS) {
+    const issues = findContrastIssues(applyPreset(DEFAULT_THEME, preset));
+    assert.deepEqual(issues, [], preset.id);
+  }
+});
+
+test('applying a preset keeps fonts, density and brand and is recognized again', () => {
+  const base = themeSchema.parse({ density: 'compact', brand: { name: 'Muster' }, weights: { bold: 800 } });
+  const navy = THEME_PRESETS.find((preset) => preset.id === 'kanzlei-navy')!;
+  const applied = applyPreset(base, navy);
+  assert.equal(applied.density, 'compact');
+  assert.equal(applied.brand.name, 'Muster');
+  assert.equal(applied.weights.bold, 800);
+  assert.equal(matchingPresetId(applied), 'kanzlei-navy');
+  assert.equal(matchingPresetId(DEFAULT_THEME), 'standard');
+  // Nach dem Speichern sortiert Postgres die Schlüssel um; die Vorlage bleibt erkannt.
+  const reordered = { ...applied, light: Object.fromEntries(Object.entries(applied.light).reverse()) };
+  assert.equal(matchingPresetId(reordered), 'kanzlei-navy');
+  assert.equal(matchingPresetId({ ...applied, radius: 3 }), null);
+});
+
+test('project colors sit on top of the general design', () => {
+  const base = themeSchema.parse({ light: { accent: '#1F4E8C', page: '#F6F7F9' }, radius: 10 });
+  const project = projectThemeSchema.parse({ light: { accent: '#2F6B4F' } });
+  const merged = mergeProjectTheme(base, project);
+  assert.equal(merged.light.accent, '#2F6B4F');
+  assert.equal(merged.light.page, '#F6F7F9');
+  assert.equal(merged.radius, 10);
+  assert.equal(projectThemeToCss(base, { light: {}, dark: {} }), '');
+  assert.match(projectThemeToCss(base, project), /--dp-accent:#2F6B4F/);
+  // Nur Farben: andere Felder werden verworfen, ungültige Farben abgelehnt.
+  assert.deepEqual(Object.keys(projectThemeSchema.parse({ light: {}, radius: 3 })), ['light', 'dark']);
+  assert.equal(projectThemeSchema.safeParse({ light: { accent: 'red' } }).success, false);
+});
+
+test('a preset for one project looks the same whatever the general design is', () => {
+  const base = applyPreset(DEFAULT_THEME, THEME_PRESETS.find((preset) => preset.id === 'kanzlei-navy')!);
+  for (const preset of THEME_PRESETS) {
+    const project = presetAsProjectTheme(preset, base);
+    const merged = mergeProjectTheme(base, project);
+    const alone = applyPreset(DEFAULT_THEME, preset);
+    for (const mode of ['light', 'dark'] as const) {
+      for (const key of ['page', 'sidebar', 'accent', 'headerBg', 'headerTitle', 'footerBg', 'sidebarText'] as const) {
+        assert.equal(effectiveColor(merged, mode, key), effectiveColor(alone, mode, key), `${preset.id} ${mode} ${key}`);
+      }
+    }
+    assert.deepEqual(findContrastIssues(merged), [], preset.id);
+    assert.equal(matchingProjectPresetId(base, project), preset.id);
+  }
+  // Standard auf Standard: keine eigenen Farben nötig
+  assert.deepEqual(presetAsProjectTheme(THEME_PRESETS[0], DEFAULT_THEME), { light: {}, dark: {} });
 });

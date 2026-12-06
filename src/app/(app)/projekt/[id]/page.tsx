@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { loadProjectExtras } from '@/lib/project-extras';
 import { loadProjectPageData } from '@/lib/project-page-data';
 import ProjectDashboardClient from '@/components/ProjectDashboardClient';
+import ProjectThemeStyle from '@/components/ProjectThemeStyle';
 import { DateRangeOption } from '@/components/DateRangeSelector';
 import DashboardSyncPending from '@/components/DashboardSyncPending';
 
@@ -61,6 +62,7 @@ export default async function ProjectPage(
 
   return (
     <>
+      <ProjectThemeStyle projectId={projectUser.id} />
       <ProjectDashboardClient
         data={effectiveDashboardData}
         isLoading={!dashboardData}

@@ -18,6 +18,7 @@ import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
 import { roleLabel } from '@/lib/ui-labels';
 import { Avatar } from '@/components/ui/AvatarStack';
 import FontSizeControl from '@/components/FontSizeControl';
+import { brandInitials, type ThemeBrand } from '@/lib/theme';
 import ProjectActions from '@/components/layout/ProjectActions';
 
 // ═══════════════════════════════════════════════════════
@@ -47,7 +48,7 @@ const DASHBOARD_SECTIONS = [
   { id: 'section-semrush',      label: 'Semrush Keywords',      icon: <Search size={14} /> },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
 
@@ -154,8 +155,10 @@ export default function Sidebar() {
   // ═══════════════════════════════════════════════════════
   // LOGO-KONFIGURATION (DATEITAUSCH)
   // ═══════════════════════════════════════════════════════
-  // Mandanten-Logo (White Label) bleibt erhalten; ohne Logo erscheint die DataPeak-Marke.
+  // Reihenfolge: Mandanten-Logo (White Label), dann Logo und Name aus Admin → Design, sonst DataPeak.
   const tenantLogo = session?.user?.logo_url || null;
+  const brandName = brand.name || 'DataPeak';
+  const brandLogo = brand.logoUrl || null;
 
   // ═══════════════════════════════════════════════════════
   // EFFEKTE
@@ -328,10 +331,16 @@ export default function Sidebar() {
         </span>
       ) : (
         <>
-          <span className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-[7px] bg-accent-solid text-12 font-bold text-white">
-            DP
-          </span>
-          {!collapsed && <span className="truncate text-16 font-semibold text-heading">DataPeak</span>}
+          {brandLogo ? (
+            // Beliebige https-Adresse aus Admin → Design; next/image bräuchte jede Domain in der Konfiguration.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brandLogo} alt="" className="h-[26px] w-[26px] flex-shrink-0 rounded-[7px] object-contain" />
+          ) : (
+            <span className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-[7px] bg-accent-solid text-12 font-bold text-white">
+              {brand.name ? brandInitials(brand.name) : 'DP'}
+            </span>
+          )}
+          <span className={collapsed ? 'sr-only' : 'truncate text-16 font-semibold text-heading'}>{brandName}</span>
         </>
       )}
     </Link>
@@ -346,6 +355,7 @@ export default function Sidebar() {
   const renderDesktopSidebar = () => (
     <aside
       data-sidebar
+      data-sidebar-theme
       aria-label="Hauptnavigation"
       className={`sticky top-0 hidden h-screen flex-shrink-0 flex-col border-r border-border bg-sidebar transition-[width] duration-200 ease-out md:flex print:hidden
         ${isCollapsed ? 'w-[64px]' : 'w-[232px]'}`}
@@ -433,7 +443,7 @@ export default function Sidebar() {
   // ═══════════════════════════════════════════════════════
 
   const renderMobileHeader = () => (
-    <header className="relative border-b border-border bg-sidebar md:hidden print:hidden">
+    <header data-sidebar-theme className="relative border-b border-border bg-sidebar md:hidden print:hidden">
       <div className="flex h-14 items-center justify-between px-4">
         {renderBrand(false)}
         <div className="flex items-center gap-1">
