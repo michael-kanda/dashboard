@@ -1,7 +1,8 @@
 // src/components/marketing/HeroLaptop.tsx
 // Hero der Landingpage: ein Laptop, auf dem die echte Demo läuft (Bildschirmfoto der Demo,
 // aufgenommen mit scripts/capture-dashboard-tour.mjs, hell und dunkel).
-// Im Ruhezustand zeigt der Bildschirm nur den oberen Ausschnitt (laptop-top, ~50 KB, LCP-Element).
+// Im Ruhezustand zeigt der Bildschirm nur den oberen Ausschnitt (laptop-top, ~50 KB, LCP-Element;
+// am Handy laptop-top-xs, ~20 KB).
 // Das lange Bild für den Scroll-Effekt (laptop-sm, ~160 KB) lädt erst nach dem Seitenaufbau und nur
 // auf Geräten mit Maus: Mit der Maus darüber scrollt das Dashboard langsam nach unten und wieder hoch.
 // Ein Klick öffnet die Live-Demo in einem neuen Tab.
@@ -13,15 +14,32 @@ import { BoxArrowUpRight } from 'react-bootstrap-icons';
 const ALT = 'Das DataPeak-Dashboard in der Demo mit Kennzahlen, Zielen, Verlauf, Standorten und KI-Traffic einer erfundenen Kanzlei';
 
 // Hell und dunkel als zwei Bilder; das ausgeblendete lädt der Browser nicht (loading="lazy").
+// Mit `variants` (Dateiname ohne Thema, Breite in px) und `sizes` wählt der Browser die passende
+// Größe: Handys laden die Viertelbreite („-xs“), statt eines Bildes, das viermal so groß ist wie nötig.
 /* eslint-disable @next/next/no-img-element */
-function ThemedImage({ name, className, width, height, alt = ALT }: { name: string; className: string; width: number; height: number; alt?: string }) {
+function ThemedImage({ name, className, width, height, alt = ALT, variants, sizes }: {
+  name: string;
+  className: string;
+  width: number;
+  height: number;
+  alt?: string;
+  variants?: [string, number][];
+  sizes?: string;
+}) {
+  const srcSet = (theme: string) => variants?.map(([file, w]) => `/tour/${file}-${theme}.webp ${w}w`).join(', ');
   return (
     <>
-      <img src={`/tour/${name}-light.webp`} alt={alt} width={width} height={height} className={`${className} dark:hidden`} loading="lazy" decoding="async" />
-      <img src={`/tour/${name}-dark.webp`} alt={alt} width={width} height={height} className={`${className} hidden dark:block`} loading="lazy" decoding="async" />
+      <img src={`/tour/${name}-light.webp`} srcSet={srcSet('light')} sizes={sizes} alt={alt} width={width} height={height} className={`${className} dark:hidden`} loading="lazy" decoding="async" />
+      <img src={`/tour/${name}-dark.webp`} srcSet={srcSet('dark')} sizes={sizes} alt={alt} width={width} height={height} className={`${className} hidden dark:block`} loading="lazy" decoding="async" />
     </>
   );
 }
+
+// Breite des Laptop-Bildschirms: am Desktop rechte Spalte des Hero (höchstens ~440 px),
+// darunter rund 84 % der Inhaltsbreite (Deckel 88 %, abzüglich Rahmen)
+const SCREEN_SIZES = '(min-width: 1024px) 440px, calc(84vw - 27px)';
+// Seitenleiste: 18,125 % des Bildschirms
+const SIDEBAR_SIZES = '(min-width: 1024px) 80px, calc(15vw - 5px)';
 
 export default function HeroLaptop({ demoHref }: { demoHref: string }) {
   // Kein Preload fürs Ruhebild: In PageSpeed (gedrosseltes Mobilnetz) konkurrierte ein Preload mit
@@ -58,7 +76,14 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
             aria-label="Live-Demo in neuem Tab öffnen"
             className="group relative block aspect-[16/10] w-full overflow-hidden rounded-[4px] bg-surface focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
           >
-            <ThemedImage name="laptop-top" width={1280} height={800} className="absolute inset-0 h-full w-full object-cover object-top" />
+            <ThemedImage
+              name="laptop-top"
+              width={1280}
+              height={800}
+              variants={[['laptop-top-xs', 640], ['laptop-top', 1280]]}
+              sizes={SCREEN_SIZES}
+              className="absolute inset-0 h-full w-full object-cover object-top"
+            />
             {/* Hover: langes Bild wandert langsam nach unten (9 s), beim Verlassen zügig zurück (1,2 s).
                 Oben deckt es sich mit dem Ruhebild; bis es geladen ist, sieht man das Ruhebild.
                 Erst nach dem Laden eingehängt (nicht beim ersten Hover), sonst springt es ohne Übergang nach unten. */}
@@ -72,7 +97,15 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
               />
             )}
             {/* Seitenleiste bleibt stehen wie in der Demo (232 von 1280 px Breite, volle Bildschirmhöhe) */}
-            <ThemedImage name="laptop-sidebar-sm" width={232} height={800} alt="" className="absolute inset-y-0 left-0 h-full w-[18.125%]" />
+            <ThemedImage
+              name="laptop-sidebar-sm"
+              width={232}
+              height={800}
+              alt=""
+              variants={[['laptop-sidebar-xs', 116], ['laptop-sidebar-sm', 232]]}
+              sizes={SIDEBAR_SIZES}
+              className="absolute inset-y-0 left-0 h-full w-[18.125%]"
+            />
             <span className="absolute bottom-2 right-2 inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-surface/95 px-3 text-12 font-semibold text-heading shadow-[0_8px_24px_-8px_rgba(0,0,0,0.3)] backdrop-blur sm:bottom-3 sm:right-3 sm:h-9 sm:gap-2 sm:px-3.5 sm:text-13">
               Live Demo
               <BoxArrowUpRight size={11} aria-hidden="true" />

@@ -201,6 +201,15 @@ async function main() {
         const smallFile = path.join(OUT_DIR, `vorschau-sm-${theme}.webp`);
         await writeFile(smallFile, Buffer.from(small.data, 'base64'));
         console.log(`${path.relative(ROOT, smallFile)}  (halbe Breite)`);
+        // Kleine Breite (768 px) für Handys: reicht auch für 412 px × 1,75 (PageSpeed mobil)
+        const xs = await send('Page.captureScreenshot', {
+          format: 'webp',
+          quality: 80,
+          clip: { x: 0, y: 0, width: WIDTH, height: 800, scale: 0.3 },
+        });
+        const xsFile = path.join(OUT_DIR, `vorschau-xs-${theme}.webp`);
+        await writeFile(xsFile, Buffer.from(xs.data, 'base64'));
+        console.log(`${path.relative(ROOT, xsFile)}  (768 px)`);
       }
       // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild.
       // Klein für den Laptop-Bildschirm, groß für die Lightbox.
@@ -218,15 +227,18 @@ async function main() {
             await writeFile(file, Buffer.from(data, 'base64'));
             console.log(`${path.relative(ROOT, file)}  ${WIDTH * scale * SCALE}x${height * scale * SCALE}`);
           }
-          // Ruhebild: nur der obere Ausschnitt im Bildschirmformat 16:10, klein (LCP im Hero)
-          const top = await send('Page.captureScreenshot', {
-            format: 'webp',
-            quality: 78,
-            clip: { x: 0, y: 0, width: WIDTH, height: LAPTOP_HEIGHT, scale: 0.5 },
-          });
-          const topFile = path.join(OUT_DIR, `laptop-top-${theme}.webp`);
-          await writeFile(topFile, Buffer.from(top.data, 'base64'));
-          console.log(`${path.relative(ROOT, topFile)}  (Ruhebild)`);
+          // Ruhebild: nur der obere Ausschnitt im Bildschirmformat 16:10, klein (LCP im Hero),
+          // dazu die Viertelbreite (640 px) für Handys (srcset in HeroLaptop.tsx)
+          for (const [suffix, scale] of [['', 0.5], ['-xs', 0.25]]) {
+            const top = await send('Page.captureScreenshot', {
+              format: 'webp',
+              quality: suffix ? 80 : 78,
+              clip: { x: 0, y: 0, width: WIDTH, height: LAPTOP_HEIGHT, scale },
+            });
+            const topFile = path.join(OUT_DIR, `laptop-top${suffix}-${theme}.webp`);
+            await writeFile(topFile, Buffer.from(top.data, 'base64'));
+            console.log(`${path.relative(ROOT, topFile)}  (Ruhebild)`);
+          }
         } else {
           console.warn('Übersprungen: Laptop-Bild, section-ki-traffic fehlt in der Demo');
         }
@@ -260,7 +272,7 @@ async function main() {
       await sleep(1500);
       const sidebar = await evaluate(send, `(() => { const r = document.querySelector('aside')?.getBoundingClientRect(); return r ? { width: r.width } : null; })()`);
       if (sidebar) {
-        for (const [suffix, scale] of [['', 1], ['-sm', 0.5]]) {
+        for (const [suffix, scale] of [['', 1], ['-sm', 0.5], ['-xs', 0.25]]) {
           const { data } = await send('Page.captureScreenshot', {
             format: 'webp',
             quality: 82,
