@@ -588,16 +588,19 @@ export function applyPreset(theme: ThemeSettings, preset: ThemePreset): ThemeSet
   return themeSchema.parse({ ...theme, ...preset.theme });
 }
 
-// Gleiche Farben, egal in welcher Reihenfolge die Schlüssel stehen (Postgres sortiert JSONB um).
-function sameColors(a: ColorSource, b: ColorSource): boolean {
-  return (['light', 'dark'] as const).every((mode) => THEME_COLOR_KEYS.every((key) => a[mode][key] === b[mode][key]));
+// Gleiche Darstellung: jede Farbe erscheint gleich, egal ob gesetzt oder geerbt und in welcher
+// Reihenfolge die Schlüssel stehen (Postgres sortiert JSONB um).
+function sameRendering(a: ColorSource, b: ColorSource): boolean {
+  return (['light', 'dark'] as const).every((mode) =>
+    THEME_COLOR_KEYS.every((key) => renderedColor(a, mode, key) === renderedColor(b, mode, key)),
+  );
 }
 
 // Welche Vorlage dem Design gerade genau entspricht (für die Markierung in der Auswahl).
 export function matchingPresetId(theme: ThemeSettings, presets: ThemePreset[] = THEME_PRESETS): string | null {
   return (
     presets.find(
-      ({ theme: p }) => sameColors(theme, p) && theme.border === p.border && theme.shadow === p.shadow && theme.radius === p.radius,
+      ({ theme: p }) => sameRendering(theme, p) && theme.border === p.border && theme.shadow === p.shadow && theme.radius === p.radius,
     )?.id ?? null
   );
 }
@@ -630,7 +633,8 @@ export function matchingProjectPresetId(
   project: ProjectTheme,
   presets: ThemePreset[] = THEME_PRESETS,
 ): string | null {
-  return presets.find((preset) => sameColors(presetAsProjectTheme(preset, base), project))?.id ?? null;
+  const shown = mergeProjectTheme(base, project);
+  return presets.find((preset) => sameRendering(mergeProjectTheme(base, presetAsProjectTheme(preset, base)), shown))?.id ?? null;
 }
 
 // Für die Projektliste in der Verwaltung: welches Design ein Projekt gerade zeigt.

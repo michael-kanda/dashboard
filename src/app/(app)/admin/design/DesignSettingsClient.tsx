@@ -186,8 +186,9 @@ function PresetCard({
 }) {
   return (
     <div
+      // Auswahl als Umrandung: Rahmen und Schatten von Karten setzt foundation.css einheitlich.
       className={`flex flex-col overflow-hidden rounded-container border bg-surface transition-colors
-        ${selected ? 'border-accent ring-1 ring-accent' : 'border-card-border hover:border-border'}`}
+        ${selected ? 'outline-2 -outline-offset-1 outline-accent' : ''}`}
     >
       <button
         type="button"
@@ -207,7 +208,7 @@ function PresetCard({
         <span className="text-13 text-muted">{preset.description}</span>
       </button>
       {(onRename || onDelete) && (
-        <div className="flex gap-1 border-t border-border-subtle px-1.5 py-1">
+        <div className="flex flex-wrap gap-1 border-t border-border-subtle px-1.5 py-1">
           {onRename && (
             <Button variant="plain" size="sm" onClick={onRename} aria-label={`Vorlage „${preset.label}“ umbenennen`}>
               Umbenennen
@@ -266,6 +267,8 @@ export default function DesignSettingsClient({
   // Dialog zum Anlegen oder Umbenennen einer eigenen Vorlage
   const [presetDialog, setPresetDialog] = useState<{ id: string | null; name: string } | null>(null);
   const [isSavingPresets, setIsSavingPresets] = useState(false);
+  // Zuletzt gewählte eigene Vorlage: Änderungen am Design lassen sich in sie übernehmen.
+  const [activeCustomId, setActiveCustomId] = useState<string | null>(null);
   const allPresets = useMemo(() => [...THEME_PRESETS, ...customPresets.map(customPresetToPreset)], [customPresets]);
 
   const isProject = scope !== GLOBAL_SCOPE;
@@ -283,6 +286,13 @@ export default function DesignSettingsClient({
   const contrastIssues = useMemo(() => findContrastIssues(view), [view]);
   const validation = useMemo(() => themeSchema.safeParse(theme), [theme]);
   const brandError = validation.success ? null : validation.error.issues.find((issue) => issue.path[0] === 'brand')?.message ?? null;
+  const activeCustom = customPresets.find((p) => p.id === activeCustomId) ?? null;
+  // Weicht die Vorschau von der gewählten Vorlage ab? (Farben, Rahmen, Schatten, Ecken)
+  const activeCustomChanged =
+    activeCustom !== null &&
+    (isProject
+      ? matchingProjectPresetId(saved, projectDraft, [customPresetToPreset(activeCustom)])
+      : matchingPresetId(theme, [customPresetToPreset(activeCustom)])) === null;
   const selectedPreset = isProject ? matchingProjectPresetId(saved, projectDraft, allPresets) : matchingPresetId(theme, allPresets);
 
   const changeScope = (next: string) => {
@@ -291,6 +301,7 @@ export default function DesignSettingsClient({
     setTheme(saved);
     setProjectDraft(next === GLOBAL_SCOPE ? EMPTY_PROJECT_THEME : projectThemes[next] ?? EMPTY_PROJECT_THEME);
     setScope(next);
+    setActiveCustomId(null);
   };
 
   // Ein Wert gleich der Farbe, die ohne ihn gelten würde, ist keine Änderung und wird nicht gespeichert.
@@ -307,6 +318,7 @@ export default function DesignSettingsClient({
   };
 
   const applyPresetHere = (preset: ThemePreset) => {
+    setActiveCustomId(preset.id.startsWith('custom-') ? preset.id : null);
     if (isProject) setProjectDraft(presetAsProjectTheme(preset, saved));
     else setTheme((prev) => applyPreset(prev, preset));
   };
@@ -379,6 +391,7 @@ export default function DesignSettingsClient({
       // So, wie die Vorschau es gerade zeigt, auch mit ungespeicherten Änderungen.
       const created = createCustomPreset(presetName, view, `custom-${crypto.randomUUID()}`);
       ok = await persistPresets([...customPresets, created], `Vorlage „${presetName}“ gespeichert`);
+      if (ok) setActiveCustomId(created.id);
     } else {
       const next = customPresets.map((preset) => (preset.id === presetDialog.id ? { ...preset, label: presetName } : preset));
       ok = await persistPresets(next, `Vorlage heißt jetzt „${presetName}“`);
@@ -386,8 +399,17 @@ export default function DesignSettingsClient({
     if (ok) setPresetDialog(null);
   };
 
+  // Überschreibt die gewählte eigene Vorlage mit dem, was die Vorschau gerade zeigt.
+  const updateActivePreset = () => {
+    const current = customPresets.find((p) => p.id === activeCustomId);
+    if (!current) return;
+    const next = customPresets.map((p) => (p.id === current.id ? createCustomPreset(current.label, view, current.id) : p));
+    void persistPresets(next, `Vorlage „${current.label}“ aktualisiert`);
+  };
+
   const deletePreset = (preset: CustomPreset) => {
     if (!window.confirm(`Vorlage „${preset.label}“ löschen? Das Design selbst bleibt, wie es ist.`)) return;
+    if (activeCustomId === preset.id) setActiveCustomId(null);
     void persistPresets(customPresets.filter((p) => p.id !== preset.id), `Vorlage „${preset.label}“ gelöscht`);
   };
 
@@ -633,6 +655,25 @@ export default function DesignSettingsClient({
                 </p>
               </form>
             </Dialog>
+            {activeCustom && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-container border border-border-subtle bg-surface-secondary px-4 py-3" role="status">
+                <p className="min-w-0 text-14 text-body">
+                  {activeCustomChanged ? (
+                    <>Du hast die Vorlage <strong className="font-semibold text-heading">„{activeCustom.label}“</strong> geändert. Übernehmen, damit sie beim nächsten Auswählen so aussieht.</>
+                  ) : (
+                    <>Vorlage <strong className="font-semibold text-heading">„{activeCustom.label}“</strong> ist gewählt. Zum Bearbeiten unten Farben{isProject ? '' : ', Rahmen, Schatten oder Ecken'} ändern und dann hier übernehmen.</>
+                  )}
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="plain" size="sm" onClick={() => setActiveCustomId(null)}>
+                    Fertig
+                  </Button>
+                  <Button size="sm" onClick={updateActivePreset} disabled={!activeCustomChanged || isSavingPresets}>
+                    {isSavingPresets ? 'Speichert …' : 'In Vorlage übernehmen'}
+                  </Button>
+                </div>
+              </div>
+            )}
             {isProject && isProjectThemeEmpty(projectDraft) && (
               <p className="mt-2 text-13 text-muted">Dieses Projekt hat keine eigenen Farben und folgt dem Design für alle Projekte.</p>
             )}

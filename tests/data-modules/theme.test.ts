@@ -276,3 +276,20 @@ test('project list names the design each project shows', () => {
   const presets = [...THEME_PRESETS, custom];
   assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(custom, base), presets), { label: 'Kanzlei Grün', own: true });
 });
+
+test('an edited custom preset is recognized again, also inside a project', () => {
+  const base = applyPreset(DEFAULT_THEME, THEME_PRESETS.find((preset) => preset.id === 'kanzlei-navy')!);
+  const custom = createCustomPreset('Grün', applyPreset(DEFAULT_THEME, THEME_PRESETS.find((p) => p.id === 'natur')!), 'custom-1');
+  // Im Projekt anwenden, eine Farbe ändern, mit dem Gezeigten überschreiben
+  const project = presetAsProjectTheme(customPresetToPreset(custom), base);
+  const edited = { ...project, light: { ...project.light, accent: '#1F4E8C' } };
+  const shown = mergeProjectTheme(base, edited);
+  assert.equal(matchingProjectPresetId(base, edited, [customPresetToPreset(custom)]), null);
+  const updated = createCustomPreset(custom.label, shown, custom.id);
+  assert.equal(matchingProjectPresetId(base, edited, [customPresetToPreset(updated)]), 'custom-1');
+  // Und erneut angewendet sieht das Projekt genauso aus
+  const again = presetAsProjectTheme(customPresetToPreset(updated), base);
+  assert.equal(matchingProjectPresetId(base, again, [customPresetToPreset(updated)]), 'custom-1');
+  // Explizit gesetzte Standardwerte zählen wie nicht gesetzt
+  assert.equal(matchingPresetId(themeSchema.parse({ light: { accent: '#0066CC', page: '#FFFFFF' } })), 'standard');
+});
