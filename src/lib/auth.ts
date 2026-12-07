@@ -8,6 +8,7 @@ import { baseAuthConfig } from '@/lib/auth-config';
 import { clearLoginFailures, isLoginLocked, readClientIp, recordLoginFailure } from '@/lib/login-throttle';
 import { fingerprintPasswordHash } from '@/lib/session-state';
 import { logger } from '@/lib/logger';
+import { parseLogoRow, type MandantLogo } from '@/lib/mandant-logo';
 import { pruneLoginLogs } from '@/lib/account-log-retention';
 import { loadTwoFactorState, verifySecondFactor } from '@/lib/two-factor/repository';
 import { relyingPartyFor } from '@/lib/passkeys/relying-party';
@@ -98,16 +99,14 @@ async function completeLogin(user: LoginUser, twoFactor: Awaited<ReturnType<type
   // Anmeldeprotokolle älter als 12 Monate löschen (höchstens einmal pro Stunde)
   await pruneLoginLogs();
 
-  // Logo-URL-Abruf
-  let logo_url: string | null = null;
+  // Logo des Mandanten, samt Darstellung im Dunkelmodus (SELECT *: auch vor Migration 025 gültig)
+  let logo: MandantLogo | null = null;
   if (user.mandant_id) {
     try {
       const { rows: logoRows } = await sql`
-        SELECT logo_url FROM mandanten_logos WHERE mandant_id = ${user.mandant_id}
+        SELECT * FROM mandanten_logos WHERE mandant_id = ${user.mandant_id}
       `;
-      if (logoRows.length > 0) {
-        logo_url = logoRows[0].logo_url;
-      }
+      logo = parseLogoRow(logoRows[0]);
     } catch (logoError) {
       console.error('[Authorize] Fehler beim Abrufen des Logos (nicht-fatal):', logoError);
     }
@@ -121,7 +120,9 @@ async function completeLogin(user: LoginUser, twoFactor: Awaited<ReturnType<type
     mandant_id: user.mandant_id,
     ansprache: user.ansprache || null,
     permissions: user.permissions || [],
-    logo_url: logo_url,
+    logo_url: logo?.url ?? null,
+    logo_url_dark: logo?.darkUrl ?? null,
+    logo_dark_mode: logo?.darkMode ?? null,
     domain: user.domain || null,
     gsc_site_url: user.gsc_site_url || null,
     ga4_property_id: user.ga4_property_id || null,

@@ -2,6 +2,7 @@
 import 'next-auth';
 // KORREKTUR 1: DefaultUser importieren
 import { DefaultSession, User as DefaultUser } from 'next-auth';
+import type { LogoDarkMode } from '@/lib/mandant-logo';
 
 declare module 'next-auth' {
   
@@ -16,6 +17,8 @@ declare module 'next-auth' {
     ansprache?: string | null;
     permissions?: string[];
     logo_url?: string | null;
+    logo_url_dark?: string | null;
+    logo_dark_mode?: LogoDarkMode | null;
     domain?: string | null;                  // <--- NEU
     gsc_site_url?: string | null;
     ga4_property_id?: string | null;         // <--- NEU
@@ -43,6 +46,8 @@ declare module 'next-auth' {
       ansprache?: string | null;
       permissions?: string[];
       logo_url?: string | null;
+      logo_url_dark?: string | null;
+      logo_dark_mode?: LogoDarkMode | null;
       domain?: string | null;                  // <--- NEU
       gsc_site_url?: string | null;
       ga4_property_id?: string | null;         // <--- NEU
@@ -69,6 +74,8 @@ declare module 'next-auth/jwt' {
     ansprache?: string | null;
     permissions?: string[];
     logo_url?: string | null;
+    logo_url_dark?: string | null;
+    logo_dark_mode?: LogoDarkMode | null;
     domain?: string | null;                  // <--- NEU
     gsc_site_url?: string | null;
     ga4_property_id?: string | null;         // <--- NEU

@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from 'next-auth';
 import { isDemoProject } from '@/lib/demo-project';
+import type { LogoDarkMode } from '@/lib/mandant-logo';
 import { isValidPasswordChangeProof, loadSessionState } from '@/lib/session-state';
 import { needsTwoFactorSetup } from '@/lib/two-factor/policy';
 
@@ -25,6 +26,8 @@ export const baseAuthConfig = {
         token.ansprache = user.ansprache;
         token.permissions = user.permissions;
         token.logo_url = user.logo_url;
+        token.logo_url_dark = user.logo_url_dark;
+        token.logo_dark_mode = user.logo_dark_mode;
         token.domain = user.domain;
         token.gsc_site_url = user.gsc_site_url;
         token.ga4_property_id = user.ga4_property_id;
@@ -69,6 +72,9 @@ export const baseAuthConfig = {
           token.permissions = current.permissions;
           token.password_fingerprint = current.passwordFingerprint;
           token.two_factor_enabled = current.twoFactorEnabled;
+          token.logo_url = current.logo?.url ?? null;
+          token.logo_url_dark = current.logo?.darkUrl ?? null;
+          token.logo_dark_mode = current.logo?.darkMode ?? null;
           token.refreshed_at = Date.now();
         }
       }
@@ -82,6 +88,8 @@ export const baseAuthConfig = {
         session.user.ansprache = token.ansprache as string | null | undefined;
         session.user.permissions = token.permissions as string[] | undefined;
         session.user.logo_url = token.logo_url as string | null | undefined;
+        session.user.logo_url_dark = token.logo_url_dark as string | null | undefined;
+        session.user.logo_dark_mode = token.logo_dark_mode as LogoDarkMode | null | undefined;
         session.user.domain = token.domain as string | null | undefined;
         session.user.gsc_site_url = token.gsc_site_url as string | null | undefined;
         session.user.ga4_property_id = token.ga4_property_id as string | null | undefined;

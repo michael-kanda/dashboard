@@ -19,6 +19,7 @@ import { roleLabel } from '@/lib/ui-labels';
 import { Avatar } from '@/components/ui/AvatarStack';
 import FontSizeControl from '@/components/FontSizeControl';
 import { brandInitials, type ThemeBrand } from '@/lib/theme';
+import { logoDarkClasses } from '@/lib/mandant-logo';
 import ProjectActions from '@/components/layout/ProjectActions';
 
 // ═══════════════════════════════════════════════════════
@@ -159,6 +160,9 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
   // ═══════════════════════════════════════════════════════
   // Reihenfolge: Mandanten-Logo (White Label), dann Logo und Name aus Admin → Design, sonst DataPeak.
   const tenantLogo = session?.user?.logo_url || null;
+  // Im Dunkelmodus: eigene Datei, weiß eingefärbt oder auf heller Fläche (Admin → Logos).
+  const tenantLogoDark = session?.user?.logo_url_dark || null;
+  const tenantLogoClasses = logoDarkClasses({ darkUrl: tenantLogoDark, darkMode: session?.user?.logo_dark_mode ?? 'original' });
   const brandName = brand.name || 'DataPeak';
   const brandLogo = brand.logoUrl || null;
 
@@ -340,8 +344,15 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
   const renderBrand = (collapsed: boolean) => (
     <Link href="/" onClick={handleLinkClick} className="flex min-w-0 items-center gap-2.5" aria-label="Zur Startseite">
       {tenantLogo ? (
-        <span className={`relative block h-[26px] ${collapsed ? 'w-[26px]' : 'w-[150px]'}`}>
-          <Image src={tenantLogo} alt="Logo" fill priority className="object-contain object-left" sizes="150px" />
+        <span className={`block ${tenantLogoClasses.frame}`}>
+          <span className={`relative block h-[26px] ${collapsed ? 'w-[26px]' : 'w-[150px]'}`}>
+            <Image src={tenantLogo} alt="Logo" fill priority className={`object-contain object-left ${tenantLogoClasses.image}`} sizes="150px" />
+            {tenantLogoDark && (
+              // Beliebige https-Adresse aus Admin → Logos; next/image bräuchte jede Domain in der Konfiguration.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={tenantLogoDark} alt="" className="absolute inset-0 hidden h-full w-full object-contain object-left dark:block" />
+            )}
+          </span>
         </span>
       ) : (
         <>

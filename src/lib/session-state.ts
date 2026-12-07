@@ -1,4 +1,5 @@
 import { sql } from '@vercel/postgres';
+import { parseLogoRow, type MandantLogo } from './mandant-logo.ts';
 
 // Kurzer Fingerabdruck des Passwort-Hashes: ändert sich das Passwort, enden bestehende Sitzungen.
 // Web Crypto, weil die Funktion auch in der Middleware läuft.
@@ -14,18 +15,22 @@ export interface SessionState {
   passwordFingerprint: string;
   /** undefined, solange Migration 011 fehlt. */
   twoFactorEnabled: boolean | undefined;
+  /** Logo des Mandanten, damit Änderungen in Admin → Logos ohne neue Anmeldung ankommen */
+  logo: MandantLogo | null;
 }
 
 // null: Benutzer existiert nicht mehr. undefined: Datenbank nicht erreichbar.
 export async function loadSessionState(userId: string): Promise<SessionState | null | undefined> {
   try {
     const { rows } = await sql`
-      SELECT role, mandant_id, permissions, password,
-        -- to_jsonb bleibt auch ohne Spalte (Migration 011) gültig.
-        to_jsonb(users) ? 'totp_enabled_at' AS two_factor_available,
-        to_jsonb(users)->>'totp_enabled_at' AS totp_enabled_at
-      FROM users
-      WHERE id::text = ${userId}
+      SELECT u.role, u.mandant_id, u.permissions, u.password,
+        -- to_jsonb bleibt auch ohne Spalte (Migration 011 bzw. 025) gültig.
+        to_jsonb(u) ? 'totp_enabled_at' AS two_factor_available,
+        to_jsonb(u)->>'totp_enabled_at' AS totp_enabled_at,
+        to_jsonb(l) AS logo
+      FROM users u
+      LEFT JOIN mandanten_logos l ON l.mandant_id = u.mandant_id
+      WHERE u.id::text = ${userId}
       LIMIT 1
     `;
     const row = rows[0];
@@ -36,6 +41,7 @@ export async function loadSessionState(userId: string): Promise<SessionState | n
       permissions: row.permissions ?? [],
       passwordFingerprint: await fingerprintPasswordHash(String(row.password ?? '')),
       twoFactorEnabled: row.two_factor_available ? Boolean(row.totp_enabled_at) : undefined,
+      logo: parseLogoRow(row.logo),
     };
   } catch (error) {
     console.warn('[Session] Auffrischen fehlgeschlagen:', error instanceof Error ? error.message : error);
