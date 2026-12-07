@@ -89,5 +89,15 @@
     "title": "Google Ads Performance",
     "text": "Die Ergebnisse Ihrer Anzeigen im selben Dashboard wie Suche und Besucher. Dieser Bereich wird auf Wunsch eingeschaltet.",
     "honest": "Conversions in Google Ads und in Analytics werden unterschiedlich gezählt und weichen daher oft voneinander ab."
+  },
+  {
+    "id": "chatbot",
+    "sectionIds": [
+      "section-charlotte"
+    ],
+    "label": "Fragen an den Chatbot",
+    "title": "Fragen an den Chatbot (optional)",
+    "text": "Läuft auf Ihrer Website der Chatbot Charlotte, sehen Sie hier, wie viele Fragen Besucher stellen, wie viele er beantwortet und welche offen bleiben. Die häufigsten offenen Fragen zeigen, welche Antworten auf Ihrer Website noch fehlen.",
+    "honest": "Diesen Bereich gibt es nur zusammen mit dem Chatbot Charlotte. Persönliche Angaben in den Fragen werden unkenntlich gemacht."
   }
 ]

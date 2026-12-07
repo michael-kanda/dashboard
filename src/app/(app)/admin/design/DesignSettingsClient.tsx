@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowCounterclockwise, Check2, Download, Plus, Upload } from 'react-bootstrap-icons';
+import { ArrowCounterclockwise, Check2, Download, PencilSquare, Plus, Trash, Upload } from 'react-bootstrap-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { PageContainer, PageHeader, SectionTitle } from '@/components/ui/Page';
 import { GroupedRow, GroupedSection } from '@/components/ui/GroupedList';
@@ -208,16 +208,16 @@ function PresetCard({
         <span className="text-13 text-muted">{preset.description}</span>
       </button>
       {(onRename || onDelete) && (
-        <div className="flex flex-wrap gap-1 border-t border-border-subtle px-1.5 py-1">
+        <div className="flex justify-end gap-0.5 border-t border-border-subtle px-1 py-0.5">
           {onRename && (
-            <Button variant="plain" size="sm" onClick={onRename} aria-label={`Vorlage „${preset.label}“ umbenennen`}>
-              Umbenennen
-            </Button>
+            <IconButton label={`Vorlage „${preset.label}“ umbenennen`} onClick={onRename}>
+              <PencilSquare size={14} aria-hidden="true" />
+            </IconButton>
           )}
           {onDelete && (
-            <Button variant="destructive" size="sm" onClick={onDelete} aria-label={`Vorlage „${preset.label}“ löschen`}>
-              Löschen
-            </Button>
+            <IconButton label={`Vorlage „${preset.label}“ löschen`} onClick={onDelete}>
+              <Trash size={14} aria-hidden="true" />
+            </IconButton>
           )}
         </div>
       )}
@@ -587,7 +587,7 @@ export default function DesignSettingsClient({
                 </>
               }
             />
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               {THEME_PRESETS.map((preset) => (
                 <PresetCard
                   key={preset.id}

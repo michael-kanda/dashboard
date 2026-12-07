@@ -26,7 +26,7 @@ const SCALE = 2;
 const PAD = 16;
 // So hoch, dass die ganze Demo ohne Scrollen hineinpasst. Ein Nachvergrößern beim Foto
 // würde die Diagramme neu zeichnen lassen, sie wären dann leer.
-const VIEWPORT_HEIGHT = 6000;
+const VIEWPORT_HEIGHT = 7000;
 // Bildschirm des Laptops im Hero: 16:10 bei 1280 Breite
 const LAPTOP_HEIGHT = 800;
 const LIST_ONLY = process.argv.includes('--list');
@@ -112,11 +112,11 @@ async function openDemo(send, theme) {
   await waitFor(send, "document.readyState === 'complete'");
   await waitFor(send, `!!document.getElementById('${TOUR_STEPS[0].sectionIds[0]}')`);
   await waitForStableLayout(send);
-  // Animationen und Hover-Zustände aus, damit die Bilder ruhig wirken
+  // Animationen und Hover-Zustände aus, damit die Bilder ruhig wirken; lokal auch die Next.js-Entwickleranzeige
   await evaluate(
     send,
     `(() => { const s = document.createElement('style');
-      s.textContent = '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}';
+      s.textContent = '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}nextjs-portal{display:none!important}';
       document.head.appendChild(s); return true; })()`,
   );
 }
