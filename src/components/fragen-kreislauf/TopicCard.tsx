@@ -53,14 +53,15 @@ function Signals({ topic }: { topic: FragenKreislaufTopic }) {
           <strong className="font-semibold tabular-nums text-heading">{formatNumber(topic.chatCount)}-mal</strong> im Chat gefragt
         </span>
       </span>
-      <span className="inline-flex items-center gap-1.5">
+      {/* Einblendungen der Website in der Google-Suche zu diesen Suchanfragen (28 Tage), kein Suchvolumen */}
+      <span className="inline-flex items-center gap-1.5" title="So oft ist Ihre Website in den letzten vier Wochen bei Google zu diesen Suchen erschienen.">
         <Search className="h-3 w-3" aria-hidden="true" />
-        {topic.googleSearches > 0 ? (
+        {topic.googleImpressions > 0 ? (
           <span>
-            <strong className="font-semibold tabular-nums text-heading">{formatNumber(topic.googleSearches)}</strong> Google-Suchen im Monat
+            <strong className="font-semibold tabular-nums text-heading">{formatNumber(topic.googleImpressions)}-mal</strong> bei Google angezeigt
           </span>
         ) : (
-          <span>kaum Google-Suchen</span>
+          <span>bei Google kaum angezeigt</span>
         )}
       </span>
     </p>

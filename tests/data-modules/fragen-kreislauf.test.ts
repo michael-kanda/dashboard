@@ -123,7 +123,7 @@ test('toTopic baut Empfehlung, Beispiele, Übergabe und Umsetzung', () => {
   const open = toTopic(stored({ handedOverAt: '2026-12-01T09:00:00Z' }));
   assert.equal(open.stage, 'offen');
   assert.equal(open.category, 'seite');
-  assert.equal(open.googleSearches, 410);
+  assert.equal(open.googleImpressions, 410);
   assert.equal(open.handedOverAt, '2026-12-01');
   assert.deepEqual(open.examples, { chatQuestions: ['Gibt es Verfahrenshilfe?', 'Zahlt die AK?'], queries: ['verfahrenshilfe kündigung'] });
 

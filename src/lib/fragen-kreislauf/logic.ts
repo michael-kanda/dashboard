@@ -157,8 +157,8 @@ export function recommend(summary: QuerySummary, askKind: FragenKreislaufAskKind
  * Rangfolge der offenen Themen: Suchnachfrage zählt, jede Chat-Frage wiegt 25 Einblendungen auf.
  * Beim Chatbot ist die Suchnachfrage schon gedeckt (eine Seite wird gefunden), dort zählt nur der Chat.
  */
-export function topicScore(topic: Pick<FragenKreislaufTopic, 'chatCount' | 'googleSearches' | 'category'>): number {
-  return (topic.category === 'chatbot' ? 0 : topic.googleSearches) + topic.chatCount * 25;
+export function topicScore(topic: Pick<FragenKreislaufTopic, 'chatCount' | 'googleImpressions' | 'category'>): number {
+  return (topic.category === 'chatbot' ? 0 : topic.googleImpressions) + topic.chatCount * 25;
 }
 
 export interface StageInput {
@@ -312,7 +312,7 @@ export function toTopic(row: StoredTopicView): FragenKreislaufTopic {
     title: row.title,
     chatQuote: row.chatQuote ?? row.title,
     chatCount: row.chatCount,
-    googleSearches: summary.impressions,
+    googleImpressions: summary.impressions,
     category,
     advice,
     stage,

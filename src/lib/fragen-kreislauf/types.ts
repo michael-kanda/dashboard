@@ -45,7 +45,7 @@ export interface FragenKreislaufTopic {
   /** So oft in den letzten 30 Tagen ohne (hilfreiche) Antwort gefragt */
   chatCount: number;
   /** Suchen bei Google pro Monat (Einblendungen der passenden Suchanfragen in 28 Tagen); 0 = kaum gesucht */
-  googleSearches: number;
+  googleImpressions: number;
   category: FragenKreislaufCategory;
   /** Ein bis zwei Sätze, was zu tun ist */
   advice: string;

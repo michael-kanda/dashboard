@@ -23,7 +23,7 @@ export function buildHandoverMail(input: { domain: string; projectUrl: string; t
   const lines: [string, string][] = [
     ['Thema', topic.title],
     ['Im Chat ohne Antwort', `${topic.chatCount}× in 30 Tagen`],
-    ['Google', topic.googleSearches > 0 ? `${topic.googleSearches.toLocaleString('de-AT')} Einblendungen in 28 Tagen` : 'kaum gesucht'],
+    ['Google', topic.googleImpressions > 0 ? `${topic.googleImpressions.toLocaleString('de-AT')} Einblendungen in 28 Tagen` : 'kaum angezeigt'],
     ['Empfehlung', `${CATEGORY_LABEL[topic.category]}: ${topic.advice}`],
   ];
   const questions = topic.examples?.chatQuestions.length ? topic.examples.chatQuestions : [topic.chatQuote];
