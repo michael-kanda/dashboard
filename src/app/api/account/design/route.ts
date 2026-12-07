@@ -9,13 +9,13 @@ import { customerProjectId, isCustomerDesignAvailable, loadCustomerDesignState }
 
 export const dynamic = 'force-dynamic';
 
-// GET: Gibt es für diesen Kunden Konto → Aussehen? (für die Sidebar)
+// GET: Gibt es für diesen Kunden Konto → Design? (für die Sidebar)
 export async function GET() {
   const session = await auth();
   return NextResponse.json({ available: await isCustomerDesignAvailable(session?.user) });
 }
 
-// presetId null: zurück zum vorgegebenen Aussehen
+// presetId null: zurück zum vorgegebenen Design
 const bodySchema = z.object({ presetId: z.string().max(60).nullable() });
 
 /**
@@ -25,7 +25,7 @@ export async function PUT(req: Request) {
   const session = await auth();
   const projectId = customerProjectId(session?.user);
   if (!session?.user || !projectId) {
-    return NextResponse.json({ message: 'Das Aussehen können nur Kunden für ihr eigenes Dashboard wählen' }, { status: 403 });
+    return NextResponse.json({ message: 'Das Design können nur Kunden für ihr eigenes Dashboard wählen' }, { status: 403 });
   }
 
   let body: unknown;
@@ -42,7 +42,7 @@ export async function PUT(req: Request) {
   try {
     const state = await loadCustomerDesignState(projectId);
     if (state.locked) {
-      return NextResponse.json({ message: 'Das Aussehen Ihres Dashboards ist fest eingestellt' }, { status: 403 });
+      return NextResponse.json({ message: 'Das Design Ihres Dashboards ist fest eingestellt' }, { status: 403 });
     }
 
     const { presetId } = parsed.data;
@@ -50,7 +50,7 @@ export async function PUT(req: Request) {
     if (presetId === null) {
       // Zurücksetzen nur für eine eigene Wahl; vorgegebene Farben bleiben.
       if (!state.chosenByCustomer) {
-        return NextResponse.json({ message: 'Ihr Dashboard zeigt bereits das vorgegebene Aussehen' }, { status: 409 });
+        return NextResponse.json({ message: 'Ihr Dashboard zeigt bereits das vorgegebene Design' }, { status: 409 });
       }
     } else {
       const preset = state.presets.find((p) => p.id === presetId);
@@ -62,10 +62,10 @@ export async function PUT(req: Request) {
 
     await saveProjectTheme(projectId, theme, session.user.email ?? 'kunde');
     revalidatePath(`/projekt/${projectId}`);
-    revalidatePath('/konto/aussehen');
+    revalidatePath('/konto/design');
     return NextResponse.json({ presetId });
   } catch (error) {
-    console.error('[Theme] Aussehen des Kunden speichern fehlgeschlagen:', error);
-    return NextResponse.json({ message: 'Das Aussehen konnte nicht gespeichert werden' }, { status: 500 });
+    console.error('[Theme] Design des Kunden speichern fehlgeschlagen:', error);
+    return NextResponse.json({ message: 'Das Design konnte nicht gespeichert werden' }, { status: 500 });
   }
 }

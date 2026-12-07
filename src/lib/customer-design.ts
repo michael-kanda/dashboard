@@ -1,4 +1,4 @@
-// Konto → Aussehen: welche Vorlagen ein Kunde wählen darf und welche gerade gilt.
+// Konto → Design: welche Vorlagen ein Kunde wählen darf und welche gerade gilt.
 import {
   customPresetToPreset,
   isProjectLocked,

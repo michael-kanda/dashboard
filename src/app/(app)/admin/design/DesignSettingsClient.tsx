@@ -274,7 +274,7 @@ export default function DesignSettingsClient({
   // Zuletzt gewählte eigene Vorlage: Änderungen am Design lassen sich in sie übernehmen.
   const [activeCustomId, setActiveCustomId] = useState<string | null>(null);
   const allPresets = useMemo(() => [...THEME_PRESETS, ...customPresets.map(customPresetToPreset)], [customPresets]);
-  // Welche Vorlagen Kunden unter Konto → Aussehen selbst wählen dürfen; wird sofort gespeichert.
+  // Welche Vorlagen Kunden unter Konto → Design selbst wählen dürfen; wird sofort gespeichert.
   const [customerDesign, setCustomerDesign] = useState(initialCustomerDesign);
   const [isSavingCustomer, setIsSavingCustomer] = useState(false);
   const offeredIds = useMemo(
@@ -602,7 +602,7 @@ export default function DesignSettingsClient({
           {isProject && (
             <GroupedSection
               title="Wahl durch den Kunden"
-              help="Der Kunde wählt unter Konto → Aussehen eine der freigegebenen Vorlagen. Seine Wahl ersetzt die Farben dieses Projekts. Für ein festes Corporate Design hier ausschalten."
+              help="Der Kunde wählt unter Konto → Design eine der freigegebenen Vorlagen. Seine Wahl ersetzt die Farben dieses Projekts. Für ein festes Corporate Design hier ausschalten."
             >
               <GroupedRow
                 label="Kunde darf Farben selbst wählen"
@@ -757,7 +757,7 @@ export default function DesignSettingsClient({
           {!isProject && (
             <GroupedSection
               title="Auswahl für Kunden"
-              help="Freigegebene Vorlagen finden Kunden unter Konto → Aussehen und wählen eine davon für ihr Dashboard. Es zählen nur die Farben. Ohne Freigabe sehen Kunden den Punkt nicht."
+              help="Freigegebene Vorlagen finden Kunden unter Konto → Design und wählen eine davon für ihr Dashboard. Es zählen nur die Farben. Ohne Freigabe sehen Kunden den Punkt nicht."
             >
               {allPresets.map((preset) => (
                 <GroupedRow key={preset.id} label={preset.label} description={preset.description}>

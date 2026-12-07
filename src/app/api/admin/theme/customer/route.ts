@@ -31,7 +31,7 @@ export async function PUT(req: Request) {
   try {
     const settings = await saveCustomerDesign(parsed.data, session.user.email ?? 'superadmin');
     revalidateTag(THEME_CACHE_TAG, { expire: 0 });
-    revalidatePath('/konto/aussehen');
+    revalidatePath('/konto/design');
     return NextResponse.json({ settings });
   } catch (error) {
     if ((error as { code?: string } | null)?.code === '42P01') {

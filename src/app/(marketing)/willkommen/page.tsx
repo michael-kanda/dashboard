@@ -179,6 +179,10 @@ const FAQ = [
         q: 'Funktioniert DataPeak auch am Handy?',
         a: 'Ja. Das Dashboard passt sich an Bildschirmgröße an und lässt sich am Smartphone, Tablet und Computer nutzen, hell oder dunkel.',
       },
+      {
+        q: 'Kann ich die Farben des Dashboards anpassen?',
+        a: 'Ja. Auf Wunsch stellen wir Ihr Dashboard auf Ihre Firmenfarben ein. Ist die Auswahl für Sie freigeschaltet, wählen Sie unter „Design“ selbst aus fertigen Farbvorlagen, die hell und dunkel gut lesbar bleiben.',
+      },
     ],
   },
   {

@@ -1,4 +1,4 @@
-// src/app/(app)/konto/aussehen/page.tsx
+// src/app/(app)/konto/design/page.tsx
 import { redirect } from 'next/navigation';
 import { auth } from '@/lib/auth';
 import { PageContainer, PageHeader } from '@/components/ui/Page';
@@ -21,7 +21,7 @@ export default async function AppearancePage() {
       {/* Damit diese Seite schon in den gewählten Farben erscheint, wie das Dashboard */}
       <ProjectThemeStyle projectId={projectId} />
       <PageHeader
-        title="Aussehen"
+        title="Design"
         subtitle="Wählen Sie die Farben für Ihr Dashboard. Sie gelten nur für Sie und für Links, die Sie teilen."
       />
       <AppearanceSettings

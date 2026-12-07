@@ -61,7 +61,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
   const [kiToolEnabled, setKiToolEnabled] = useState(true);
   const [hasLandingpages, setHasLandingpages] = useState(false);
   const [isCheckingLandingpages, setIsCheckingLandingpages] = useState(true);
-  // Konto → Aussehen gibt es nur, wenn der Superadmin Vorlagen für Kunden freigegeben hat.
+  // Konto → Design gibt es nur, wenn der Superadmin Vorlagen für Kunden freigegeben hat.
   const [hasDesignChoice, setHasDesignChoice] = useState(false);
 
   // Sektions-IDs, die tatsächlich im DOM existieren. Startet leer, damit nie ein
@@ -229,7 +229,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
     { href: '/admin/redaktionsplan', label: 'Redaktionspläne', icon: <CalendarCheck size={16} />, visible: isAdmin },
     { href: '/dashboard/freigabe', label: 'Redaktionsplan', icon: <CalendarCheck size={16} />, visible: shouldShowRedaktionsplanForUser },
     { href: '/admin/ki-tool', label: 'Content Studio', icon: <Magic size={16} />, visible: shouldShowKiTool },
-    { href: '/konto/aussehen', label: 'Aussehen', icon: <Palette size={16} />, visible: isUser && hasDesignChoice },
+    { href: '/konto/design', label: 'Design', icon: <Palette size={16} />, visible: isUser && hasDesignChoice },
     { href: '/konto/zwei-faktor', label: 'Zwei-Faktor-Anmeldung', icon: <ShieldCheck size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passkeys', label: 'Passkeys', icon: <Fingerprint size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passwort', label: 'Passwort ändern', icon: <Key size={16} />, visible: isAdmin || isUser },
@@ -388,7 +388,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2.5 pb-3 scrollbar-thin">
-        {!isCollapsed && hasMainNav && groupTitle('Arbeit')}
+        {!isCollapsed && hasMainNav && groupTitle('Verwaltung')}
         <div className="space-y-0.5">{mainNavItems.map((item, i) => renderNavLink(item, i, isCollapsed))}{renderHandbookLink(isCollapsed)}</div>
 
         {isDashboardPage && !isCollapsed && visibleSections.length > 0 && renderSections()}
@@ -396,7 +396,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
 
         {adminNavItems.some(item => item.visible !== false) && (
           <>
-            {isCollapsed ? <div className="mx-3 my-3 h-px bg-border-subtle" /> : groupTitle('Verwaltung')}
+            {isCollapsed ? <div className="mx-3 my-3 h-px bg-border-subtle" /> : groupTitle('Administration')}
             <div className="space-y-0.5">{adminNavItems.map((item, i) => renderNavLink(item, i, isCollapsed))}</div>
           </>
         )}
@@ -488,7 +488,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
           aria-label="Hauptnavigation"
           className="absolute left-0 top-full z-50 max-h-[80vh] w-full overflow-y-auto border-b border-border bg-sidebar px-3 pb-4"
         >
-          {hasMainNav && groupTitle('Arbeit')}
+          {hasMainNav && groupTitle('Verwaltung')}
           <div className="space-y-0.5">{mainNavItems.map((item, i) => renderNavLink(item, i, false))}{renderHandbookLink(false)}</div>
 
           {isDashboardPage && visibleSections.length > 0 && renderSections(() => setIsMobileMenuOpen(false))}
@@ -496,7 +496,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
 
           {adminNavItems.some(item => item.visible !== false) && (
             <>
-              {groupTitle('Verwaltung')}
+              {groupTitle('Administration')}
               <div className="space-y-0.5">{adminNavItems.map((item, i) => renderNavLink(item, i, false))}</div>
             </>
           )}

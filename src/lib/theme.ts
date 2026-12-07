@@ -222,7 +222,7 @@ export type ThemeSettings = z.infer<typeof themeSchema>;
 export const DEFAULT_THEME: ThemeSettings = themeSchema.parse({});
 
 // Design eines einzelnen Projekts: nur Farben, alles andere gilt für alle Projekte.
-// chosenBy: 'customer', wenn der Kunde die Farben selbst unter Konto → Aussehen gewählt hat.
+// chosenBy: 'customer', wenn der Kunde die Farben selbst unter Konto → Design gewählt hat.
 export const projectThemeSchema = z.object({
   light: modeColors.default({}),
   dark: modeColors.default({}),
@@ -663,7 +663,7 @@ export function describeProjectDesign(base: ThemeSettings, project: ProjectTheme
 
 // ── Auswahl für Kunden ──────────────────────────────────────────────────────
 // Der Superadmin gibt Vorlagen frei (app_settings, Schlüssel theme:customer). Kunden wählen davon eine
-// unter Konto → Aussehen; gespeichert wird sie wie Projektfarben. Gesperrte Projekte wählen nicht selbst.
+// unter Konto → Design; gespeichert wird sie wie Projektfarben. Gesperrte Projekte wählen nicht selbst.
 const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export const customerDesignSchema = z.object({

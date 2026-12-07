@@ -29,7 +29,7 @@ export default function AppearanceSettings({
     return (
       <p className="max-w-prose rounded-container border bg-surface px-5 py-4 text-15 text-body">
         {locked
-          ? 'Das Aussehen Ihres Dashboards ist fest eingestellt und lässt sich hier nicht ändern.'
+          ? 'Das Design Ihres Dashboards ist fest eingestellt und lässt sich hier nicht ändern.'
           : 'Im Moment stehen keine Farben zur Auswahl.'}
       </p>
     );
@@ -44,11 +44,11 @@ export default function AppearanceSettings({
         body: JSON.stringify({ presetId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || 'Das Aussehen konnte nicht gespeichert werden');
-      toast.success(presetId === null ? 'Vorgegebenes Aussehen wiederhergestellt' : 'Aussehen gespeichert');
+      if (!res.ok) throw new Error(data.message || 'Das Design konnte nicht gespeichert werden');
+      toast.success(presetId === null ? 'Vorgegebenes Design wiederhergestellt' : 'Design gespeichert');
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Das Aussehen konnte nicht gespeichert werden');
+      toast.error(error instanceof Error ? error.message : 'Das Design konnte nicht gespeichert werden');
     } finally {
       setSavingId(undefined);
     }
@@ -92,7 +92,7 @@ export default function AppearanceSettings({
       </p>
       {chosenByCustomer && (
         <Button variant="secondary" onClick={() => void choose(null)} disabled={isSaving}>
-          {savingId === null ? 'Speichert …' : 'Vorgegebenes Aussehen wiederherstellen'}
+          {savingId === null ? 'Speichert …' : 'Vorgegebenes Design wiederherstellen'}
         </Button>
       )}
     </div>
