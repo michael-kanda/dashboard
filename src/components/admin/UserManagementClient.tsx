@@ -41,7 +41,7 @@ function ProjectDesignCell({ user, design, canEdit }: { user: User; design?: Pro
   const content = (
     <>
       <span className={design.own ? 'font-medium text-heading' : 'text-body'}>{design.label}</span>
-      <span className="ml-1.5 text-12 text-muted">{design.own ? 'eigene Farben' : 'wie alle'}</span>
+      <span className="ml-1.5 text-12 text-muted">{design.byCustomer ? 'vom Kunden gewählt' : design.own ? 'eigene Farben' : 'wie alle'}</span>
     </>
   );
   if (!canEdit) return <span className="whitespace-nowrap">{content}</span>;

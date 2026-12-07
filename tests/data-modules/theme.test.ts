@@ -6,6 +6,8 @@ import {
   contrastRatio,
   createCustomPreset,
   CUSTOM_PRESET_MAX,
+  customerChoiceTheme,
+  customerDesignSchema,
   customPresetListSchema,
   customPresetSchema,
   customPresetToPreset,
@@ -13,10 +15,12 @@ import {
   describeProjectDesign,
   effectiveColor,
   findContrastIssues,
+  isProjectLocked,
   matchingPresetId,
   matchingProjectPresetId,
   mergeProjectTheme,
   normalizeHex,
+  offeredPresets,
   presetAsProjectTheme,
   projectThemeSchema,
   projectThemeToCss,
@@ -266,15 +270,15 @@ test('project list names the design each project shows', () => {
   const navy = THEME_PRESETS.find((preset) => preset.id === 'kanzlei-navy')!;
   const warm = THEME_PRESETS.find((preset) => preset.id === 'warm')!;
   const empty = { light: {}, dark: {} };
-  assert.deepEqual(describeProjectDesign(DEFAULT_THEME, empty), { label: 'Standard', own: false });
+  assert.deepEqual(describeProjectDesign(DEFAULT_THEME, empty), { label: 'Standard', own: false, byCustomer: false });
   const base = applyPreset(DEFAULT_THEME, navy);
-  assert.deepEqual(describeProjectDesign(base, empty), { label: 'Kanzlei Navy', own: false });
-  assert.deepEqual(describeProjectDesign({ ...base, radius: 3 }, empty), { label: 'Angepasst', own: false });
-  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(warm, base)), { label: 'Warm', own: true });
-  assert.deepEqual(describeProjectDesign(base, { light: { accent: '#123456' }, dark: {} }), { label: 'Eigene Farben', own: true });
+  assert.deepEqual(describeProjectDesign(base, empty), { label: 'Kanzlei Navy', own: false, byCustomer: false });
+  assert.deepEqual(describeProjectDesign({ ...base, radius: 3 }, empty), { label: 'Angepasst', own: false, byCustomer: false });
+  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(warm, base)), { label: 'Warm', own: true, byCustomer: false });
+  assert.deepEqual(describeProjectDesign(base, { light: { accent: '#123456' }, dark: {} }), { label: 'Eigene Farben', own: true, byCustomer: false });
   const custom = customPresetToPreset(createCustomPreset('Kanzlei Grün', themeSchema.parse({ light: { accent: '#2F6B4F' } }), 'custom-1'));
   const presets = [...THEME_PRESETS, custom];
-  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(custom, base), presets), { label: 'Kanzlei Grün', own: true });
+  assert.deepEqual(describeProjectDesign(base, presetAsProjectTheme(custom, base), presets), { label: 'Kanzlei Grün', own: true, byCustomer: false });
 });
 
 test('an edited custom preset is recognized again, also inside a project', () => {
@@ -292,4 +296,31 @@ test('an edited custom preset is recognized again, also inside a project', () =>
   assert.equal(matchingProjectPresetId(base, again, [customPresetToPreset(updated)]), 'custom-1');
   // Explizit gesetzte Standardwerte zählen wie nicht gesetzt
   assert.equal(matchingPresetId(themeSchema.parse({ light: { accent: '#0066CC', page: '#FFFFFF' } })), 'standard');
+});
+
+test('customer design: offered presets follow the preset order and skip deleted ones', () => {
+  const settings = customerDesignSchema.parse({ presetIds: ['warm', 'custom-weg', 'standard'] });
+  assert.deepEqual(offeredPresets(settings, THEME_PRESETS).map((p) => p.id), ['standard', 'warm']);
+  assert.deepEqual(customerDesignSchema.parse({}), { presetIds: [], lockedProjects: [] });
+  assert.equal(customerDesignSchema.safeParse({ lockedProjects: ['kein-projekt'] }).success, false);
+});
+
+test('customer design: locked projects match case-insensitively', () => {
+  const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const settings = customerDesignSchema.parse({ lockedProjects: [id] });
+  assert.equal(isProjectLocked(settings, id.toUpperCase()), true);
+  assert.equal(isProjectLocked(settings, '7c9e6679-7425-40de-944b-e07fc1f90ae7'), false);
+});
+
+test('customer choice: marks the colors, or follows the general design when it already matches', () => {
+  const warm = THEME_PRESETS.find((p) => p.id === 'warm')!;
+  const standard = THEME_PRESETS.find((p) => p.id === 'standard')!;
+  const chosen = customerChoiceTheme(warm, DEFAULT_THEME);
+  assert.equal(chosen.chosenBy, 'customer');
+  assert.equal(matchingProjectPresetId(DEFAULT_THEME, chosen), 'warm');
+  assert.deepEqual(describeProjectDesign(DEFAULT_THEME, chosen), { label: 'Warm', own: true, byCustomer: true });
+  // Standard sieht schon aus wie das allgemeine Design: keine eigenen Farben
+  assert.deepEqual(customerChoiceTheme(standard, DEFAULT_THEME), { light: {}, dark: {} });
+  // Das Kennzeichen übersteht das Speichern
+  assert.equal(projectThemeSchema.parse(JSON.parse(JSON.stringify(chosen))).chosenBy, 'customer');
 });

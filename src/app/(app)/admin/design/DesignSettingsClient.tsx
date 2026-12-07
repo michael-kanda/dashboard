@@ -38,6 +38,7 @@ import {
   brandInitials,
   createCustomPreset,
   customPresetToPreset,
+  isProjectLocked,
   effectiveColor,
   findContrastIssues,
   isProjectThemeEmpty,
@@ -49,6 +50,7 @@ import {
   projectThemeSchema,
   themeSchema,
   themeToCss,
+  type CustomerDesignSettings,
   type CustomPreset,
   type FontSizeKey,
   type FontWeightKey,
@@ -243,12 +245,14 @@ export default function DesignSettingsClient({
   initialTheme,
   initialProjectThemes,
   initialCustomPresets,
+  initialCustomerDesign,
   projects,
   initialScope,
 }: {
   initialTheme: ThemeSettings;
   initialProjectThemes: Record<string, ProjectTheme>;
   initialCustomPresets: CustomPreset[];
+  initialCustomerDesign: CustomerDesignSettings;
   projects: DesignProject[];
   initialScope?: string;
 }) {
@@ -270,6 +274,13 @@ export default function DesignSettingsClient({
   // Zuletzt gewählte eigene Vorlage: Änderungen am Design lassen sich in sie übernehmen.
   const [activeCustomId, setActiveCustomId] = useState<string | null>(null);
   const allPresets = useMemo(() => [...THEME_PRESETS, ...customPresets.map(customPresetToPreset)], [customPresets]);
+  // Welche Vorlagen Kunden unter Konto → Aussehen selbst wählen dürfen; wird sofort gespeichert.
+  const [customerDesign, setCustomerDesign] = useState(initialCustomerDesign);
+  const [isSavingCustomer, setIsSavingCustomer] = useState(false);
+  const offeredIds = useMemo(
+    () => customerDesign.presetIds.filter((id) => allPresets.some((preset) => preset.id === id)),
+    [customerDesign.presetIds, allPresets],
+  );
 
   const isProject = scope !== GLOBAL_SCOPE;
   const project = projects.find((p) => p.id === scope);
@@ -469,6 +480,42 @@ export default function DesignSettingsClient({
       );
     });
 
+  const saveCustomerDesign = async (next: CustomerDesignSettings, message: string) => {
+    setIsSavingCustomer(true);
+    try {
+      const res = await fetch('/api/admin/theme/customer', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        // Gelöschte eigene Vorlagen fallen dabei aus der Freigabe.
+        body: JSON.stringify({ ...next, presetIds: next.presetIds.filter((id) => allPresets.some((preset) => preset.id === id)) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Auswahl konnte nicht gespeichert werden');
+      setCustomerDesign(data.settings);
+      toast.success(message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Auswahl konnte nicht gespeichert werden');
+    } finally {
+      setIsSavingCustomer(false);
+    }
+  };
+
+  const toggleOffered = (preset: ThemePreset, offered: boolean) => {
+    const presetIds = offered ? [...offeredIds, preset.id] : offeredIds.filter((id) => id !== preset.id);
+    void saveCustomerDesign(
+      { ...customerDesign, presetIds },
+      offered ? `Kunden können „${preset.label}“ jetzt selbst wählen` : `„${preset.label}“ steht Kunden nicht mehr zur Wahl`,
+    );
+  };
+
+  const toggleProjectChoice = (allowed: boolean) => {
+    const others = customerDesign.lockedProjects.filter((id) => id !== scope);
+    void saveCustomerDesign(
+      { ...customerDesign, lockedProjects: allowed ? others : [...others, scope] },
+      allowed ? `${project?.label ?? 'Der Kunde'} kann die Farben selbst wählen` : `Farben für ${project?.label ?? 'dieses Projekt'} sind fest eingestellt`,
+    );
+  };
+
   const handleSave = async () => {
     setIsSaving(true);
     try {
@@ -542,12 +589,40 @@ export default function DesignSettingsClient({
                 <option value={GLOBAL_SCOPE}>Alle Projekte</option>
                 {projects.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.label}{projectThemes[p.id] && !isProjectThemeEmpty(projectThemes[p.id]) ? ' · eigene Farben' : ''}
+                    {p.label}
+                    {projectThemes[p.id] && !isProjectThemeEmpty(projectThemes[p.id])
+                      ? projectThemes[p.id].chosenBy === 'customer' ? ' · vom Kunden gewählt' : ' · eigene Farben'
+                      : ''}
                   </option>
                 ))}
               </select>
             </GroupedRow>
           </GroupedSection>
+
+          {isProject && (
+            <GroupedSection
+              title="Wahl durch den Kunden"
+              help="Der Kunde wählt unter Konto → Aussehen eine der freigegebenen Vorlagen. Seine Wahl ersetzt die Farben dieses Projekts. Für ein festes Corporate Design hier ausschalten."
+            >
+              <GroupedRow
+                label="Kunde darf Farben selbst wählen"
+                description={
+                  offeredIds.length === 0
+                    ? 'Noch keine Vorlage für Kunden freigegeben (unter „Alle Projekte“).'
+                    : savedProject.chosenBy === 'customer'
+                      ? 'Die aktuellen Farben hat der Kunde selbst gewählt.'
+                      : undefined
+                }
+              >
+                <Toggle
+                  label="Kunde darf Farben selbst wählen"
+                  checked={!isProjectLocked(customerDesign, scope)}
+                  onChange={toggleProjectChoice}
+                  disabled={isSavingCustomer}
+                />
+              </GroupedRow>
+            </GroupedSection>
+          )}
 
           <section>
             <SectionTitle
@@ -678,6 +753,24 @@ export default function DesignSettingsClient({
               <p className="mt-2 text-13 text-muted">Dieses Projekt hat keine eigenen Farben und folgt dem Design für alle Projekte.</p>
             )}
           </section>
+
+          {!isProject && (
+            <GroupedSection
+              title="Auswahl für Kunden"
+              help="Freigegebene Vorlagen finden Kunden unter Konto → Aussehen und wählen eine davon für ihr Dashboard. Es zählen nur die Farben. Ohne Freigabe sehen Kunden den Punkt nicht."
+            >
+              {allPresets.map((preset) => (
+                <GroupedRow key={preset.id} label={preset.label} description={preset.description}>
+                  <Toggle
+                    label={`„${preset.label}“ für Kunden freigeben`}
+                    checked={offeredIds.includes(preset.id)}
+                    onChange={(next) => toggleOffered(preset, next)}
+                    disabled={isSavingCustomer}
+                  />
+                </GroupedRow>
+              ))}
+            </GroupedSection>
+          )}
 
           <section>
             <SectionTitle

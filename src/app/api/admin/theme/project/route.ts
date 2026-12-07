@@ -35,7 +35,9 @@ export async function PUT(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ message: 'Ungültige Werte: Farben bitte als #RRGGBB angeben' }, { status: 400 });
   }
-  const { projectId, theme } = parsed.data;
+  const { projectId } = parsed.data;
+  // Vom Superadmin gespeichert: eine frühere Wahl des Kunden ist damit ersetzt.
+  const theme = { light: parsed.data.theme.light, dark: parsed.data.theme.dark };
 
   try {
     const { rows } = await sql`SELECT 1 FROM users WHERE id = ${projectId}::uuid LIMIT 1`;

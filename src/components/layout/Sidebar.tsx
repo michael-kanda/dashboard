@@ -61,6 +61,8 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
   const [kiToolEnabled, setKiToolEnabled] = useState(true);
   const [hasLandingpages, setHasLandingpages] = useState(false);
   const [isCheckingLandingpages, setIsCheckingLandingpages] = useState(true);
+  // Konto → Aussehen gibt es nur, wenn der Superadmin Vorlagen für Kunden freigegeben hat.
+  const [hasDesignChoice, setHasDesignChoice] = useState(false);
 
   // Sektions-IDs, die tatsächlich im DOM existieren. Startet leer, damit nie ein
   // Abschnitt aufblitzt, den das Projekt gar nicht hat (z. B. Semrush).
@@ -203,6 +205,17 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
     if (status !== 'loading') checkLandingpages();
   }, [session, status]);
 
+  useEffect(() => {
+    // Für andere Rollen bleibt der Eintrag über isUser ausgeblendet.
+    if (status !== 'authenticated' || session?.user?.role !== 'BENUTZER') return;
+    let cancelled = false;
+    fetch('/api/account/design')
+      .then((res) => res.json())
+      .then((data) => { if (!cancelled) setHasDesignChoice(data.available === true); })
+      .catch(() => { if (!cancelled) setHasDesignChoice(false); });
+    return () => { cancelled = true; };
+  }, [session?.user?.role, status]);
+
   if (pathname === '/login' || pathname.startsWith('/login/') || isInMaintenance) return null;
   if (isCheckingMaintenance && status === 'authenticated' && session?.user?.role !== 'SUPERADMIN') return null;
 
@@ -216,6 +229,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
     { href: '/admin/redaktionsplan', label: 'Redaktionspläne', icon: <CalendarCheck size={16} />, visible: isAdmin },
     { href: '/dashboard/freigabe', label: 'Redaktionsplan', icon: <CalendarCheck size={16} />, visible: shouldShowRedaktionsplanForUser },
     { href: '/admin/ki-tool', label: 'Content Studio', icon: <Magic size={16} />, visible: shouldShowKiTool },
+    { href: '/konto/aussehen', label: 'Aussehen', icon: <Palette size={16} />, visible: isUser && hasDesignChoice },
     { href: '/konto/zwei-faktor', label: 'Zwei-Faktor-Anmeldung', icon: <ShieldCheck size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passkeys', label: 'Passkeys', icon: <Fingerprint size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passwort', label: 'Passwort ändern', icon: <Key size={16} />, visible: isAdmin || isUser },

@@ -222,9 +222,11 @@ export type ThemeSettings = z.infer<typeof themeSchema>;
 export const DEFAULT_THEME: ThemeSettings = themeSchema.parse({});
 
 // Design eines einzelnen Projekts: nur Farben, alles andere gilt für alle Projekte.
+// chosenBy: 'customer', wenn der Kunde die Farben selbst unter Konto → Aussehen gewählt hat.
 export const projectThemeSchema = z.object({
   light: modeColors.default({}),
   dark: modeColors.default({}),
+  chosenBy: z.literal('customer').optional(),
 });
 export type ProjectTheme = z.infer<typeof projectThemeSchema>;
 
@@ -642,13 +644,49 @@ export interface ProjectDesignInfo {
   label: string;
   /** true: eigene Farben für dieses Projekt; false: folgt dem Design für alle Projekte */
   own: boolean;
+  /** true: der Kunde hat die Farben selbst gewählt */
+  byCustomer: boolean;
 }
 
 export function describeProjectDesign(base: ThemeSettings, project: ProjectTheme, presets: ThemePreset[] = THEME_PRESETS): ProjectDesignInfo {
   if (isProjectThemeEmpty(project)) {
     const id = matchingPresetId(base, presets);
-    return { label: presets.find((preset) => preset.id === id)?.label ?? 'Angepasst', own: false };
+    return { label: presets.find((preset) => preset.id === id)?.label ?? 'Angepasst', own: false, byCustomer: false };
   }
   const id = matchingProjectPresetId(base, project, presets);
-  return { label: presets.find((preset) => preset.id === id)?.label ?? 'Eigene Farben', own: true };
+  return {
+    label: presets.find((preset) => preset.id === id)?.label ?? 'Eigene Farben',
+    own: true,
+    byCustomer: project.chosenBy === 'customer',
+  };
+}
+
+// ── Auswahl für Kunden ──────────────────────────────────────────────────────
+// Der Superadmin gibt Vorlagen frei (app_settings, Schlüssel theme:customer). Kunden wählen davon eine
+// unter Konto → Aussehen; gespeichert wird sie wie Projektfarben. Gesperrte Projekte wählen nicht selbst.
+const PROJECT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export const customerDesignSchema = z.object({
+  presetIds: z.array(z.string().regex(/^[a-z0-9-]{1,60}$/)).max(100).default([]),
+  lockedProjects: z.array(z.string().regex(PROJECT_ID, 'Ungültige Projekt-ID')).max(10_000).default([]),
+});
+export type CustomerDesignSettings = z.infer<typeof customerDesignSchema>;
+
+export const DEFAULT_CUSTOMER_DESIGN: CustomerDesignSettings = { presetIds: [], lockedProjects: [] };
+
+// Freigegebene Vorlagen in der Reihenfolge der Vorlagenliste; gelöschte eigene Vorlagen fallen weg.
+export function offeredPresets(settings: CustomerDesignSettings, presets: ThemePreset[]): ThemePreset[] {
+  const ids = new Set(settings.presetIds);
+  return presets.filter((preset) => ids.has(preset.id));
+}
+
+export function isProjectLocked(settings: CustomerDesignSettings, projectId: string): boolean {
+  return settings.lockedProjects.includes(projectId.toLowerCase());
+}
+
+// Projektfarben für die Wahl des Kunden. Sieht die Vorlage schon aus wie das Design für alle Projekte,
+// bleibt das Projekt ohne eigene Farben und folgt späteren Änderungen am allgemeinen Design.
+export function customerChoiceTheme(preset: ThemePreset, base: ThemeSettings): ProjectTheme {
+  if (matchingProjectPresetId(base, EMPTY_PROJECT_THEME, [preset]) === preset.id) return EMPTY_PROJECT_THEME;
+  return { ...presetAsProjectTheme(preset, base), chosenBy: 'customer' };
 }

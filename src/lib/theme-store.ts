@@ -2,13 +2,16 @@
 import { sql } from '@vercel/postgres';
 import { unstable_cache } from 'next/cache';
 import {
+  customerDesignSchema,
   customPresetListSchema,
   customPresetSchema,
+  DEFAULT_CUSTOMER_DESIGN,
   DEFAULT_THEME,
   EMPTY_PROJECT_THEME,
   isProjectThemeEmpty,
   projectThemeSchema,
   themeSchema,
+  type CustomerDesignSettings,
   type CustomPreset,
   type ProjectTheme,
   type ThemeSettings,
@@ -150,4 +153,44 @@ export async function saveCustomPresets(presets: CustomPreset[], updatedBy: stri
       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
   `;
   return list;
+}
+
+// ── Auswahl für Kunden, Schlüssel theme:customer ──
+
+const CUSTOMER_KEY = 'theme:customer';
+
+async function readCustomerDesignOrThrow(): Promise<CustomerDesignSettings> {
+  const { rows } = await sql`SELECT value FROM app_settings WHERE key = ${CUSTOMER_KEY}`;
+  const parsed = customerDesignSchema.safeParse(rows[0]?.value ?? {});
+  return parsed.success ? parsed.data : DEFAULT_CUSTOMER_DESIGN;
+}
+
+// Gecacht wie das Design: Die Sidebar fragt bei Kunden auf jeder Seite, ob es die Auswahl gibt.
+const cachedCustomerDesign = unstable_cache(readCustomerDesignOrThrow, ['app-theme-customer'], {
+  tags: [THEME_CACHE_TAG],
+  revalidate: false,
+});
+
+// Ohne Tabelle oder bei Fehlern: keine Auswahl für Kunden.
+export async function readCustomerDesign(): Promise<CustomerDesignSettings> {
+  try {
+    return await cachedCustomerDesign();
+  } catch (error) {
+    console.error('[Theme] Auswahl für Kunden laden fehlgeschlagen:', error);
+    return DEFAULT_CUSTOMER_DESIGN;
+  }
+}
+
+export async function saveCustomerDesign(settings: CustomerDesignSettings, updatedBy: string): Promise<CustomerDesignSettings> {
+  const value = customerDesignSchema.parse({
+    presetIds: [...new Set(settings.presetIds)],
+    lockedProjects: [...new Set(settings.lockedProjects.map((id) => id.toLowerCase()))],
+  });
+  await sql`
+    INSERT INTO app_settings (key, value, updated_by, updated_at)
+    VALUES (${CUSTOMER_KEY}, ${JSON.stringify(value)}::jsonb, ${updatedBy}, NOW())
+    ON CONFLICT (key) DO UPDATE
+      SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = NOW()
+  `;
+  return value;
 }

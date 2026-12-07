@@ -2,7 +2,7 @@
 import { auth } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import { sql } from '@vercel/postgres';
-import { readAllProjectThemes, readCustomPresets, readTheme } from '@/lib/theme-store';
+import { readAllProjectThemes, readCustomerDesign, readCustomPresets, readTheme } from '@/lib/theme-store';
 import DesignSettingsClient, { type DesignProject } from './DesignSettingsClient';
 
 export const dynamic = 'force-dynamic';
@@ -32,10 +32,11 @@ export default async function DesignSettingsPage({ searchParams }: { searchParam
     redirect('/login');
   }
 
-  const [initialTheme, projectThemes, customPresets, projects] = await Promise.all([
+  const [initialTheme, projectThemes, customPresets, customerDesign, projects] = await Promise.all([
     readTheme(),
     readAllProjectThemes(),
     readCustomPresets(),
+    readCustomerDesign(),
     readProjects(),
   ]);
   // Aus der Verwaltung verlinkt: dieses Projekt gleich auswählen
@@ -48,6 +49,7 @@ export default async function DesignSettingsPage({ searchParams }: { searchParam
       initialTheme={initialTheme}
       initialProjectThemes={projectThemes}
       initialCustomPresets={customPresets}
+      initialCustomerDesign={customerDesign}
       projects={projects}
       initialScope={initialScope}
     />
