@@ -1,4 +1,6 @@
 // src/app/(app)/(auth)/login/page.tsx
+import { headers } from 'next/headers';
+import { accessRequestHrefFor } from '@/lib/site-hosts';
 import LoginForm from './LoginForm';
 
 interface LoginPageProps {
@@ -14,5 +16,11 @@ function getSafeCallbackUrl(value: string | string[] | undefined) {
 
 export default async function LoginPage(props: LoginPageProps) {
   const searchParams = await props.searchParams;
-  return <LoginForm callbackUrl={getSafeCallbackUrl(searchParams?.callbackUrl)} />;
+  const host = (await headers()).get('host');
+  return (
+    <LoginForm
+      callbackUrl={getSafeCallbackUrl(searchParams?.callbackUrl)}
+      accessRequestHref={accessRequestHrefFor(host)}
+    />
+  );
 }

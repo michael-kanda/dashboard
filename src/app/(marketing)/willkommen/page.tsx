@@ -27,7 +27,7 @@ import ClosingCta from '@/components/marketing/ClosingCta';
 import DashboardTour from '@/components/marketing/DashboardTour';
 import DataMaxChatPreview from '@/components/marketing/DataMaxChatPreview';
 import HeroLaptop from '@/components/marketing/HeroLaptop';
-import { MARKETING_ORIGIN, appOriginFor } from '@/lib/site-hosts';
+import { ACCESS_REQUEST_HASH, MARKETING_ORIGIN, appOriginFor } from '@/lib/site-hosts';
 import { getRatingSummary, type RatingSummary } from '@/lib/site-rating';
 
 const PAGE_TITLE = 'DataPeak – SEO- und KI-Sichtbarkeit in einem Dashboard';
@@ -323,7 +323,7 @@ export default async function LandingPage() {
             >
               Live Demo
             </a>
-            <AccessRequestButton className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+            <AccessRequestButton openOnHash={ACCESS_REQUEST_HASH} className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
           {/* Handy und Tablet: Datenquellen unter den Knöpfen, am Desktop unter dem Laptop */}
           <SourceBadges className="mt-10 flex lg:hidden" />

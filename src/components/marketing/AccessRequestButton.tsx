@@ -23,7 +23,16 @@ const primaryButton =
 const secondaryButton =
   'inline-flex h-10 items-center rounded-full border border-border-strong px-5 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
-export default function AccessRequestButton({ className = '', children = 'Zugang anfragen' }: { className?: string; children?: React.ReactNode }) {
+export default function AccessRequestButton({
+  className = '',
+  children = 'Zugang anfragen',
+  openOnHash,
+}: {
+  className?: string;
+  children?: React.ReactNode;
+  /** Öffnet das Formular, wenn die Adresse auf diesen Anker endet (etwa /#zugang-anfragen). Nur bei einem Knopf je Seite setzen. */
+  openOnHash?: string;
+}) {
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -38,6 +47,10 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
 
   const close = useCallback(() => {
     setOpen(false);
+    // Anker aus der Adresse nehmen: Neu laden öffnet das Formular nicht erneut, der Link funktioniert wieder.
+    if (openOnHash && window.location.hash === `#${openOnHash}`) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
     if (sent) {
       setSent(false);
       setValues(EMPTY);
@@ -45,7 +58,7 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
     }
     setErrors({});
     setFormError(null);
-  }, [sent]);
+  }, [sent, openOnHash]);
 
   useFocusTrap(open, panelRef, close);
 
@@ -69,6 +82,22 @@ export default function AccessRequestButton({ className = '', children = 'Zugang
     openedAt.current = Date.now();
     setOpen(true);
   };
+
+  // Direktlink aus dem Dashboard (Login-Seite): Formular sofort öffnen, auch bei späterem Wechsel des Ankers.
+  useEffect(() => {
+    if (!openOnHash) return;
+    const openFromHash = () => {
+      if (window.location.hash !== `#${openOnHash}`) return;
+      openedAt.current = Date.now();
+      setOpen(true);
+    };
+    const timer = window.setTimeout(openFromHash, 0);
+    window.addEventListener('hashchange', openFromHash);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('hashchange', openFromHash);
+    };
+  }, [openOnHash]);
 
   const update = (name: keyof typeof EMPTY, value: string | boolean) => {
     setValues((current) => ({ ...current, [name]: value }));

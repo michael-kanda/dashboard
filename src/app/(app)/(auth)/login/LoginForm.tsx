@@ -15,9 +15,11 @@ import { usePasskeySupport } from '@/lib/passkeys/use-passkey-support';
 
 interface LoginFormProps {
   callbackUrl?: string;
+  /** Landingpage mit geöffnetem Formular „Zugang anfragen“ */
+  accessRequestHref?: string;
 }
 
-export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
+export default function LoginForm({ callbackUrl = '/', accessRequestHref }: LoginFormProps) {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
@@ -281,6 +283,12 @@ export default function LoginForm({ callbackUrl = '/' }: LoginFormProps) {
                 Sichere Verbindung
               </p>
             </form>
+            {accessRequestHref && (
+              <p className="mt-8 text-center text-14 text-muted">
+                Noch kein Konto?{' '}
+                <a href={accessRequestHref} className="font-semibold text-accent hover:underline">Zugang anfragen</a>
+              </p>
+            )}
           </>
         ) : (
           <div className="flex min-h-[360px] flex-col items-center justify-center text-center" role="status" aria-live="polite">
