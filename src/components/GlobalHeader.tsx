@@ -8,6 +8,7 @@ import { Avatar } from '@/components/ui/AvatarStack';
 import DateRangeSelector, { type DateRangeOption } from '@/components/DateRangeSelector';
 import ComparisonModeToggle from '@/components/ComparisonModeToggle';
 import type { ComparisonMode } from '@/lib/comparison';
+import { useTimeOfDayGreeting } from '@/hooks/useTimeOfDayGreeting';
 
 // Farben aus /admin/design (Kopfzeile); ohne eigene Angabe gelten die allgemeinen Farben.
 const HEADER_BG = 'bg-[var(--dp-header-bg,var(--dp-page))]';
@@ -42,14 +43,9 @@ export default function GlobalHeader({
 
   const isAdmin = userRole === 'ADMIN' || userRole === 'SUPERADMIN';
   const isGuest = userRole === 'GAST';
-  const hour = new Date().getHours();
-  const greeting =
-    hour >= 5 && hour < 11 ? 'Guten Morgen' :
-    hour >= 11 && hour < 14 ? 'Mahlzeit' :
-    hour >= 18 || hour < 5 ? 'Guten Abend' :
-    'Guten Tag';
+  const greeting = useTimeOfDayGreeting();
   const trimmedAnsprache = userAnsprache?.trim();
-  const userGreeting = trimmedAnsprache ? `${greeting}, ${trimmedAnsprache}` : greeting;
+  const userGreeting = trimmedAnsprache ? `${greeting ?? 'Guten Tag'}, ${trimmedAnsprache}` : greeting ?? 'Guten Tag';
 
   return (
     <header className={`z-40 -mx-[clamp(16px,3vw,40px)] mb-[22px] border-b border-border-subtle ${HEADER_BG} px-[clamp(16px,3vw,40px)] pt-1 print:hidden sm:sticky sm:top-0`}>
@@ -61,7 +57,10 @@ export default function GlobalHeader({
             {isAdmin && <StatusPill>Admin</StatusPill>}
           </div>
           {isAdmin && projectId && <ProjectIdLine projectId={projectId} />}
-          {!isAdmin && !isGuest && <p className={`mt-1 text-14 ${HEADER_TEXT}`}>{userGreeting}</p>}
+          {/* Bis die Ortszeit im Browser bekannt ist, bleibt der Platz reserviert, aber leer. */}
+          {!isAdmin && !isGuest && (
+            <p className={`mt-1 text-14 ${HEADER_TEXT} ${greeting ? '' : 'invisible'}`}>{userGreeting}</p>
+          )}
         </div>
 
         {userEmail && (
