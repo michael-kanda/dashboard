@@ -223,13 +223,13 @@ async function main() {
         );
         await sleep(1000);
       }
-      // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild.
-      // Klein für den Laptop-Bildschirm, groß für die Lightbox.
+      // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild,
+      // halbe Breite für den Laptop-Bildschirm (laptop-sm; eine volle Größe nutzt die Seite nicht).
       {
         const end = await sectionRect(send, ['section-ki-traffic']);
         if (end) {
           const height = Math.round(end.y + end.height + PAD * 2);
-          for (const [suffix, scale, quality] of [['', 1, 80], ['-sm', 0.5, 78]]) {
+          for (const [suffix, scale, quality] of [['-sm', 0.5, 78]]) {
             const { data } = await send('Page.captureScreenshot', {
               format: 'webp',
               quality,
@@ -284,7 +284,8 @@ async function main() {
       await sleep(1500);
       const sidebar = await evaluate(send, `(() => { const r = document.querySelector('aside')?.getBoundingClientRect(); return r ? { width: r.width } : null; })()`);
       if (sidebar) {
-        for (const [suffix, scale] of [['', 1], ['-sm', 0.5], ['-xs', 0.25]]) {
+        // Nur die Größen, die HeroLaptop.tsx im srcset nutzt
+        for (const [suffix, scale] of [['-sm', 0.5], ['-xs', 0.25]]) {
           const { data } = await send('Page.captureScreenshot', {
             format: 'webp',
             quality: 82,
