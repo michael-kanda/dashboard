@@ -8,7 +8,8 @@ import DataPeakLogo from './DataPeakLogo';
 import { MARKETING_NAV } from './nav';
 import SiteRating from './SiteRating';
 
-const linkClass = 'dp-underline text-14 text-body hover:text-heading focus-visible:outline-none';
+// Links im Footer ohne Unterstreichung, auch beim Darüberfahren; nur die Farbe wird dunkler.
+const linkClass = 'text-14 text-body no-underline transition-colors duration-150 hover:text-heading';
 
 export default async function MarketingFooter() {
   const ratingSummary = await getRatingSummary();

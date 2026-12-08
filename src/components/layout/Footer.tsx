@@ -3,22 +3,22 @@
 import Link from 'next/link';
 
 /**
- * Eine Zeile: © Jahr Michael Kanda – Komplize für Web & KI | Impressum | Datenschutzerklärung
- * colorClassName ersetzt die Textfarbe; dann bleibt beim Darüberfahren die Farbe und nur die Unterstreichung kommt dazu.
+ * Eine Zeile: © Jahr entwickelt in Wien von Michael Kanda – Komplize für Web & KI | Impressum | Datenschutzerklärung
+ * Links ohne Unterstreichung, auch beim Darüberfahren. colorClassName ersetzt die Textfarbe; dann wird der Link
+ * beim Darüberfahren nur etwas heller statt dunkler.
  */
 export function FooterLine({ className = '', colorClassName }: { className?: string; colorClassName?: string }) {
   const currentYear = new Date().getFullYear();
-  const linkClass = `transition-colors duration-150 hover:underline ${colorClassName ? '' : 'hover:text-heading'}`;
+  const linkClass = `no-underline transition-[color,opacity] duration-150 ${colorClassName ? 'hover:opacity-75' : 'hover:text-heading'}`;
 
   return (
     <p className={`text-13 ${colorClassName ?? 'text-muted'} ${className}`}>
       {/* Am Handy steht der Name in einer eigenen Zeile, die Links darunter */}
       <span className="block sm:inline">
-        &copy; {currentYear}{' '}
+        &copy; {currentYear} entwickelt in Wien von{' '}
         <a href="https://designare.at/" target="_blank" rel="noopener noreferrer" className={linkClass}>
-          Michael Kanda
+          {'Michael Kanda – Komplize für Web\u00A0&\u00A0KI'}
         </a>
-        {' – Komplize für Web\u00A0&\u00A0KI'}
       </span>
       <span className="mx-2 hidden sm:inline" aria-hidden="true">|</span>
       <Link href="/impressum" className={linkClass}>Impressum</Link>
