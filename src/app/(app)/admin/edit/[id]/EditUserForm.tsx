@@ -31,6 +31,8 @@ import ConfigurationSection from './sections/ConfigurationSection';
 import AnalyticsSourceSection from './sections/AnalyticsSourceSection';
 import GoogleAdsSection from './sections/GoogleAdsSection';
 import CharlotteSection from './sections/CharlotteSection';
+import ConversionGoalsSection from './sections/ConversionGoalsSection';
+import { normalizeConversionSetup, type ConversionSetup } from '@/lib/conversion-goals';
 import SemrushSection from './sections/SemrushSection';
 import MonthlyReportSection from './sections/MonthlyReportSection';
 import ProjectEditTabs, { type ProjectSupportData } from './ProjectEditTabs';
@@ -92,6 +94,9 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
       promptTracking: user.settings_show_prompt_tracking,
     })
   );
+  // Abschlüsse & Anfragen: Zuordnung der GA4-Ereignisse; die Sektion hält ihre Zeilen selbst.
+  const [conversionSetup, setConversionSetup] = useState<ConversionSetup | null>(() => normalizeConversionSetup(user.conversion_setup));
+  const [conversionSectionKey, setConversionSectionKey] = useState(0);
   const [message, setMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
@@ -107,6 +112,8 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
       promptTracking: user.settings_show_prompt_tracking,
     }));
     setProjectLocations(normalizeLocations(user.project_locations));
+    setConversionSetup(normalizeConversionSetup(user.conversion_setup));
+    setConversionSectionKey((key) => key + 1);
     setPassword('');
     setIsChangingPassword(false);
     setMessage('');
@@ -185,6 +192,7 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
         vercel_project_id: formData.vercelProjectId.trim() || null,
         vercel_team_id: formData.vercelTeamId.trim() || null,
         vercel_conversion_events: formData.vercelConversionEvents.trim() || null,
+        conversion_setup: conversionSetup,
         project_start_date: formData.project_start_date || null,
         project_duration_months: parseInt(formData.project_duration_months, 10) || 6,
         project_timeline_active: formData.project_timeline_active,
@@ -349,6 +357,18 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
         handleInputChange={handleInputChange}
         isSubmitting={isSubmitting}
       />
+
+      {/* --- ABSCHLÜSSE & ANFRAGEN --- */}
+      {user.role === 'BENUTZER' && (
+        <ConversionGoalsSection
+          key={conversionSectionKey}
+          projectId={user.id}
+          setup={conversionSetup}
+          onChange={setConversionSetup}
+          ga4Ready={formData.analyticsSource === 'ga4' && formData.ga4PropertyId.trim().length > 0}
+          isSubmitting={isSubmitting}
+        />
+      )}
 
       {/* --- GOOGLE ADS --- */}
       <GoogleAdsSection

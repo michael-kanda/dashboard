@@ -12,6 +12,7 @@ import { buildDashboardViewModel } from '@/components/dashboard/view-model';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import { applyComparisonMode, type ComparisonMode } from '@/lib/comparison';
 import { Button } from '@/components/ui/Button';
+import ConversionGoalsPrintSection from './ConversionGoalsPrintSection';
 
 const TOP_QUERIES = 15;
 const TOP_PAGES = 10;
@@ -130,7 +131,8 @@ export default function ProjectPrintReport({
     { label: 'Seitenaufrufe', kpi: kpis.pageviews, format: formatCount, source: web },
     { label: 'Besucher', kpi: kpis.totalUsers, format: formatCount, source: web },
     { label: 'Interaktionsrate', kpi: kpis.engagementRate, format: formatPercent, source: web },
-    { label: 'Conversions', kpi: kpis.conversions, format: formatCount, source: web },
+    // Mit zugeordneten Abschlüssen zählt die Kachel nur echte Abschlüsse (siehe Abschnitt unten).
+    { label: model.conversionGoals ? 'Abschlüsse & Anfragen' : 'Conversions', kpi: kpis.conversions, format: formatCount, source: web },
     { label: 'Ø Verweildauer', kpi: kpis.avgEngagementTime, format: formatTime, source: web },
     { label: 'Absprungrate', kpi: kpis.bounceRate, format: formatPercent, source: web, lowerIsBetter: true },
   ].filter((row): row is typeof row & { kpi: NonNullable<typeof row.kpi> } => Boolean(row.kpi)) : [];
@@ -220,6 +222,16 @@ export default function ProjectPrintReport({
                 {comparison.notices.map((notice) => <p key={notice}>{notice}</p>)}
               </div>
             )}
+          </Section>
+        )}
+
+        {model.conversionGoals && (
+          <Section title="Abschlüsse & Anfragen">
+            <ConversionGoalsPrintSection
+              data={model.conversionGoals}
+              comparisonMode={comparison?.mode}
+              previousYearAvailable={model.conversionGoalsPreviousYear}
+            />
           </Section>
         )}
 

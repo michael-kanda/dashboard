@@ -2,6 +2,7 @@
 // Inhalt des Monatsberichts: Kennzahlen aus dem 30-Tage-Snapshot, Betreff, HTML und Text.
 // Ohne Datenbank und ohne @/-Importe, damit die Tests die Ausgabe direkt prüfen können.
 import type { ProjectDashboardData } from '../dashboard-shared';
+import { conversionChange } from '../conversion-goals.ts';
 
 export interface ReportMetric {
   label: string;
@@ -33,11 +34,15 @@ function finiteOrNull(value: unknown): number | null {
 export function buildReportMetrics(data: ProjectDashboardData): ReportMetric[] {
   const kpis = data.kpis ?? {};
   const visitorsSource = data.analyticsSource === 'vercel' ? 'Vercel' : 'GA4';
+  // Mit zugeordneten Abschlüssen zählen nur echte Abschlüsse, keine Klicks auf Telefon oder E-Mail.
+  const goals = data.conversionGoals && data.analyticsSource !== 'vercel' && data.conversionGoals.total.current > 0 ? data.conversionGoals : null;
   const rows: Array<ReportMetric | null> = [
     kpis.clicks ? { label: 'Klicks aus der Google-Suche', value: number.format(kpis.clicks.value), change: finiteOrNull(kpis.clicks.change), source: 'GSC' } : null,
     kpis.impressions ? { label: 'Impressionen in der Google-Suche', value: number.format(kpis.impressions.value), change: finiteOrNull(kpis.impressions.change), source: 'GSC' } : null,
     kpis.totalUsers ? { label: 'Besucher', value: number.format(kpis.totalUsers.value), change: finiteOrNull(kpis.totalUsers.change), source: visitorsSource } : null,
-    kpis.conversions && kpis.conversions.value > 0 ? { label: 'Conversions', value: number.format(kpis.conversions.value), change: finiteOrNull(kpis.conversions.change), source: 'GA4' } : null,
+    goals
+      ? { label: 'Abschlüsse & Anfragen', value: number.format(goals.total.current), change: conversionChange(goals.total.current, goals.total.previous), source: 'GA4' }
+      : kpis.conversions && kpis.conversions.value > 0 ? { label: 'Conversions', value: number.format(kpis.conversions.value), change: finiteOrNull(kpis.conversions.change), source: 'GA4' } : null,
     data.aiTraffic && data.aiTraffic.totalSessions > 0
       ? { label: 'Besuche über KI-Assistenten', value: number.format(data.aiTraffic.totalSessions), change: finiteOrNull(data.aiTraffic.totalSessionsChange), source: 'GA4' }
       : null,

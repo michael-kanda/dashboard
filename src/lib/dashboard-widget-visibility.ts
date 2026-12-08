@@ -18,6 +18,12 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
     description: 'Zentrale KPI-Kacheln aus GSC und GA4.',
   },
   {
+    key: 'conversionGoals',
+    group: 'Performance',
+    label: 'Abschlüsse & Anfragen',
+    description: 'Käufe, Anfragen und Buchungen über die Website; erscheint nur mit Zuordnung der Ereignisse.',
+  },
+  {
     key: 'trend',
     group: 'Performance',
     label: 'Verlauf & Analyse',

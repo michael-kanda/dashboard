@@ -4,6 +4,7 @@
 import type { ChangeEvent } from 'react';
 import type { ProjectLocation } from '@/types';
 import type { DashboardWidgetVisibility } from '@/lib/dashboard-widget-visibility';
+import type { ConversionSetup } from '@/lib/conversion-goals';
 
 // Form-State von EditUserForm (entspricht dem Initialwert von useState dort).
 export interface EditUserFormData {
@@ -83,6 +84,7 @@ export interface ApiPayload {
   vercel_project_id: string | null;
   vercel_team_id: string | null;
   vercel_conversion_events: string | null;
+  conversion_setup: ConversionSetup | null;
   project_start_date: string | null;
   project_duration_months: number | null;
   project_timeline_active: boolean;

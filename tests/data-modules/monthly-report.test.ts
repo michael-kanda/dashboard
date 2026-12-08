@@ -44,6 +44,26 @@ test('Kennzahlen: nur vorhandene, Conversions erst ab 1, deutsche Zahlen', () =>
   assert.equal(reportWindowLabel(data), '01.11.2026 bis 30.11.2026');
 });
 
+test('Kennzahlen: mit zugeordneten Abschlüssen „Abschlüsse & Anfragen“ statt Conversions', () => {
+  const withGoals = {
+    ...data,
+    kpis: { ...data.kpis, conversions: { value: 184, change: 18.9 } },
+    conversionGoals: {
+      total: { current: 53, previous: 45 },
+      goals: [{ label: 'Formular-Anfrage', current: 53, previous: 45 }],
+      contacts: { current: 64, previous: 56, items: [] },
+      daily: [],
+      previousDaily: [],
+      channels: [],
+    },
+  } as unknown as ProjectDashboardData;
+  const row = buildReportMetrics(withGoals).find((m) => m.label === 'Abschlüsse & Anfragen');
+  assert.ok(row);
+  assert.equal(row.value, '53');
+  assert.equal(formatChange(row.change), '+17,8 %');
+  assert.ok(!buildReportMetrics(withGoals).some((m) => m.label === 'Conversions'));
+});
+
 test('E-Mail: Betreff, Abmeldelink, Zusammenfassung, HTML ist maskiert', () => {
   const mail = buildReportEmail({
     domain: 'kanzlei-<demo>.at',

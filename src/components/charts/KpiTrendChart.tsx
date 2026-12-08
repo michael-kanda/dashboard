@@ -145,6 +145,8 @@ interface KpiTrendChartProps {
   comparison?: DashboardComparison;
   /** Markierungen (Relaunch, Kampagnenstart …) als senkrechte Linie am jeweiligen Tag. */
   events?: ProjectEvent[];
+  /** Andere Namen für Kennzahlen, z. B. „Abschlüsse & Anfragen“ statt „Conversions“. */
+  kpiLabels?: Partial<Record<string, string>>;
 }
 
 const isPercentageKpi = (kpi: string) => ['engagementRate', 'bounceRate'].includes(kpi);
@@ -161,7 +163,7 @@ const formatValue = (value: number, kpi: string) => {
 
 // --- CUSTOM TOOLTIP ---
 
-const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weatherData, eventsByDate }: any) => {
+const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weatherData, eventsByDate, kpiConfig = KPI_CONFIG }: any) => {
   if (active && payload && payload.length) {
     const dateObj = label ? new Date(label) : null;
     const dateLabel = dateObj 
@@ -214,7 +216,7 @@ const CustomTooltip = ({ active, payload, label, kpi1, kpi2, holidayMap, weather
         {payload.map((entry: any, index: number) => {
           const isYearOverYear = entry.dataKey !== 'value' && kpi2 === YEAR_OVER_YEAR;
           const kpiKey = entry.dataKey === 'value' || isYearOverYear ? kpi1 : kpi2;
-          const baseConf = KPI_CONFIG[kpiKey] || { label: kpiKey, color: '#888' };
+          const baseConf = kpiConfig[kpiKey] || { label: kpiKey, color: '#888' };
           const conf = isYearOverYear ? { ...baseConf, label: `${baseConf.label} (Vorjahr)` } : baseConf;
           
           return (
@@ -252,8 +254,17 @@ export default function KpiTrendChart({
   webSourceLabel,
   comparison,
   events,
+  kpiLabels,
 }: KpiTrendChartProps) {
-  const visibleKeys = kpiKeys ?? Object.keys(KPI_CONFIG).filter((key) => key !== 'pageviews');
+  const kpiConfig = useMemo(() => {
+    if (!kpiLabels) return KPI_CONFIG;
+    const next = { ...KPI_CONFIG };
+    for (const [key, label] of Object.entries(kpiLabels)) {
+      if (label && next[key]) next[key] = { ...next[key], label };
+    }
+    return next;
+  }, [kpiLabels]);
+  const visibleKeys = kpiKeys ?? Object.keys(kpiConfig).filter((key) => key !== 'pageviews');
   const isYearOverYearMode = comparison?.mode === 'vorjahr';
 
   const [compareKpi, setCompareKpi] = useState<string>(isYearOverYearMode ? YEAR_OVER_YEAR : 'none');
@@ -327,12 +338,12 @@ export default function KpiTrendChart({
     return buildHolidayMap(firstDate, lastDate);
   }, [chartData]);
 
-  const activeConfig = KPI_CONFIG[activeKpi] || KPI_CONFIG['sessions'];
+  const activeConfig = kpiConfig[activeKpi] || kpiConfig['sessions'];
   const compareConfig = isYearOverYearLine
     ? (yearOverYearSeries?.length
         ? { ...activeConfig, label: `${activeConfig.label} (Vorjahr)`, color: YEAR_OVER_YEAR_COLOR }
         : null)
-    : compareKpi !== 'none' ? KPI_CONFIG[compareKpi] : null;
+    : compareKpi !== 'none' ? kpiConfig[compareKpi] : null;
   const missingYearOverYearLine = isYearOverYearLine && !yearOverYearSeries?.length;
   const reportingPeriodLabel = formatReportingPeriod(reportingPeriod);
 
@@ -415,7 +426,7 @@ export default function KpiTrendChart({
             >
               {visibleKeys.map((key) => (
                 <option key={key} value={key}>
-                  {KPI_CONFIG[key].label}
+                  {kpiConfig[key].label}
                 </option>
               ))}
             </select>
@@ -439,7 +450,7 @@ export default function KpiTrendChart({
                 .filter((k) => k !== activeKpi)
                 .map((key) => (
                   <option key={key} value={key}>
-                     vs. {KPI_CONFIG[key].label}
+                     vs. {kpiConfig[key].label}
                   </option>
                 ))}
             </select>
@@ -452,7 +463,7 @@ export default function KpiTrendChart({
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <defs>
-              {Object.values(KPI_CONFIG).map((conf) => (
+              {Object.values(kpiConfig).map((conf) => (
                 <linearGradient key={conf.gradientId} id={conf.gradientId} x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor={conf.color} stopOpacity={0.3} />
                   <stop offset="95%" stopColor={conf.color} stopOpacity={0} />
@@ -501,6 +512,7 @@ export default function KpiTrendChart({
                   holidayMap={holidayMap}
                   weatherData={weatherData}
                   eventsByDate={eventsByDate}
+                  kpiConfig={kpiConfig}
                 />
               } 
             />

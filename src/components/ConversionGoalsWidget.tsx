@@ -1,0 +1,232 @@
+// src/components/ConversionGoalsWidget.tsx
+// „Abschlüsse & Anfragen“: echte Abschlüsse (Kauf, Anfrage, Termin) als Hauptzahl, aufgeteilt nach Art,
+// mit Verlauf und Herkunft. Klicks auf Telefon oder E-Mail stehen getrennt darunter, weil sie nur die
+// Absicht zeigen. Welche GA4-Ereignisse wohin zählen, legt die Agentur im Admin-Bereich fest.
+'use client';
+
+import { InfoCircle, Telephone } from 'react-bootstrap-icons';
+import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
+import { formatReportingPeriod } from '@/lib/reporting-period';
+import { conversionChange, weeklyTotals, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import type { ComparisonMode } from '@/lib/comparison';
+
+interface ConversionGoalsWidgetProps {
+  data: ConversionGoalsData;
+  reportingPeriod?: { from: string; to: string };
+  comparisonMode?: ComparisonMode;
+  /** Vorjahreswerte der Website liegen vor (GA4 reicht so weit zurück) */
+  previousYearAvailable?: boolean;
+}
+
+export const CONTACT_SIGNAL_HINT =
+  'Klicks auf Telefon oder E-Mail zeigen die Absicht, nicht ob der Anruf oder die Mail wirklich erfolgt ist – und wie alle Analytics-Werte zählen sie nur bei Zustimmung im Cookie-Banner.';
+
+const COUNTING_HINT =
+  'Gezählt werden Anfragen, Buchungen und Käufe, die Ihre Website an Google Analytics meldet. Klicks auf Telefon oder E-Mail stehen getrennt darunter. Wie alle Analytics-Werte nur bei Zustimmung im Cookie-Banner.';
+
+const CHANNEL_LABELS: Record<string, string> = {
+  'Organic Search': 'Google & Suche',
+  'Paid Search': 'Google Ads',
+  Direct: 'Direkt',
+  Referral: 'Andere Websites',
+  'Organic Social': 'Social Media',
+  'Paid Social': 'Social-Anzeigen',
+  'AI Assistant': 'KI-Assistenten',
+  Email: 'E-Mail',
+  'Organic Maps': 'Google Maps',
+  'Organic Shopping': 'Shopping',
+  'Paid Shopping': 'Shopping-Anzeigen',
+  Display: 'Banner-Werbung',
+  'Cross-network': 'Google Ads',
+  Unassigned: 'Nicht zuordenbar',
+};
+/** Deutscher Name eines GA4-Channels für Laien; Unbekanntes bleibt wie geliefert. */
+export function conversionChannelLabel(name: string) {
+  return CHANNEL_LABELS[name] ?? name;
+}
+
+const CHANNEL_COLORS = ['var(--dp-chart-1)', 'var(--dp-chart-2)', 'var(--dp-chart-6)', 'var(--dp-chart-4)', 'var(--dp-chart-5)'];
+const SHOWN_CHANNELS = 4;
+
+const formatNumber = (value: number) => Math.round(value).toLocaleString('de-AT');
+const formatChange = (value: number) => `${value >= 0 ? '+' : '−'}${Math.abs(Math.round(value)).toLocaleString('de-AT')} %`;
+
+/** Vergleichswert der gewählten Vergleichsart; undefined = kein Vergleich möglich */
+export function comparisonValue(counts: ConversionPeriodCounts, mode: ComparisonMode | undefined, previousYearAvailable: boolean) {
+  if (mode === 'vorjahr') return previousYearAvailable ? counts.previousYear : undefined;
+  return counts.previous;
+}
+
+function ChangeBadge({ value }: { value: number | null }) {
+  if (value === null) return null;
+  return <span className={`tabular-nums ${value >= 0 ? 'text-success' : 'text-danger'}`}>{formatChange(value)}</span>;
+}
+
+function WeeklyTrend({ current, previous, days, previousLabel }: { current: number[]; previous: number[]; days: number; previousLabel: string }) {
+  const width = 300;
+  const height = 84;
+  const max = Math.max(1, ...current, ...previous);
+  const points = (values: number[]) => values
+    .map((value, index) => {
+      const x = values.length === 1 ? width / 2 : 8 + (index * (width - 16)) / (values.length - 1);
+      const y = height - 6 - (value / max) * (height - 16);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  const last = current.length > 0 ? points(current).split(' ').pop()!.split(',') : null;
+  const label = `Abschlüsse pro Woche: ${current.map(formatNumber).join(', ')}${previous.length ? `; ${previousLabel}: ${previous.map(formatNumber).join(', ')}` : ''}`;
+  return (
+    <div>
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-[84px] w-full" role="img" aria-label={label} preserveAspectRatio="none">
+        <line x1="0" y1={height - 2} x2={width} y2={height - 2} stroke="var(--dp-border-subtle, #e5e5ea)" strokeWidth="1" />
+        {previous.length > 1 && (
+          <polyline points={points(previous)} fill="none" stroke="var(--dp-border-strong, #c7c7cc)" strokeWidth="1.5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+        )}
+        {current.length > 1 && (
+          <polyline points={points(current)} fill="none" stroke="var(--dp-chart-1)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        )}
+        {last && <circle cx={last[0]} cy={last[1]} r="3" fill="var(--dp-chart-1)" />}
+      </svg>
+      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-12 text-muted" aria-hidden="true">
+        <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 bg-[var(--dp-chart-1)]" />{days > 7 ? 'Pro Woche' : 'Zeitraum'}</span>
+        {previous.length > 1 && (
+          <span className="flex items-center gap-1.5"><span className="w-3 border-t-[1.5px] border-dashed border-[var(--dp-border-strong,#c7c7cc)]" />{previousLabel}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function periodDays(period?: { from: string; to: string }) {
+  if (!period) return 28;
+  const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86_400_000) + 1;
+  return Number.isFinite(days) && days > 0 ? days : 28;
+}
+
+export default function ConversionGoalsWidget({ data, reportingPeriod, comparisonMode = 'vorperiode', previousYearAvailable = false }: ConversionGoalsWidgetProps) {
+  const isYearOverYear = comparisonMode === 'vorjahr';
+  const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
+  const total = data.total.current;
+  const totalChange = compareTo(data.total);
+  const days = periodDays(reportingPeriod);
+  const period = formatReportingPeriod(reportingPeriod);
+  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
+  const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
+  const channels = data.channels.slice(0, SHOWN_CHANNELS);
+  const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
+  const shownChannels = otherChannels > 0 ? [...channels, { name: 'Sonstige', value: otherChannels }] : channels;
+  const weeksCurrent = weeklyTotals(data.daily, days);
+  // Vorperiode im Verlauf nur beim Vergleich mit der Vorperiode; Vorjahres-Tageswerte gibt es nicht.
+  const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days);
+  const revenue = data.revenue;
+  const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
+  const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
+
+  return (
+    <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label="Abschlüsse und Anfragen">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="widget-title text-heading">Abschlüsse &amp; Anfragen</h3>
+          <GoogleCleanUnderline id="google-clean-gradient-conversion-goals" />
+          <p className="widget-meta mt-2 text-muted">{period ? `${period}, ${comparisonText}` : comparisonText}</p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-12 text-muted" title={COUNTING_HINT}>
+          So wird gezählt <InfoCircle size={12} aria-hidden="true" />
+          <span className="sr-only">: {COUNTING_HINT}</span>
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <div>
+          <div className="flex items-baseline gap-3">
+            <span className="text-[40px] font-semibold leading-none tabular-nums text-heading">{formatNumber(total)}</span>
+            <span className="text-14"><ChangeBadge value={totalChange} /></span>
+          </div>
+          <p className="mt-1.5 text-14 text-muted">
+            {revenue ? 'Käufe und Anfragen über die Website' : 'Anfragen und Buchungen über die Website'}
+            {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
+          </p>
+
+          <ul className="mt-5 space-y-3">
+            {data.goals.map((goal) => (
+              <li key={goal.label}>
+                <div className="flex items-center justify-between gap-3 text-14">
+                  <span className="min-w-0 truncate text-body">{goal.label}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="font-medium tabular-nums text-heading">{formatNumber(goal.current)}</span>
+                    <span className="w-12 text-right text-12"><ChangeBadge value={compareTo(goal)} /></span>
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+                  <div className="h-full rounded-full bg-[var(--dp-chart-1)]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {revenue && currency && (
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
+                <p className="text-12 text-muted">Umsatz</p>
+                <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenue.current)}</p>
+                <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
+              </div>
+              <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
+                <p className="text-12 text-muted">Ø pro Bestellung</p>
+                <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">
+                  {revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          {weeksCurrent.length > 1 && (
+            <>
+              <p className="mb-1.5 text-12 text-muted">Verlauf</p>
+              <WeeklyTrend current={weeksCurrent} previous={weeksPrevious} days={days} previousLabel="Zeitraum davor" />
+            </>
+          )}
+
+          {channelTotal > 0 && (
+            <div className={weeksCurrent.length > 1 ? 'mt-5' : ''}>
+              <p className="mb-1.5 text-12 text-muted">Woher die Abschlüsse kamen</p>
+              <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img"
+                aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name)} ${formatNumber(channel.value)}`).join(', ')}>
+                {shownChannels.map((channel, index) => (
+                  <span key={channel.name} style={{ flex: channel.value, backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                ))}
+              </div>
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-12 text-muted" aria-hidden="true">
+                {shownChannels.map((channel, index) => (
+                  <li key={channel.name} className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                    {conversionChannelLabel(channel.name)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {data.contacts && (
+        <div className="mt-5 border-t border-border-subtle pt-3 text-14 text-muted">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Telephone size={13} aria-hidden="true" />
+            <span>
+              Dazu {formatNumber(data.contacts.current)} {data.contacts.current === 1 ? 'Klick' : 'Klicks'} auf{' '}
+              {data.contacts.items.map((item) => item.label.replace(/^Klicks? auf /, '')).join(' oder ')}
+            </span>
+            {compareTo(data.contacts) !== null && <span className="text-12">({formatChange(compareTo(data.contacts)!)})</span>}
+            <span className="inline-flex cursor-help" title={CONTACT_SIGNAL_HINT}>
+              <InfoCircle size={12} aria-hidden="true" />
+              <span className="sr-only">{CONTACT_SIGNAL_HINT}</span>
+            </span>
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

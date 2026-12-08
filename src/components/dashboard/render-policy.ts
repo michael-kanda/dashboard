@@ -12,6 +12,8 @@ interface DashboardRenderPolicyInput {
   hasPromptTracking: boolean;
   /** Status des Charlotte-Teils im Snapshot; fehlt, wenn kein Bot eingetragen ist */
   charlotteStatus?: 'available' | 'not_linked' | 'unavailable';
+  /** Abschlüsse & Anfragen sind eingerichtet und im Snapshot */
+  hasConversionGoals?: boolean;
   semrushTrackingId?: string | null;
   semrushTrackingId02?: string | null;
 }
@@ -26,6 +28,7 @@ export function buildDashboardRenderPolicy({
   hasIndexingStatus,
   hasPromptTracking,
   charlotteStatus,
+  hasConversionGoals = false,
   semrushTrackingId,
   semrushTrackingId02,
 }: DashboardRenderPolicyInput) {
@@ -51,6 +54,7 @@ export function buildDashboardRenderPolicy({
       googleAds: hasGoogleAds && canShow('googleAds'),
       localSeo: hasLocalSeo && canShow('localSeo'),
       indexing: hasIndexingStatus && canShow('indexingStatus'),
+      conversionGoals: hasConversionGoals && canShow('conversionGoals'),
       promptTracking: hasPromptTracking
         && canShow('aiTraffic')
         && canShow('promptTracking'),

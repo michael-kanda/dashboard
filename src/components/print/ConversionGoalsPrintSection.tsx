@@ -1,0 +1,137 @@
+// src/components/print/ConversionGoalsPrintSection.tsx
+// „Abschlüsse & Anfragen“ im PDF-Bericht: Hauptzahl mit Vergleich, je Art (Formular, Termin, Kauf),
+// Umsatz bei Onlineshops, Herkunft und darunter getrennt die Klicks auf Telefon oder E-Mail.
+// Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
+'use client';
+
+import { conversionChange, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import type { ComparisonMode } from '@/lib/comparison';
+import { comparisonValue, conversionChannelLabel, CONTACT_SIGNAL_HINT } from '@/components/ConversionGoalsWidget';
+
+const number = new Intl.NumberFormat('de-AT');
+const formatCount = (value: number) => number.format(Math.round(value));
+const formatChange = (value: number) => (Math.round(value) === 0 ? '±0 %' : `${value > 0 ? '+' : '−'}${number.format(Math.abs(Math.round(value)))} %`);
+const CHANNEL_COLORS = ['#0066CC', '#34C759', '#32ADE6', '#FF9F0A', '#AF52DE'];
+const SHOWN_CHANNELS = 4;
+
+function Change({ value }: { value: number | null }) {
+  if (value === null) return null;
+  const tone = Math.round(value) === 0 ? 'text-[#636366]' : value > 0 ? 'text-[#1B7A35]' : 'text-[#C4001A]';
+  return <span className={`font-semibold tabular-nums ${tone}`}>{formatChange(value)}</span>;
+}
+
+export default function ConversionGoalsPrintSection({
+  data,
+  comparisonMode,
+  previousYearAvailable,
+}: {
+  data: ConversionGoalsData;
+  comparisonMode?: ComparisonMode;
+  previousYearAvailable: boolean;
+}) {
+  const isYearOverYear = comparisonMode === 'vorjahr';
+  const previousOf = (counts: ConversionPeriodCounts) => comparisonValue(counts, comparisonMode, previousYearAvailable);
+  const changeOf = (counts: ConversionPeriodCounts) => conversionChange(counts.current, previousOf(counts));
+  const previousTotal = previousOf(data.total);
+  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
+  const revenue = data.revenue;
+  const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
+
+  const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
+  const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
+  const channels = [
+    ...data.channels.slice(0, SHOWN_CHANNELS).map((channel) => ({ name: conversionChannelLabel(channel.name), value: channel.value })),
+    ...(otherChannels > 0 ? [{ name: 'Sonstige', value: otherChannels }] : []),
+  ].filter((channel) => channel.value > 0);
+
+  const contacts = data.contacts;
+  const contactChange = contacts ? changeOf(contacts) : null;
+
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-6">
+        <div>
+          <div className="flex items-baseline gap-2.5">
+            <span className="text-[32px] font-semibold leading-none tabular-nums">{formatCount(data.total.current)}</span>
+            <span className="text-13"><Change value={changeOf(data.total)} /></span>
+          </div>
+          <p className="mt-1 text-11 text-[#3a3a3c]">
+            {revenue ? 'Käufe und Anfragen über die Website' : 'Anfragen und Buchungen über die Website'}
+          </p>
+          <p className="text-11 tabular-nums text-[#636366]">
+            {previousTotal !== undefined
+              ? `${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)}`
+              : isYearOverYear ? 'kein Vorjahreswert' : 'kein Vergleichswert'}
+          </p>
+          {revenue && currency && (
+            <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#d2d2d7] bg-[#d2d2d7]">
+              <div className="bg-white px-2.5 py-2">
+                <div className="text-11 text-[#636366]">Umsatz</div>
+                <div className="text-15 font-semibold tabular-nums">{currency.format(revenue.current)}</div>
+                <div className="text-11"><Change value={changeOf(revenue)} /></div>
+              </div>
+              <div className="bg-white px-2.5 py-2">
+                <div className="text-11 text-[#636366]">Ø pro Bestellung</div>
+                <div className="text-15 font-semibold tabular-nums">
+                  {revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <table className="w-full table-fixed text-11">
+            <colgroup><col /><col className="w-[48px]" /><col className="w-[52px]" /><col className="w-[110px]" /></colgroup>
+            <tbody>
+              {data.goals.map((goal) => (
+                <tr key={goal.label} className="border-b border-[#e5e5ea] last:border-0">
+                  <td className="truncate py-1 pr-2 text-[#1d1d1f]">{goal.label}</td>
+                  <td className="py-1 text-right font-semibold tabular-nums">{formatCount(goal.current)}</td>
+                  <td className="py-1 text-right"><Change value={changeOf(goal)} /></td>
+                  <td className="py-1 pl-3">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-[#f2f2f7]">
+                      <div className="h-full rounded-full bg-[#0066CC]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {channelTotal > 0 && channels.length > 0 && (
+            <div>
+              <div className="mb-1 text-11 font-semibold text-[#1d1d1f]">Woher die Abschlüsse kamen</div>
+              <div className="flex h-2 overflow-hidden rounded-full">
+                {channels.map((channel, index) => (
+                  <div key={channel.name} style={{ width: `${(channel.value / channelTotal) * 100}%`, backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                ))}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-11 text-[#3a3a3c]">
+                {channels.map((channel, index) => (
+                  <span key={channel.name} className="flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                    {channel.name} <span className="tabular-nums text-[#1d1d1f]">{formatCount(channel.value)}</span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {contacts && contacts.current > 0 && (
+        <div className="border-t border-[#e5e5ea] pt-2 text-11 leading-[1.45] text-[#3a3a3c]">
+          <p>
+            Dazu <span className="font-semibold tabular-nums text-[#1d1d1f]">{formatCount(contacts.current)}</span> Klicks auf Telefon oder E-Mail
+            {contactChange !== null && <> (<Change value={contactChange} />)</>}
+            {contacts.items.length > 1 && (
+              <span className="text-[#636366]"> · {contacts.items.map((item) => `${item.label} ${formatCount(item.current)}`).join(' · ')}</span>
+            )}
+          </p>
+          <p className="text-[#636366]">{CONTACT_SIGNAL_HINT}</p>
+        </div>
+      )}
+    </div>
+  );
+}

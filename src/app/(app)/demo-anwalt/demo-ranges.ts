@@ -7,6 +7,7 @@
 import type { DateRangeOption } from '@/types/date-range';
 import type { ChartPoint, LocalSeoData, ProjectDashboardData } from '@/lib/dashboard-shared';
 import type { AiTrafficExtendedData } from '@/lib/ai-traffic-v2/types';
+import type { ConversionGoalItem, ConversionGoalsData } from '@/lib/conversion-goals';
 import { buildDemoYearOverYear } from '@/lib/demo-year-over-year';
 import { DEMO_PREVIOUS_YEAR, demoData, demoSnapshot } from './demo-dashboard-data';
 import { DEMO_START, demoAiTrafficExtended } from './demo-extras';
@@ -351,6 +352,98 @@ function buildRange(range: DateRangeOption): { data: ProjectDashboardData; ai: A
   };
 }
 
+// ── Abschlüsse & Anfragen ──────────────────────────────────────
+
+/** Anteil der echten Abschlüsse an den GA4-Conversions der Demo (dort zählen auch Klicks mit). */
+const DEMO_GOAL_SHARE = 0.16;
+const DEMO_GOALS = [
+  { label: 'Formular-Anfrage', share: 0.77 },
+  { label: 'Terminbuchung', share: 0.23 },
+];
+const DEMO_CONTACTS = [
+  { label: 'Klick auf Telefon', share: 0.7 },
+  { label: 'Klick auf E-Mail', share: 0.3 },
+];
+const DEMO_GOAL_CHANNELS = [
+  { name: 'Organic Search', share: 0.45 },
+  { name: 'Direct', share: 0.26 },
+  { name: 'AI Assistant', share: 0.11 },
+  { name: 'Referral', share: 0.1 },
+  { name: 'Organic Social', share: 0.08 },
+];
+
+/** Summe auf Anteile verteilen; Rundungsreste bekommen die größten Nachkommastellen. */
+function splitByShare(total: number, shares: number[]): number[] {
+  const raw = shares.map((share) => total * share);
+  const parts = raw.map(Math.floor);
+  const rest = total - sum(parts);
+  raw
+    .map((value, index) => ({ index, fraction: value - Math.floor(value) }))
+    .sort((a, b) => b.fraction - a.fraction)
+    .slice(0, rest)
+    .forEach(({ index }) => { parts[index] += 1; });
+  return parts;
+}
+
+/** Tageswerte skalieren, ohne dass Rundung die Summe verschiebt. */
+function scaleSeries(series: ChartPoint[], factor: number): ChartPoint[] {
+  let running = 0;
+  let given = 0;
+  return series.map((point) => {
+    running += point.value * factor;
+    const value = Math.round(running) - given;
+    given += value;
+    return { date: point.date, value };
+  });
+}
+
+/**
+ * Abschlüsse & Anfragen der Demo-Kanzlei für `days` Tage, abgeleitet aus dem Conversions-Verlauf.
+ * Die Veränderung zum Zeitraum davor folgt der Conversions-Kachel (`change` in Prozent).
+ */
+function buildDemoConversionGoals(days: number, change: number): ConversionGoalsData {
+  const base = demoSnapshot.charts?.conversions ?? [];
+  const series = extendSeries('conversions', base, days * 2, KPI_KEYS.indexOf('conversions') + 1);
+  const daily = scaleSeries(series.slice(-days), DEMO_GOAL_SHARE);
+  const current = sum(daily.map((point) => point.value));
+  const previous = Math.round(current / (1 + change / 100));
+  const previousRaw = series.slice(0, -days);
+  const previousDaily = scaleSeries(previousRaw, previous / Math.max(1, sum(previousRaw.map((point) => point.value))));
+  const previousYear = Math.round(current * (DEMO_PREVIOUS_YEAR.conversions / (demoSnapshot.kpis?.conversions?.value ?? 1)));
+
+  const items = (list: { label: string; share: number }[], counts: { current: number; previous: number; previousYear: number }): ConversionGoalItem[] => {
+    const shares = list.map((item) => item.share);
+    const now = splitByShare(counts.current, shares);
+    const before = splitByShare(counts.previous, shares);
+    const lastYear = splitByShare(counts.previousYear, shares);
+    return list.map((item, index) => ({ label: item.label, current: now[index], previous: before[index], previousYear: lastYear[index] }));
+  };
+
+  const contactCounts = { current: Math.round(current * 1.2), previous: Math.round(previous * 1.25), previousYear: Math.round(previousYear * 1.3) };
+  const channelValues = splitByShare(current, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
+
+  return {
+    total: { current, previous, previousYear },
+    goals: items(DEMO_GOALS, { current, previous, previousYear }),
+    contacts: { ...contactCounts, items: items(DEMO_CONTACTS, contactCounts) },
+    daily,
+    previousDaily,
+    channels: DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
+  };
+}
+
+const conversionGoalsCache = new Map<DateRangeOption, ConversionGoalsData>();
+
+/** Abschlüsse & Anfragen der Demo für den gewählten Zeitraum (auch für den Demo-Bericht). */
+export function getDemoConversionGoals(range: DateRangeOption): ConversionGoalsData {
+  let data = conversionGoalsCache.get(range);
+  if (!data) {
+    data = buildDemoConversionGoals(DEMO_RANGE_DAYS[range], getRange(range).data.kpis?.conversions?.change ?? 0);
+    conversionGoalsCache.set(range, data);
+  }
+  return data;
+}
+
 const cache = new Map<DateRangeOption, { data: ProjectDashboardData; ai: AiTrafficExtendedData }>();
 
 function getRange(range: DateRangeOption) {
@@ -365,11 +458,15 @@ function getRange(range: DateRangeOption) {
 
 const withCharlotte = new Map<DateRangeOption, ProjectDashboardData>();
 
-/** Dashboard-Daten der Demo für den gewählten Zeitraum (inkl. Charlotte-Chatbot). */
+/** Dashboard-Daten der Demo für den gewählten Zeitraum (inkl. Charlotte-Chatbot und Abschlüssen & Anfragen). */
 export function getDemoData(range: DateRangeOption): ProjectDashboardData {
   let data = withCharlotte.get(range);
   if (!data) {
-    data = { ...getRange(range).data, charlotte: buildDemoCharlotte(DEMO_RANGE_DAYS[range]) };
+    data = {
+      ...getRange(range).data,
+      charlotte: buildDemoCharlotte(DEMO_RANGE_DAYS[range]),
+      conversionGoals: getDemoConversionGoals(range),
+    };
     withCharlotte.set(range, data);
   }
   return data;

@@ -9,7 +9,7 @@ import {
   CalendarRange,
   ChatQuoteFill,
   CheckCircleFill,
-  CloudSunFill,
+  EnvelopeCheckFill,
   EnvelopePaperFill,
   FileEarmarkBarGraphFill,
   FlagFill,
@@ -101,16 +101,16 @@ const STEPS = [
 
 const FEATURES = [
   { icon: Search, title: 'Top 100 Suchanfragen.', text: 'Mit der Seite, die jeweils dafür rankt.' },
+  { icon: EnvelopeCheckFill, title: 'Abschlüsse & Anfragen.', text: 'Anfragen, Buchungen und Käufe, getrennt von Klicks auf Telefon oder E-Mail.' },
   { icon: Stars, title: 'KI-Traffic pro Modell.', text: 'Sitzungen, Conversions und Verlauf für jede KI-Quelle.' },
   { icon: BellFill, title: 'Frühwarnung.', text: 'Auffälligkeiten markiert das Dashboard; bricht der Traffic deutlich ein, wird Ihre Betreuung automatisch gewarnt.' },
   { icon: GeoAltFill, title: 'Lokale Sichtbarkeit.', text: 'Standorte auf der Karte, mit Unternehmensprofil und Vergleich.' },
   { icon: ChatQuoteFill, title: 'Fragen-Radar.', text: 'Lange, fragenartige Suchanfragen aus der Search Console.' },
-  { icon: CloudSunFill, title: 'Wetter und Feiertage.', text: 'Im Verlauf sehen Sie, was den Traffic an einem Tag beeinflusst hat.' },
   { icon: ListCheck, title: 'Indexierungsstatus.', text: 'Welche Seiten Google kennt und wo es hakt.' },
   { icon: FileEarmarkBarGraphFill, title: 'PDF-Bericht.', text: 'Eine saubere Zusammenfassung auf Knopfdruck.' },
   { icon: EnvelopePaperFill, title: 'Monatsbericht per E-Mail.', text: 'Am 1. jedes Monats die wichtigsten Zahlen, kurz eingeordnet von DataMax.' },
   { icon: Bullseye, title: 'Ziele mit Fortschritt.', text: 'Etwa +15 % Klicks bis Juni, mit Balken und Status im Dashboard.' },
-  { icon: FlagFill, title: 'Markierungen im Verlauf.', text: 'Relaunch, Kampagne oder Messe als Linie im Diagramm.' },
+  { icon: FlagFill, title: 'Markierungen im Verlauf.', text: 'Relaunch, Kampagne, Wetter und Feiertage als Hinweis im Diagramm.' },
   { icon: CalendarRange, title: 'Vergleich mit dem Vorjahr.', text: 'Dieselben Kalendertage ein Jahr zuvor, mit Vorjahreslinie im Verlauf.' },
 ];
 
@@ -137,6 +137,10 @@ const FAQ = [
       {
         q: 'Woher weiß DataPeak, wie viele Besucher von ChatGPT kommen?',
         a: 'Aus Google Analytics 4. Besuche, die von ChatGPT, Perplexity, Gemini, Claude und weiteren KI-Diensten kommen, werden erkannt und pro Quelle ausgewertet, inklusive Conversions und Folgeseiten.',
+      },
+      {
+        q: 'Sehe ich, wie viele Anfragen über die Website kommen?',
+        a: 'Ja, im Bereich „Abschlüsse & Anfragen“. Gezählt werden echte Abschlüsse wie Formular-Anfragen, Terminbuchungen oder Online-Käufe, bei Onlineshops mit Umsatz. Welche Ereignisse dazu zählen, legen wir für Ihr Projekt fest. Klicks auf Telefon oder E-Mail stehen getrennt darunter, weil sie nur die Absicht zeigen. Wie alle Analytics-Werte zählen sie nur bei Zustimmung im Cookie-Banner.',
       },
       {
         q: 'Was zeigt das Fragen-Radar?',

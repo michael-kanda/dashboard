@@ -9,6 +9,7 @@ import AiAnalysisWidget from '@/components/AiAnalysisWidget';
 import LocalSeoMapWidget from '@/components/LocalSeoMapWidget';
 import ChartEventsPanel from './ChartEventsPanel';
 import ProjectGoalsWidget from './ProjectGoalsWidget';
+import ConversionGoalsWidget from '@/components/ConversionGoalsWidget';
 import type { ProjectEvent } from '@/lib/project-events';
 import type { GoalView } from '@/lib/project-goals';
 import {
@@ -86,12 +87,24 @@ export default function DashboardOverviewWidgets({
               analyticsSource={model.analyticsSource}
               comparison={model.comparison}
               brandSplit={data.brandSplit}
+              conversionGoalsActive={Boolean(model.conversionGoals)}
             />
           )}
         </div>
       )}
 
       <ProjectGoalsWidget projectId={projectId} goals={goals} canEdit={canEditGoals} />
+
+      {model.conversionGoals && (
+        <div id="section-abschluesse" className="mt-8 scroll-mt-20">
+          <ConversionGoalsWidget
+            data={model.conversionGoals}
+            reportingPeriod={model.reportingPeriod}
+            comparisonMode={model.comparison?.mode}
+            previousYearAvailable={model.conversionGoalsPreviousYear}
+          />
+        </div>
+      )}
 
       {model.canShow('trend') && (
         <div id="section-verlauf" className="mt-8 scroll-mt-20 print-trend-chart" ref={chartRef}>
@@ -104,6 +117,7 @@ export default function DashboardOverviewWidgets({
             kpiKeys={model.trendKpis}
             webSourceLabel={model.analyticsSource === 'vercel' ? 'Vercel' : undefined}
             comparison={model.comparison}
+            kpiLabels={model.trendKpiLabels}
             events={events}
           />
           <ChartEventsPanel projectId={projectId} events={events} canEdit={canEditEvents} />

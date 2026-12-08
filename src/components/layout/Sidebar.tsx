@@ -12,7 +12,7 @@ import {
   BoxArrowRight, BoxArrowInRight, HddNetwork, Magic, Palette,
   LayoutSidebarInset,
   ChevronDown, ChevronUp,
-  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint
+  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint, Bullseye
 } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
 import { roleLabel } from '@/lib/ui-labels';
@@ -36,6 +36,7 @@ interface NavItem {
 // Wir lagern die Sektionen aus, damit sie übersichtlich an einem Ort sind
 const DASHBOARD_SECTIONS = [
   { id: 'section-kpis',         label: 'Traffic & Reichweite',  icon: <BarChartFill size={14} /> },
+  { id: 'section-abschluesse',  label: 'Abschlüsse & Anfragen', icon: <Bullseye size={14} /> },
   { id: 'section-verlauf',      label: 'Verlauf & Analyse',     icon: <GraphUpArrow size={14} /> },
   { id: 'section-local-seo',    label: 'Lokale Sichtbarkeit',   icon: <GeoAlt size={14} /> },
   { id: 'section-google-genai', label: 'Google GenAI Sichtbarkeit', icon: <Google size={14} /> },

@@ -39,6 +39,8 @@ export interface TableauKpiGridProps {
   comparison?: DashboardComparison;
   /** Google-Klicks nach Marken- und Themen-Suchen (immer gegen die Vorperiode verglichen) */
   brandSplit?: BrandSplitData;
+  /** Die Kachel „Conversions“ zeigt Abschlüsse & Anfragen (Zuordnung im Admin-Bereich) */
+  conversionGoalsActive?: boolean;
 }
 
 function KpiSectionHeader({
@@ -77,6 +79,7 @@ export default function TableauKpiGrid({
   analyticsSource = 'ga4',
   comparison,
   brandSplit,
+  conversionGoalsActive = false,
 }: TableauKpiGridProps) {
   const dateSubtitle = useMemo(() => {
     const storedPeriod = formatReportingPeriod(reportingPeriod);
@@ -241,8 +244,10 @@ export default function TableauKpiGrid({
         ) : null}
         {kpis.conversions ? (
           <TableauKpiCard
-            title="Conversions"
-            description="Anzahl der erreichten Zielvorhaben, beispielsweise Kontaktanfragen oder Käufe."
+            title={conversionGoalsActive ? 'Abschlüsse & Anfragen' : 'Conversions'}
+            description={conversionGoalsActive
+              ? 'Käufe, Anfragen und Buchungen über die Website. Klicks auf Telefon oder E-Mail zählen nicht mit.'
+              : 'Anzahl der erreichten Zielvorhaben, beispielsweise Kontaktanfragen oder Käufe.'}
             value={kpis.conversions.value}
             {...compareProps(kpis.conversions)}
             data={allChartData?.conversions}
@@ -250,7 +255,13 @@ export default function TableauKpiGrid({
             error={ga4Error}
             isLoading={isLoading}
             source={webSource}
-          />
+          >
+            {conversionGoalsActive && (
+              <a href="#section-abschluesse" className="mt-3 inline-block text-12 font-medium text-accent hover:underline print:hidden">
+                Details ansehen
+              </a>
+            )}
+          </TableauKpiCard>
         ) : null}
         {kpis.avgEngagementTime ? (
           <TableauKpiCard

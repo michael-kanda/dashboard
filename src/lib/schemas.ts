@@ -33,6 +33,8 @@ export const UserSchema = z.object({
   vercel_conversion_events: z.string().nullable().optional(),
   // Charlotte-Chatbot (Migration 021): Bot-ID bei fragcharlotte.at
   charlotte_tenant_id: z.string().nullable().optional(),
+  // Abschlüsse & Anfragen (Migration 026): Zuordnung der GA4-Ereignisse, siehe conversion-goals.ts
+  conversion_setup: z.unknown().nullable().optional(),
   // Zwei-Faktor-Anmeldung aktiv (Migration 011); nur in der Admin-Liste gesetzt
   two_factor_enabled: z.boolean().nullable().optional(),
   

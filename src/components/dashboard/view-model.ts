@@ -13,6 +13,10 @@ import { createDashboardDataModules } from '@/lib/data-modules';
 import { aggregateLandingPages } from '@/lib/utils';
 import { buildDashboardRenderPolicy } from './render-policy';
 import { describeMissingYoy } from '@/lib/comparison';
+import { conversionChange } from '@/lib/conversion-goals';
+
+/** Kennzahl-Namen im Verlauf, wenn Abschlüsse & Anfragen eingerichtet sind (feste Referenz). */
+const CONVERSION_GOALS_TREND_LABELS = { conversions: 'Abschlüsse & Anfragen' };
 
 export interface DashboardExportKpi {
   label: string;
@@ -62,6 +66,7 @@ export function buildDashboardViewModel({
     hasIndexingStatus: Boolean(modules.indexing.data.report),
     hasPromptTracking: Boolean(data.promptTracking),
     charlotteStatus: data.charlotte?.status,
+    hasConversionGoals: Boolean(data.conversionGoals) && data.analyticsSource !== 'vercel',
     semrushTrackingId,
     semrushTrackingId02,
   });
@@ -80,12 +85,35 @@ export function buildDashboardViewModel({
       comparison: { mode: 'vorjahr', previous: null, change: null, note: describeMissingYoy('not_supported', 'web') },
     };
   };
+  // Abschlüsse & Anfragen: Die Kachel „Conversions“ zeigt dann nur echte Abschlüsse.
+  const conversionGoals = policy.render.conversionGoals ? data.conversionGoals : undefined;
+  const conversionGoalsPreviousYear = data.yearOverYear?.web === 'available';
+  const conversionGoalsKpi = (): KpiDatum | undefined => {
+    if (!conversionGoals) return undefined;
+    const { current, previous, previousYear } = conversionGoals.total;
+    const change = conversionChange(current, previous);
+    const kpi: KpiDatum = { value: current, change: change ?? 0, previous };
+    if (data.comparison?.mode === 'vorjahr') {
+      const value = conversionGoalsPreviousYear ? previousYear : undefined;
+      return {
+        ...kpi,
+        comparison: {
+          mode: 'vorjahr',
+          previous: value ?? null,
+          change: conversionChange(current, value),
+          ...(value === undefined ? { note: describeMissingYoy(data.yearOverYear?.web ?? 'pending', 'web') } : {}),
+        },
+      };
+    }
+    return data.comparison ? { ...kpi, comparison: { mode: 'vorperiode', previous, change } } : kpi;
+  };
   const extendedKpis = data.kpis ? {
     clicks: modules.gsc.data.kpis.clicks,
     impressions: modules.gsc.data.kpis.impressions,
     sessions: modules.ga4.data.kpis.sessions,
     totalUsers: modules.ga4.data.kpis.totalUsers,
-    conversions: isVercel && !data.vercelAnalytics?.conversionsConfigured ? undefined : modules.ga4.data.kpis.conversions,
+    conversions: conversionGoalsKpi()
+      ?? (isVercel && !data.vercelAnalytics?.conversionsConfigured ? undefined : modules.ga4.data.kpis.conversions),
     engagementRate: ga4Only(modules.ga4.data.kpis.engagementRate),
     bounceRate: ga4Only(modules.ga4.data.kpis.bounceRate),
     newUsers: ga4Only(modules.ga4.data.kpis.newUsers),
@@ -104,7 +132,7 @@ export function buildDashboardViewModel({
     impressions: data.charts?.impressions ?? [],
     sessions: data.charts?.sessions ?? [],
     totalUsers: data.charts?.totalUsers ?? [],
-    conversions: data.charts?.conversions ?? [],
+    conversions: conversionGoals ? conversionGoals.daily : data.charts?.conversions ?? [],
     engagementRate: data.charts?.engagementRate ?? [],
     bounceRate: data.charts?.bounceRate ?? [],
     newUsers: data.charts?.newUsers ?? [],
@@ -124,7 +152,7 @@ export function buildDashboardViewModel({
     { label: 'Sitzungen', kpi: ga4Only(extendedKpis.sessions) },
     { label: 'Seitenaufrufe', kpi: extendedKpis.pageviews },
     { label: 'Engagement', kpi: extendedKpis.engagementRate, unit: '%', decimals: 1 },
-    { label: 'Conversions', kpi: extendedKpis.conversions },
+    { label: conversionGoals ? 'Abschlüsse & Anfragen' : 'Conversions', kpi: extendedKpis.conversions },
     { label: 'KI-Traffic', kpi: { value: modules.ga4.data.aiTraffic.totalUsers, change: modules.ga4.data.aiTraffic.totalUsersChange ?? 0 } },
     { label: 'Google GenAI', kpi: { value: data.googleGenAi?.totalImpressions ?? 0, change: data.googleGenAi?.impressionsChange ?? 0 } },
     { label: 'Ø Zeit', kpi: extendedKpis.avgEngagementTime },
@@ -140,7 +168,11 @@ export function buildDashboardViewModel({
   return {
     modules,
     reportingPeriod: data.reportingPeriod ?? data.metricMetadata?.['ga4.sessions']?.period,
-    comparison: data.comparison,
+    // Mit Abschlüssen gibt es keine Vorjahreslinie aus den GA4-Schlüsselereignissen (andere Zählung).
+    comparison: conversionGoals && data.comparison?.chartSeries?.conversions
+      ? { ...data.comparison, chartSeries: { ...data.comparison.chartSeries, conversions: undefined } }
+      : data.comparison,
+    trendKpiLabels: conversionGoals ? CONVERSION_GOALS_TREND_LABELS : undefined,
     isAdmin: policy.isAdmin,
     visibility,
     canShow: policy.canShow,
@@ -156,6 +188,8 @@ export function buildDashboardViewModel({
     },
     render: policy.render,
     charlotte: data.charlotte,
+    conversionGoals,
+    conversionGoalsPreviousYear,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,
     analyticsSource,
     // Mit Vercel nur Kennzahlen mit echten Daten im Trend-Diagramm anbieten.

@@ -29,6 +29,9 @@ import { loadCharlotteForSnapshot } from '@/lib/charlotte/snapshot';
 import { normalizeCharlotteTenantId, type CharlotteDashboardData } from '@/lib/charlotte/types';
 import { getClicksByQuery } from './google/gsc-brand-split';
 import { splitBrandClicks, type BrandSplitData } from './brand-split';
+import { getConversionGoalsData } from './google/ga4-conversion-goals';
+import { normalizeConversionSetup, type ConversionGoalsData } from './conversion-goals';
+import { getYearOverYearPeriod } from './comparison';
 import { toPercent, calculateChange, createEmptyGoogleAdsSheetData, normalizePath, addLandingPageConversions, buildLocalSeoData, getBrandKeywordsForUser } from './google-data-helpers';
 
 interface RawApiData {
@@ -122,6 +125,7 @@ async function loadGoogleData(
   let googleGenAi: GoogleGenAiPerformanceData | undefined;
   let promptTracking: PromptTrackingResult | undefined;
   let brandSplit: BrandSplitData | undefined;
+  let conversionGoals: ConversionGoalsData | undefined;
   let currentPaidSearchLoaded = false;
 
   if (user.gsc_site_url) {
@@ -371,6 +375,19 @@ async function loadGoogleData(
         deviceData = rawDevice.map((item, index) => ({ ...item, fill: `hsl(var(--chart-${(index % 5) + 1}))` }));
       } catch (e) { console.warn('[GA4 Dimensions] Fehler (ignoriert):', getShortErrorMessage(e)); }
 
+      // Abschlüsse & Anfragen: nur mit Zuordnung im Admin-Bereich (Migration 026).
+      const conversionSetup = normalizeConversionSetup(user.conversion_setup);
+      if (conversionSetup) {
+        try {
+          const previousYear = getYearOverYearPeriod({ from: startDateStr, to: endDateStr });
+          conversionGoals = await getConversionGoalsData(propertyId, conversionSetup, {
+            current: { startDate: startDateStr, endDate: endDateStr },
+            previous: { startDate: prevStartStr, endDate: prevEndStr },
+            previousYear: { startDate: previousYear.from, endDate: previousYear.to },
+          }) ?? undefined;
+        } catch (e) { console.warn('[Abschlüsse] Fehler (ignoriert):', getShortErrorMessage(e)); }
+      }
+
       if (!user.google_ads_sheet_id) {
         try { googleAdsData = await getGoogleAdsReport(propertyId, startDateStr, endDateStr); }
         catch (e) { apiErrors.googleAds = getShortErrorMessage(e); }
@@ -487,6 +504,7 @@ async function loadGoogleData(
     aiTraffic, countryData, channelData, deviceData,
     bingData, weatherData, googleAdsData, googleGenAi, promptTracking,
     ...(brandSplit ? { brandSplit } : {}),
+    ...(conversionGoals ? { conversionGoals } : {}),
     ...(charlotte ? { charlotte } : {}),
     analyticsSource: analytics.source,
     ...(vercelData ? { vercelAnalytics: { pageviews: { value: vercelData.current.pageviews.total, change: calculateChange(vercelData.current.pageviews.total, vercelData.previous.pageviews) }, pageviewsDaily: vercelData.current.pageviews.daily, conversionsConfigured: vercelData.conversionsConfigured } } : {}),

@@ -11,6 +11,7 @@ import { roleLabel } from '@/lib/ui-labels';
 import { logger } from '@/lib/logger';
 import { loadAnalyticsSettingsColumns } from '@/lib/vercel-analytics/settings-repository';
 import { loadCharlotteTenantId } from '@/lib/charlotte/repository';
+import { loadConversionSetup } from '@/lib/conversion-goals-repository';
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -72,6 +73,7 @@ async function getUserData(id: string): Promise<UserWithAssignments | null> {
       ...users[0],
       ...(await loadAnalyticsSettingsColumns(String(users[0].id))),
       charlotte_tenant_id: await loadCharlotteTenantId(String(users[0].id)),
+      conversion_setup: await loadConversionSetup(String(users[0].id)),
     } as unknown as Omit<User, 'assigned_projects'>;
     
     // 2. Projekt-Zuweisungen (Ausnahmen) laden

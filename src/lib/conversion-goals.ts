@@ -1,0 +1,279 @@
+// src/lib/conversion-goals.ts
+// „Abschlüsse & Anfragen“: Welche GA4-Ereignisse eines Projekts als echter Abschluss zählen
+// (Kauf, Formular-Anfrage, Terminbuchung) und welche nur ein Kontakt-Signal sind (Klick auf
+// Telefon oder E-Mail). Die Zuordnung legt die Agentur pro Projekt im Admin-Bereich fest
+// (Spalte users.conversion_setup, Migration 026). Reine Funktionen ohne Datenbank und ohne
+// @/-Importe, damit Tests, Admin-Formular und Datenabgleich sie gemeinsam nutzen.
+
+export type ConversionProjectType = 'shop' | 'service' | 'both';
+export type ConversionEventGroup = 'goal' | 'contact' | 'ignore';
+
+export interface ConversionEventMapping {
+  /** Ereignisname in GA4, z. B. generate_lead */
+  name: string;
+  group: ConversionEventGroup;
+  /** Name im Dashboard; Ereignisse mit gleichem Namen werden zusammengezählt */
+  label: string;
+}
+
+export interface ConversionSetup {
+  projectType: ConversionProjectType;
+  events: ConversionEventMapping[];
+}
+
+export interface ConversionPeriodCounts {
+  current: number;
+  previous: number;
+  /** Gleicher Zeitraum ein Jahr davor; fehlt, wenn nicht abgefragt */
+  previousYear?: number;
+}
+
+export interface ConversionGoalItem extends ConversionPeriodCounts {
+  label: string;
+}
+
+export interface ConversionGoalsData {
+  /** Summe aller Abschlüsse */
+  total: ConversionPeriodCounts;
+  /** Je Name im Dashboard, größte zuerst */
+  goals: ConversionGoalItem[];
+  /** Klicks auf Telefon oder E-Mail; fehlt, wenn keine Kontakt-Signale zugeordnet sind */
+  contacts?: ConversionPeriodCounts & { items: ConversionGoalItem[] };
+  /** Abschlüsse pro Tag (Zeitstempel in ms) im Zeitraum und im Zeitraum davor */
+  daily: { date: number; value: number }[];
+  previousDaily: { date: number; value: number }[];
+  /** Herkunft der Abschlüsse nach Channel, größte zuerst */
+  channels: { name: string; value: number }[];
+  /** Nur bei Online-Käufen (Ereignis purchase) */
+  revenue?: ConversionPeriodCounts & { currency: string; purchases: number };
+}
+
+export const CONVERSION_GROUP_LABELS: Record<ConversionEventGroup, string> = {
+  goal: 'Abschluss',
+  contact: 'Kontakt-Signal',
+  ignore: 'Ignorieren',
+};
+
+export const CONVERSION_PROJECT_TYPE_LABELS: Record<ConversionProjectType, string> = {
+  shop: 'Onlineshop',
+  service: 'Dienstleister',
+  both: 'Beides',
+};
+
+const MAX_EVENTS = 40;
+const EVENT_NAME_PATTERN = /^[A-Za-z0-9_]{1,40}$/;
+const LABEL_MAX_LENGTH = 40;
+
+/** Ereignisse, die GA4 selbst sendet: im Admin ausgeblendet, zählen nie. */
+export const GA4_AUTOMATIC_EVENTS = new Set([
+  'page_view', 'session_start', 'first_visit', 'user_engagement', 'scroll', 'click',
+  'view_search_results', 'video_start', 'video_progress', 'video_complete', 'file_download',
+  'form_start', 'first_open', 'app_remove', 'screen_view', 'notification_receive',
+]);
+
+interface Suggestion {
+  group: ConversionEventGroup;
+  label: string;
+  note?: string;
+}
+
+/** Vorschläge für übliche Ereignisnamen. Alles andere bleibt offen, bis jemand es zuordnet. */
+const KNOWN_EVENTS: Record<string, Suggestion> = {
+  purchase: { group: 'goal', label: 'Online-Kauf' },
+  generate_lead: { group: 'goal', label: 'Anfrage' },
+  submit_lead_form: { group: 'goal', label: 'Anfrage' },
+  contact_form: { group: 'goal', label: 'Anfrage' },
+  contact_form_submit: { group: 'goal', label: 'Anfrage' },
+  kontaktformular: { group: 'goal', label: 'Anfrage' },
+  kontaktformular_gesendet: { group: 'goal', label: 'Anfrage' },
+  anfrage: { group: 'goal', label: 'Anfrage' },
+  book_appointment: { group: 'goal', label: 'Terminbuchung' },
+  appointment_booked: { group: 'goal', label: 'Terminbuchung' },
+  termin_gebucht: { group: 'goal', label: 'Terminbuchung' },
+  sign_up: { group: 'goal', label: 'Registrierung' },
+  click_to_call: { group: 'contact', label: 'Klick auf Telefon' },
+  phone_click: { group: 'contact', label: 'Klick auf Telefon' },
+  click_tel: { group: 'contact', label: 'Klick auf Telefon' },
+  tel_click: { group: 'contact', label: 'Klick auf Telefon' },
+  telefon_klick: { group: 'contact', label: 'Klick auf Telefon' },
+  email_click: { group: 'contact', label: 'Klick auf E-Mail' },
+  click_email: { group: 'contact', label: 'Klick auf E-Mail' },
+  click_mail: { group: 'contact', label: 'Klick auf E-Mail' },
+  mailto_click: { group: 'contact', label: 'Klick auf E-Mail' },
+  mail_klick: { group: 'contact', label: 'Klick auf E-Mail' },
+  whatsapp_click: { group: 'contact', label: 'Klick auf WhatsApp' },
+  form_submit: { group: 'ignore', label: 'Formular gesendet', note: 'Zählt auch Suche und Newsletter' },
+};
+
+/** Vorschlag für ein Ereignis, das noch nicht zugeordnet ist; null = offen lassen. */
+export function suggestEventMapping(name: string, projectType: ConversionProjectType): Suggestion | null {
+  const known = KNOWN_EVENTS[name.toLowerCase()];
+  if (known) {
+    // Beim reinen Dienstleister ist ein purchase meist ein Gutschein: trotzdem Abschluss, aber anders benannt.
+    if (name === 'purchase' && projectType === 'service') return { group: 'goal', label: 'Online-Bezahlung' };
+    return known;
+  }
+  const lower = name.toLowerCase();
+  if (/(^|_)(tel|phone|telefon|call)(_|$)/.test(lower)) return { group: 'contact', label: 'Klick auf Telefon' };
+  if (/(^|_)(mail|email|mailto)(_|$)/.test(lower)) return { group: 'contact', label: 'Klick auf E-Mail' };
+  return null;
+}
+
+function cleanLabel(value: unknown, fallback: string): string {
+  const label = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, LABEL_MAX_LENGTH) : '';
+  return label || fallback;
+}
+
+/** Liest gespeicherte oder gesendete Zuordnungen; Ungültiges fällt weg. Ohne Ereignisse: null. */
+export function normalizeConversionSetup(value: unknown): ConversionSetup | null {
+  let raw = value;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { return null; }
+  }
+  if (!raw || typeof raw !== 'object') return null;
+  const input = raw as { projectType?: unknown; events?: unknown };
+  const projectType: ConversionProjectType = input.projectType === 'shop' || input.projectType === 'both' ? input.projectType : 'service';
+  const seen = new Set<string>();
+  const events: ConversionEventMapping[] = [];
+  for (const item of Array.isArray(input.events) ? input.events : []) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { name?: unknown; group?: unknown; label?: unknown };
+    const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+    if (!EVENT_NAME_PATTERN.test(name) || seen.has(name)) continue;
+    const group: ConversionEventGroup = entry.group === 'goal' || entry.group === 'contact' ? entry.group : 'ignore';
+    seen.add(name);
+    events.push({ name, group, label: cleanLabel(entry.label, name) });
+    if (events.length >= MAX_EVENTS) break;
+  }
+  return events.length > 0 ? { projectType, events } : null;
+}
+
+/** Ereignisse, die mitzählen (Abschluss oder Kontakt-Signal). */
+export function countedEvents(setup: ConversionSetup | null | undefined): ConversionEventMapping[] {
+  return setup ? setup.events.filter((event) => event.group !== 'ignore') : [];
+}
+
+/** Nur wenn mindestens ein Abschluss zugeordnet ist, gibt es die Sektion. */
+export function hasConversionGoals(setup: ConversionSetup | null | undefined): boolean {
+  return Boolean(setup?.events.some((event) => event.group === 'goal'));
+}
+
+export type ConversionPeriod = 'current' | 'previous' | 'previousYear';
+
+export interface ConversionEventRow {
+  eventName: string;
+  period: ConversionPeriod;
+  count: number;
+}
+
+export interface ConversionDailyRow {
+  eventName: string;
+  period: 'current' | 'previous';
+  /** Zeitstempel in ms */
+  date: number;
+  count: number;
+}
+
+export interface ConversionGoalsInput {
+  totals: ConversionEventRow[];
+  daily: ConversionDailyRow[];
+  channels: { name: string; value: number }[];
+  /** true, wenn der Vorjahreszeitraum abgefragt wurde */
+  withPreviousYear: boolean;
+  revenue?: ConversionPeriodCounts & { currency: string };
+}
+
+function emptyCounts(withPreviousYear: boolean): ConversionPeriodCounts {
+  return withPreviousYear ? { current: 0, previous: 0, previousYear: 0 } : { current: 0, previous: 0 };
+}
+
+function addCount(target: ConversionPeriodCounts, period: ConversionPeriod, count: number) {
+  if (period === 'previousYear') {
+    if (target.previousYear !== undefined) target.previousYear += count;
+  } else {
+    target[period] += count;
+  }
+}
+
+function sumByLabel(
+  rows: ConversionEventRow[],
+  events: ConversionEventMapping[],
+  withPreviousYear: boolean,
+): ConversionGoalItem[] {
+  const byLabel = new Map<string, ConversionGoalItem>();
+  const labelOf = new Map(events.map((event) => [event.name, event.label]));
+  // Reihenfolge der Zuordnung bleibt bei Gleichstand erhalten.
+  for (const event of events) {
+    if (!byLabel.has(event.label)) byLabel.set(event.label, { label: event.label, ...emptyCounts(withPreviousYear) });
+  }
+  for (const row of rows) {
+    const label = labelOf.get(row.eventName);
+    if (!label) continue;
+    addCount(byLabel.get(label)!, row.period, Math.max(0, row.count));
+  }
+  return Array.from(byLabel.values()).sort((a, b) => b.current - a.current);
+}
+
+function sumItems(items: ConversionGoalItem[], withPreviousYear: boolean): ConversionPeriodCounts {
+  const total = emptyCounts(withPreviousYear);
+  for (const item of items) {
+    total.current += item.current;
+    total.previous += item.previous;
+    if (total.previousYear !== undefined) total.previousYear += item.previousYear ?? 0;
+  }
+  return total;
+}
+
+/** Baut den Snapshot-Teil aus den GA4-Zeilen. Null, wenn kein Abschluss zugeordnet ist. */
+export function buildConversionGoals(setup: ConversionSetup | null | undefined, input: ConversionGoalsInput): ConversionGoalsData | null {
+  if (!setup || !hasConversionGoals(setup)) return null;
+  const goalEvents = setup.events.filter((event) => event.group === 'goal');
+  const contactEvents = setup.events.filter((event) => event.group === 'contact');
+  const goals = sumByLabel(input.totals, goalEvents, input.withPreviousYear);
+  const contactItems = sumByLabel(input.totals, contactEvents, input.withPreviousYear);
+  const goalNames = new Set(goalEvents.map((event) => event.name));
+
+  const dailyMaps = { current: new Map<number, number>(), previous: new Map<number, number>() };
+  for (const row of input.daily) {
+    if (!goalNames.has(row.eventName)) continue;
+    const map = dailyMaps[row.period];
+    map.set(row.date, (map.get(row.date) ?? 0) + Math.max(0, row.count));
+  }
+  const toSeries = (map: Map<number, number>) =>
+    Array.from(map.entries()).map(([date, value]) => ({ date, value })).sort((a, b) => a.date - b.date);
+
+  const purchases = input.totals
+    .filter((row) => row.period === 'current' && row.eventName === 'purchase' && goalNames.has('purchase'))
+    .reduce((sum, row) => sum + row.count, 0);
+
+  return {
+    total: sumItems(goals, input.withPreviousYear),
+    goals,
+    ...(contactEvents.length > 0
+      ? { contacts: { ...sumItems(contactItems, input.withPreviousYear), items: contactItems } }
+      : {}),
+    daily: toSeries(dailyMaps.current),
+    previousDaily: toSeries(dailyMaps.previous),
+    channels: input.channels.filter((channel) => channel.value > 0).sort((a, b) => b.value - a.value),
+    ...(input.revenue && goalNames.has('purchase') ? { revenue: { ...input.revenue, purchases } } : {}),
+  };
+}
+
+/** Prozentuale Veränderung; null, wenn es keinen Vergleichswert gibt. */
+export function conversionChange(current: number, previous: number | undefined): number | null {
+  if (previous === undefined || !Number.isFinite(previous) || previous <= 0) return null;
+  return ((current - previous) / previous) * 100;
+}
+
+/** Fasst Tageswerte zu Wochen zusammen (7-Tage-Blöcke ab dem ersten Tag), für den Verlauf. */
+export function weeklyTotals(daily: { date: number; value: number }[], days: number): number[] {
+  if (daily.length === 0 || days <= 0) return [];
+  const start = Math.min(...daily.map((point) => point.date));
+  const weeks = Math.max(1, Math.ceil(days / 7));
+  const totals = new Array<number>(weeks).fill(0);
+  for (const point of daily) {
+    const index = Math.min(weeks - 1, Math.floor((point.date - start) / (7 * 86_400_000)));
+    totals[index] += point.value;
+  }
+  return totals;
+}
