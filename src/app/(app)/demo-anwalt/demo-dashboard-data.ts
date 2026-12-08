@@ -222,6 +222,12 @@ export const demoSnapshot: ProjectDashboardData = {
     trend: aiTrend(demoAiTrafficExtended.trend.map((day) => day.sessions)),
   },
   promptTracking: buildDemoPromptTracking(48210, impressionsTrend),
+  // Google-Klicks nach Suche: 1.848 jetzt, 1.611 davor (+14,7 %)
+  brandSplit: {
+    current: { brand: 700, topic: 900, hidden: 248 },
+    previous: { brand: 642, topic: 692, hidden: 277 },
+    keywordsSource: 'configured',
+  },
   weatherData: demoWeatherData,
   localSeo: demoLocalSeo,
   // Wie bei echten Projekten: Google bietet für AI Overviews und AI Mode noch keine Schnittstelle.

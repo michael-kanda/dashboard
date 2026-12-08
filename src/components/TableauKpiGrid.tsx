@@ -10,6 +10,8 @@ import { getRangeLabel } from '@/components/DateRangeSelector';
 import type { ApiErrorStatus, ChartPoint, KpiDatum } from '@/lib/dashboard-shared';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import type { DashboardComparison } from '@/lib/comparison';
+import type { BrandSplitData } from '@/lib/brand-split';
+import BrandSplitBreakdown from './kpi/BrandSplitBreakdown';
 
 export interface ExtendedKpis {
   clicks: KpiDatum;
@@ -35,6 +37,8 @@ export interface TableauKpiGridProps {
   analyticsSource?: 'ga4' | 'vercel';
   /** Gewählte Vergleichsart samt Hinweisen; ohne Angabe gilt die Vorperiode. */
   comparison?: DashboardComparison;
+  /** Google-Klicks nach Marken- und Themen-Suchen (immer gegen die Vorperiode verglichen) */
+  brandSplit?: BrandSplitData;
 }
 
 function KpiSectionHeader({
@@ -72,6 +76,7 @@ export default function TableauKpiGrid({
   reportingPeriod,
   analyticsSource = 'ga4',
   comparison,
+  brandSplit,
 }: TableauKpiGridProps) {
   const dateSubtitle = useMemo(() => {
     const storedPeriod = formatReportingPeriod(reportingPeriod);
@@ -175,7 +180,10 @@ export default function TableauKpiGrid({
           error={gscError}
           isLoading={isLoading}
           source="GSC"
-        />
+        >
+          {/* Die Aufteilung kennt nur die Vorperiode; beim Vorjahresvergleich ohne Veränderung */}
+          {brandSplit && <BrandSplitBreakdown split={brandSplit} showChange={!isYearOverYear} />}
+        </TableauKpiCard>
         {kpis.newUsers ? (
           <TableauKpiCard
             title="Neue Besucher"

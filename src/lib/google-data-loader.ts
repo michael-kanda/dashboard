@@ -27,6 +27,8 @@ import { loadVercelAnalyticsDashboard, toLoaderSeries, type VercelAnalyticsDashb
 import { getShortGoogleError as getShortErrorMessage } from '@/lib/google/ga4-runtime';
 import { loadCharlotteForSnapshot } from '@/lib/charlotte/snapshot';
 import { normalizeCharlotteTenantId, type CharlotteDashboardData } from '@/lib/charlotte/types';
+import { getClicksByQuery } from './google/gsc-brand-split';
+import { splitBrandClicks, type BrandSplitData } from './brand-split';
 import { toPercent, calculateChange, createEmptyGoogleAdsSheetData, normalizePath, addLandingPageConversions, buildLocalSeoData, getBrandKeywordsForUser } from './google-data-helpers';
 
 interface RawApiData {
@@ -119,6 +121,7 @@ async function loadGoogleData(
   let googleAdsGa4Supplement: GoogleAdsData['ga4Supplement'];
   let googleGenAi: GoogleGenAiPerformanceData | undefined;
   let promptTracking: PromptTrackingResult | undefined;
+  let brandSplit: BrandSplitData | undefined;
   let currentPaidSearchLoaded = false;
 
   if (user.gsc_site_url) {
@@ -165,11 +168,35 @@ async function loadGoogleData(
         logger.info('[Google GenAI] Nutze manuellen GSC-Export-Fallback.');
       }
 
+      // Marken-Begriffe für Fragen-Radar und Marken-Aufteilung der Klicks (einmal laden)
+      let brandKeywords: string[] | null = null;
+      let autoDetected = false;
       try {
-        const { keywords: brandKeywords, autoDetected } = await getBrandKeywordsForUser(
-          user, startDateStr, endDateStr
-        );
+        ({ keywords: brandKeywords, autoDetected } = await getBrandKeywordsForUser(user, startDateStr, endDateStr));
+      } catch (e) {
+        console.warn('[Brand Keywords] Fehler (ignoriert):', e);
+      }
 
+      try {
+        const keywordsSource = brandKeywords?.length ? (autoDetected ? 'auto-detected' : 'configured') : 'domain-heuristic';
+        if (brandKeywords?.length || user.domain) {
+          const currentRows = await getClicksByQuery(user.gsc_site_url, startDateStr, endDateStr);
+          brandSplit = {
+            current: splitBrandClicks(currentRows, gscRaw.clicks?.total || 0, user.domain, brandKeywords),
+            keywordsSource,
+          };
+          try {
+            const previousRows = await getClicksByQuery(user.gsc_site_url, prevStartStr, prevEndStr);
+            brandSplit.previous = splitBrandClicks(previousRows, gscPrevRaw.clicks?.total || 0, user.domain, brandKeywords);
+          } catch (e) {
+            console.warn('[Marken-Aufteilung] Vorperiode fehlgeschlagen (ignoriert):', e);
+          }
+        }
+      } catch (e) {
+        console.warn('[Marken-Aufteilung] Fehler (ignoriert):', e);
+      }
+
+      try {
         const totalImpressionsAll = gscRaw.impressions?.total || 0;
         const totalImpressionsAllPrev = gscPrevRaw.impressions?.total || 0;
 
@@ -459,6 +486,7 @@ async function loadGoogleData(
     localSeo: buildLocalSeoData(user.project_locations, topQueries, topConvertingPages, cityData),
     aiTraffic, countryData, channelData, deviceData,
     bingData, weatherData, googleAdsData, googleGenAi, promptTracking,
+    ...(brandSplit ? { brandSplit } : {}),
     ...(charlotte ? { charlotte } : {}),
     analyticsSource: analytics.source,
     ...(vercelData ? { vercelAnalytics: { pageviews: { value: vercelData.current.pageviews.total, change: calculateChange(vercelData.current.pageviews.total, vercelData.previous.pageviews) }, pageviewsDaily: vercelData.current.pageviews.daily, conversionsConfigured: vercelData.conversionsConfigured } } : {}),

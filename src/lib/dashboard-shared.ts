@@ -14,6 +14,7 @@ import type { QuestionType } from '@/lib/prompt-tracking/query-classifier';
 import type { MetricMetadata } from '@/lib/metric-metadata';
 import type { DashboardComparison, YearOverYearData } from '@/lib/comparison';
 import type { CharlotteDashboardData } from '@/lib/charlotte/types';
+import type { BrandSplitData } from '@/lib/brand-split';
 
 export type { KpiDatum, KpiComparison, ChartPoint, TopQueryData, AiTrafficData };
 
@@ -249,6 +250,8 @@ export interface ProjectDashboardData {
   googleAdsData?: GoogleAdsData;
   googleGenAi?: GoogleGenAiPerformanceData;
   promptTracking?: PromptTrackingResult;
+  /** Google-Klicks nach Marken- und Themen-Suchen; fehlt bei älteren Snapshots */
+  brandSplit?: BrandSplitData;
   localSeo?: LocalSeoData;
   countryData?: ChartEntry[];
   channelData?: ChartEntry[];

@@ -85,6 +85,26 @@ function scaleBy<T extends number | undefined>(value: T, factor: number): T {
   return (value === undefined ? value : Math.round(value * factor)) as T;
 }
 
+type BrandSplit = NonNullable<ProjectDashboardData['brandSplit']>;
+
+/** Aufteilung der Demo-Klicks auf andere Summen umlegen; Rundungsrest landet bei „nicht genannt“ */
+function scaleBrandSplitCounts(base: BrandSplit['current'], total: number): BrandSplit['current'] {
+  const baseTotal = base.brand + base.topic + base.hidden;
+  const brand = Math.round((base.brand / baseTotal) * total);
+  const topic = Math.round((base.topic / baseTotal) * total);
+  return { brand, topic, hidden: Math.max(0, total - brand - topic) };
+}
+
+function scaleBrandSplit(base: BrandSplit | undefined, clicks: Kpis['clicks'] | undefined): BrandSplit | undefined {
+  if (!base || !clicks?.value || !base.previous) return base;
+  const previousTotal = Math.round(clicks.value / (1 + clicks.change / 100));
+  return {
+    ...base,
+    current: scaleBrandSplitCounts(base.current, clicks.value),
+    previous: scaleBrandSplitCounts(base.previous, previousTotal),
+  };
+}
+
 function scaleLocalSeo(localSeo: LocalSeoData, search: number, sessions: number, conversions: number): LocalSeoData {
   return {
     ...localSeo,
@@ -295,6 +315,7 @@ function buildRange(range: DateRangeOption): { data: ProjectDashboardData; ai: A
         }
       : demoSnapshot.aiTraffic,
     promptTracking: buildDemoPromptTracking(kpis.impressions?.value ?? 0, charts.impressions ?? [], impressions),
+    brandSplit: scaleBrandSplit(demoSnapshot.brandSplit, kpis.clicks),
     googleAdsData: ads
       ? {
           ...ads,

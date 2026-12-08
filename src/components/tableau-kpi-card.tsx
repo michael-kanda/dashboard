@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ExclamationTriangleFill, InfoCircle } from 'react-bootstrap-icons';
 import { Line, LineChart, ResponsiveContainer, YAxis } from 'recharts';
 import type { ChartPoint } from '@/lib/dashboard-shared';
@@ -25,6 +25,8 @@ interface TableauKpiCardProps {
   formatValue?: (value: number) => string;
   description?: string;
   source: 'GSC' | 'GA4' | 'Vercel';
+  /** Zusatz unter der Kachel, etwa die Aufteilung der Klicks nach Marke und Themen */
+  children?: ReactNode;
 }
 
 export default function TableauKpiCard({
@@ -44,6 +46,7 @@ export default function TableauKpiCard({
   formatValue = (currentValue) => Math.round(currentValue).toLocaleString('de-DE'),
   description,
   source,
+  children,
 }: TableauKpiCardProps) {
   const isPositive = change !== undefined && change >= 0;
   const formattedChange = change?.toLocaleString('de-DE', {
@@ -152,6 +155,7 @@ export default function TableauKpiCard({
         </span>
         <span className="shrink-0 font-medium">{source}</span>
       </div>
+      {!error && children}
     </article>
   );
 }

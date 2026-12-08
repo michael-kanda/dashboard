@@ -85,6 +85,7 @@ export default function DashboardOverviewWidgets({
               reportingPeriod={model.reportingPeriod}
               analyticsSource={model.analyticsSource}
               comparison={model.comparison}
+              brandSplit={data.brandSplit}
             />
           )}
         </div>
