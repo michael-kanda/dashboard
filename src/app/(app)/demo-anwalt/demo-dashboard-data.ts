@@ -227,6 +227,25 @@ export const demoSnapshot: ProjectDashboardData = {
     current: { brand: 700, topic: 900, hidden: 248 },
     previous: { brand: 642, topic: 692, hidden: 277 },
     keywordsSource: 'configured',
+    // Impressionen: 48.210 jetzt, 39.387 davor (+22,4 %); Google nennt hier viel mehr Begriffe nicht
+    impressions: {
+      current: { brand: 6900, topic: 24800, hidden: 16510 },
+      previous: { brand: 6100, topic: 19600, hidden: 13687 },
+    },
+  },
+  // Neue Besucher 1.986 (davor 1.817), Besucher 2.474 (davor 2.239); Geräte zählen doppelt
+  visitorBreakdown: {
+    newUsersByChannel: [
+      { key: 'Organic Search', current: 1180, previous: 1102 },
+      { key: 'Direct', current: 352, previous: 341 },
+      { key: 'AI Assistant', current: 138, previous: 74 },
+      { key: '__other', current: 316, previous: 300 },
+    ],
+    usersByDevice: [
+      { key: 'mobile', current: 1488, previous: 1320 },
+      { key: 'desktop', current: 912, previous: 860 },
+      { key: 'tablet', current: 118, previous: 104 },
+    ],
   },
   weatherData: demoWeatherData,
   localSeo: demoLocalSeo,

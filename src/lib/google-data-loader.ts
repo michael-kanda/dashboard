@@ -27,8 +27,10 @@ import { loadVercelAnalyticsDashboard, toLoaderSeries, type VercelAnalyticsDashb
 import { getShortGoogleError as getShortErrorMessage } from '@/lib/google/ga4-runtime';
 import { loadCharlotteForSnapshot } from '@/lib/charlotte/snapshot';
 import { normalizeCharlotteTenantId, type CharlotteDashboardData } from '@/lib/charlotte/types';
-import { getClicksByQuery } from './google/gsc-brand-split';
-import { splitBrandClicks, type BrandSplitData } from './brand-split';
+import { getQueryRows } from './google/gsc-brand-split';
+import { getVisitorBreakdown } from './google/ga4-visitor-breakdown';
+import { splitBrandBy, type BrandSplitData } from './brand-split';
+import type { VisitorBreakdownData } from './visitor-breakdown';
 import { getConversionGoalsData } from './google/ga4-conversion-goals';
 import { normalizeConversionSetup, type ConversionGoalsData } from './conversion-goals';
 import { getYearOverYearPeriod } from './comparison';
@@ -125,6 +127,7 @@ async function loadGoogleData(
   let googleGenAi: GoogleGenAiPerformanceData | undefined;
   let promptTracking: PromptTrackingResult | undefined;
   let brandSplit: BrandSplitData | undefined;
+  let visitorBreakdown: VisitorBreakdownData | undefined;
   let conversionGoals: ConversionGoalsData | undefined;
   let currentPaidSearchLoaded = false;
 
@@ -184,14 +187,18 @@ async function loadGoogleData(
       try {
         const keywordsSource = brandKeywords?.length ? (autoDetected ? 'auto-detected' : 'configured') : 'domain-heuristic';
         if (brandKeywords?.length || user.domain) {
-          const currentRows = await getClicksByQuery(user.gsc_site_url, startDateStr, endDateStr);
+          const currentRows = await getQueryRows(user.gsc_site_url, startDateStr, endDateStr);
           brandSplit = {
-            current: splitBrandClicks(currentRows, gscRaw.clicks?.total || 0, user.domain, brandKeywords),
+            current: splitBrandBy(currentRows, 'clicks', gscRaw.clicks?.total || 0, user.domain, brandKeywords),
             keywordsSource,
+            impressions: {
+              current: splitBrandBy(currentRows, 'impressions', gscRaw.impressions?.total || 0, user.domain, brandKeywords),
+            },
           };
           try {
-            const previousRows = await getClicksByQuery(user.gsc_site_url, prevStartStr, prevEndStr);
-            brandSplit.previous = splitBrandClicks(previousRows, gscPrevRaw.clicks?.total || 0, user.domain, brandKeywords);
+            const previousRows = await getQueryRows(user.gsc_site_url, prevStartStr, prevEndStr);
+            brandSplit.previous = splitBrandBy(previousRows, 'clicks', gscPrevRaw.clicks?.total || 0, user.domain, brandKeywords);
+            if (brandSplit.impressions) brandSplit.impressions.previous = splitBrandBy(previousRows, 'impressions', gscPrevRaw.impressions?.total || 0, user.domain, brandKeywords);
           } catch (e) {
             console.warn('[Marken-Aufteilung] Vorperiode fehlgeschlagen (ignoriert):', e);
           }
@@ -323,6 +330,15 @@ async function loadGoogleData(
 
       try { aiTraffic = await getAiTrafficData(propertyId, startDateStr, endDateStr, { startDate: prevStartStr, endDate: prevEndStr }); }
       catch (e) { console.warn('[AI Traffic] Fehler (ignoriert):', getShortErrorMessage(e)); }
+
+      // Aufteilung in den Kacheln Neue Besucher (erster Kanal) und Besucher (Gerät)
+      try {
+        visitorBreakdown = await getVisitorBreakdown(
+          propertyId,
+          { startDate: startDateStr, endDate: endDateStr },
+          { startDate: prevStartStr, endDate: prevEndStr },
+        );
+      } catch (e) { console.warn('[Besucher-Aufteilung] Fehler (ignoriert):', getShortErrorMessage(e)); }
 
       try {
         const rawPages = await getTopConvertingPages(propertyId, startDateStr, endDateStr);
@@ -507,6 +523,7 @@ async function loadGoogleData(
     aiTraffic, countryData, channelData, deviceData,
     bingData, weatherData, googleAdsData, googleGenAi, promptTracking,
     ...(brandSplit ? { brandSplit } : {}),
+    ...(visitorBreakdown ? { visitorBreakdown } : {}),
     ...(conversionGoals ? { conversionGoals } : {}),
     ...(charlotte ? { charlotte } : {}),
     analyticsSource: analytics.source,

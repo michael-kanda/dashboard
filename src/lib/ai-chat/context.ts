@@ -13,6 +13,7 @@ import { getDateRangeLabel } from './date-range';
 import { analyticsSourceNote } from '@/lib/vercel-analytics/ai-note';
 import { conversionGoalsChatContext } from '@/lib/conversion-goals';
 import { brandSplitChatContext } from '@/lib/brand-split';
+import { visitorBreakdownChatContext } from '@/lib/visitor-breakdown';
 
 // ============================================================================
 // HELPER: Wetter- & Feiertags-Kontext
@@ -441,6 +442,8 @@ HINWEIS: Conversions sind nur auf Kampagnen- und Anzeigengruppen-Ebene zuverlaes
     })}\n`
     : '';
   const brandSplitSection = data.brandSplit ? `\n${brandSplitChatContext(data.brandSplit)}\n` : '';
+  const visitorBreakdownText = data.visitorBreakdown ? visitorBreakdownChatContext(data.visitorBreakdown) : '';
+  const visitorBreakdownSection = visitorBreakdownText ? `\n${visitorBreakdownText}\n` : '';
 
   // Wetter- und Feiertagskontext
   const weatherSection = buildWeatherContext(data.weatherData);
@@ -459,7 +462,7 @@ ${kpiLine('Impressionen', kpis.impressions)}
 ${kpiLine('Conversions', kpis.conversions)}
 ${kpiLine('Interaktionsrate', kpis.engagementRate, rate)}
 ${kpiLine('Bounce Rate', kpis.bounceRate, rate)}
-${conversionGoalsSection}${brandSplitSection}${aiTrafficSection}
+${conversionGoalsSection}${brandSplitSection}${visitorBreakdownSection}${aiTrafficSection}
 === TOP KEYWORDS ===
 ${topKeywords}
 

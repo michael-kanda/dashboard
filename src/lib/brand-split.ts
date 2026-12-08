@@ -1,15 +1,21 @@
 // src/lib/brand-split.ts
-// Google-Klicks aufgeteilt in Suchen nach dem eigenen Namen (Marke) und Suchen nach Themen.
+// Google-Klicks und Impressionen aufgeteilt in Suchen nach dem eigenen Namen (Marke) und Suchen nach Themen.
 // Den Rest nennt Google nicht: seltene Suchbegriffe hält die Search Console aus Datenschutzgründen zurück.
 import { isBrandedQuery } from './prompt-tracking/query-classifier.ts';
 
 export interface BrandSplitCounts {
-  /** Klicks über Suchen mit dem Firmen- oder Markennamen */
+  /** Über Suchen mit dem Firmen- oder Markennamen */
   brand: number;
-  /** Klicks über alle anderen genannten Suchbegriffe */
+  /** Über alle anderen genannten Suchbegriffe */
   topic: number;
-  /** Klicks, deren Suchbegriff Google nicht nennt */
+  /** Suchbegriff nennt Google nicht */
   hidden: number;
+}
+
+export interface BrandSplitPeriods {
+  current: BrandSplitCounts;
+  /** Gleich langer Zeitraum davor; fehlt, wenn der Abruf scheiterte */
+  previous?: BrandSplitCounts;
 }
 
 export interface BrandSplitData {
@@ -18,11 +24,14 @@ export interface BrandSplitData {
   previous?: BrandSplitCounts;
   /** Wie die Marken-Begriffe zustande kamen */
   keywordsSource: 'configured' | 'auto-detected' | 'domain-heuristic';
+  /** Dieselbe Aufteilung für die Impressionen; fehlt bei älteren Snapshots */
+  impressions?: BrandSplitPeriods;
 }
 
 export interface QueryClicks {
   query: string;
   clicks: number;
+  impressions?: number;
 }
 
 /**
@@ -35,15 +44,27 @@ export function splitBrandClicks(
   domain?: string | null,
   brandKeywords?: string[] | null,
 ): BrandSplitCounts {
+  return splitBrandBy(rows, 'clicks', totalClicks, domain, brandKeywords);
+}
+
+/** Wie splitBrandClicks, aber für Klicks oder Impressionen; `total` ist die Summe der Website. */
+export function splitBrandBy(
+  rows: QueryClicks[],
+  metric: 'clicks' | 'impressions',
+  total: number,
+  domain?: string | null,
+  brandKeywords?: string[] | null,
+): BrandSplitCounts {
   let brand = 0;
   let topic = 0;
   for (const row of rows) {
-    if (!row.query || row.clicks <= 0) continue;
-    if (isBrandedQuery(row.query, domain ?? undefined, brandKeywords)) brand += row.clicks;
-    else topic += row.clicks;
+    const value = row[metric] ?? 0;
+    if (!row.query || value <= 0) continue;
+    if (isBrandedQuery(row.query, domain ?? undefined, brandKeywords)) brand += value;
+    else topic += value;
   }
   const named = brand + topic;
-  return { brand, topic, hidden: Math.max(0, Math.round(totalClicks) - named) };
+  return { brand, topic, hidden: Math.max(0, Math.round(total) - named) };
 }
 
 /** Veränderung in Prozent; null, wenn es vorher nichts zu vergleichen gab */
@@ -55,16 +76,28 @@ export function brandSplitChange(current: number, previous: number | undefined):
 /** Marken- und Themen-Klicks als Text für DataMax, verglichen mit dem gleich langen Zeitraum davor. */
 export function brandSplitChatContext(data: BrandSplitData): string {
   const number = new Intl.NumberFormat('de-AT');
-  const line = (label: string, key: keyof BrandSplitCounts) => {
-    const change = brandSplitChange(data.current[key], data.previous?.[key]);
-    const compared = change === null ? 'kein Vergleich' : `${change > 0 ? '+' : ''}${change.toFixed(1)}% zur Vorperiode`;
-    return `${label}: ${number.format(data.current[key])} Klicks (${compared})`;
+  const lines = (periods: BrandSplitPeriods, unit: string) => {
+    const line = (label: string, key: keyof BrandSplitCounts) => {
+      const change = brandSplitChange(periods.current[key], periods.previous?.[key]);
+      const compared = change === null ? 'kein Vergleich' : `${change > 0 ? '+' : ''}${change.toFixed(1)}% zur Vorperiode`;
+      return `${label}: ${number.format(periods.current[key])} ${unit} (${compared})`;
+    };
+    return [
+      line('Marken-Suchen (Firmen- oder Markenname)', 'brand'),
+      line('Themen-Suchen (alle anderen genannten Suchbegriffe)', 'topic'),
+      line('Suchbegriff von Google nicht genannt', 'hidden'),
+    ];
   };
   return [
     '=== GOOGLE-KLICKS NACH MARKE UND THEMA ===',
-    line('Marken-Suchen (Firmen- oder Markenname)', 'brand'),
-    line('Themen-Suchen (alle anderen genannten Suchbegriffe)', 'topic'),
-    line('Suchbegriff von Google nicht genannt', 'hidden'),
+    ...lines(data, 'Klicks'),
+    ...(data.impressions
+      ? [
+          '=== GOOGLE-IMPRESSIONEN NACH MARKE UND THEMA ===',
+          ...lines(data.impressions, 'Impressionen'),
+          'HINWEIS: Bei Impressionen nennt Google deutlich mehr Suchbegriffe nicht als bei Klicks.',
+        ]
+      : []),
     'HINWEIS: Marken-Suchen kommen meist von Menschen, die die Firma schon kennen; neue Kunden finden die Website eher ueber Themen-Suchen.',
   ].join('\n');
 }

@@ -11,7 +11,9 @@ import type { ApiErrorStatus, ChartPoint, KpiDatum } from '@/lib/dashboard-share
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import type { DashboardComparison } from '@/lib/comparison';
 import type { BrandSplitData } from '@/lib/brand-split';
+import type { VisitorBreakdownData } from '@/lib/visitor-breakdown';
 import BrandSplitBreakdown from './kpi/BrandSplitBreakdown';
+import VisitorBreakdown from './kpi/VisitorBreakdown';
 
 export interface ExtendedKpis {
   clicks: KpiDatum;
@@ -37,8 +39,10 @@ export interface TableauKpiGridProps {
   analyticsSource?: 'ga4' | 'vercel';
   /** Gewählte Vergleichsart samt Hinweisen; ohne Angabe gilt die Vorperiode. */
   comparison?: DashboardComparison;
-  /** Google-Klicks nach Marken- und Themen-Suchen (immer gegen die Vorperiode verglichen) */
+  /** Google-Klicks und Impressionen nach Marken- und Themen-Suchen (immer gegen die Vorperiode verglichen) */
   brandSplit?: BrandSplitData;
+  /** Neue Besucher nach erstem Kanal, Besucher nach Gerät (immer gegen die Vorperiode verglichen) */
+  visitorBreakdown?: VisitorBreakdownData;
   /** Die Kachel „Conversions“ zeigt Abschlüsse & Anfragen (Zuordnung im Admin-Bereich) */
   conversionGoalsActive?: boolean;
 }
@@ -79,6 +83,7 @@ export default function TableauKpiGrid({
   analyticsSource = 'ga4',
   comparison,
   brandSplit,
+  visitorBreakdown,
   conversionGoalsActive = false,
 }: TableauKpiGridProps) {
   const dateSubtitle = useMemo(() => {
@@ -172,7 +177,9 @@ export default function TableauKpiGrid({
           error={gscError}
           isLoading={isLoading}
           source="GSC"
-        />
+        >
+          {brandSplit?.impressions && <BrandSplitBreakdown split={brandSplit} metric="impressions" showChange={!isYearOverYear} />}
+        </TableauKpiCard>
         <TableauKpiCard
           title="Google Klicks"
           description="Wie oft Nutzer in der Google-Suche auf Ihre Website geklickt haben."
@@ -184,7 +191,7 @@ export default function TableauKpiGrid({
           isLoading={isLoading}
           source="GSC"
         >
-          {/* Die Aufteilung kennt nur die Vorperiode; beim Vorjahresvergleich ohne Veränderung */}
+          {/* Die Aufteilungen kennen nur die Vorperiode; beim Vorjahresvergleich ohne Veränderung */}
           {brandSplit && <BrandSplitBreakdown split={brandSplit} showChange={!isYearOverYear} />}
         </TableauKpiCard>
         {kpis.newUsers ? (
@@ -198,7 +205,11 @@ export default function TableauKpiGrid({
             error={ga4Error}
             isLoading={isLoading}
             source={webSource}
-          />
+          >
+            {visitorBreakdown?.newUsersByChannel && (
+              <VisitorBreakdown items={visitorBreakdown.newUsersByChannel} kind="firstChannel" showChange={!isYearOverYear} />
+            )}
+          </TableauKpiCard>
         ) : null}
         {kpis.pageviews ? (
           <TableauKpiCard
@@ -223,7 +234,11 @@ export default function TableauKpiGrid({
           error={ga4Error}
           isLoading={isLoading}
           source={webSource}
-        />
+        >
+          {visitorBreakdown?.usersByDevice && (
+            <VisitorBreakdown items={visitorBreakdown.usersByDevice} kind="device" showChange={!isYearOverYear} />
+          )}
+        </TableauKpiCard>
       </div>
 
       {hasQualityKpis && <KpiSectionHeader index="02" title="Qualität & Interaktion" rangeLabel={rangeLabel} comparisonLabel={comparisonLabel} />}

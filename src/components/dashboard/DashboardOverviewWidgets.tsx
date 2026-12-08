@@ -87,6 +87,7 @@ export default function DashboardOverviewWidgets({
               analyticsSource={model.analyticsSource}
               comparison={model.comparison}
               brandSplit={data.brandSplit}
+              visitorBreakdown={data.visitorBreakdown}
               conversionGoalsActive={Boolean(model.conversionGoals)}
             />
           )}

@@ -15,6 +15,7 @@ import type { MetricMetadata } from '@/lib/metric-metadata';
 import type { DashboardComparison, YearOverYearData } from '@/lib/comparison';
 import type { CharlotteDashboardData } from '@/lib/charlotte/types';
 import type { BrandSplitData } from '@/lib/brand-split';
+import type { VisitorBreakdownData } from '@/lib/visitor-breakdown';
 import type { ConversionGoalsData } from '@/lib/conversion-goals';
 
 export type { KpiDatum, KpiComparison, ChartPoint, TopQueryData, AiTrafficData };
@@ -251,8 +252,10 @@ export interface ProjectDashboardData {
   googleAdsData?: GoogleAdsData;
   googleGenAi?: GoogleGenAiPerformanceData;
   promptTracking?: PromptTrackingResult;
-  /** Google-Klicks nach Marken- und Themen-Suchen; fehlt bei älteren Snapshots */
+  /** Google-Klicks und Impressionen nach Marken- und Themen-Suchen; fehlt bei älteren Snapshots */
   brandSplit?: BrandSplitData;
+  /** Neue Besucher nach erstem Kanal, Besucher nach Gerät (nur GA4); fehlt bei älteren Snapshots */
+  visitorBreakdown?: VisitorBreakdownData;
   /** Abschlüsse & Anfragen; nur mit Zuordnung der Ereignisse im Admin-Bereich */
   conversionGoals?: ConversionGoalsData;
   localSeo?: LocalSeoData;

@@ -6,6 +6,7 @@
 
 import { InfoCircle, Telephone } from 'react-bootstrap-icons';
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
+import { channelLabel } from '@/lib/channel-labels';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import {
   contactItemLabel,
@@ -53,28 +54,8 @@ export const CONTACT_SIGNAL_HINT =
 const COUNTING_HINT =
   'Gezählt werden Anfragen, Buchungen und Käufe, die Ihre Website an Google Analytics meldet. Klicks auf Telefon oder E-Mail stehen getrennt darunter. Wie alle Analytics-Werte nur bei Zustimmung im Cookie-Banner.';
 
-const CHANNEL_LABELS: Record<string, string> = {
-  'Organic Search': 'Google & Suche',
-  'Paid Search': 'Google Ads',
-  Direct: 'Direkt',
-  Referral: 'Andere Websites',
-  'Organic Social': 'Social Media',
-  'Paid Social': 'Social-Anzeigen',
-  'AI Assistant': 'KI-Assistenten',
-  Email: 'E-Mail',
-  'Organic Maps': 'Google Maps',
-  'Organic Shopping': 'Shopping',
-  'Paid Shopping': 'Shopping-Anzeigen',
-  Display: 'Banner-Werbung',
-  'Cross-network': 'Google Ads',
-  Unassigned: 'Nicht zuordenbar',
-};
 /** Deutscher Name eines GA4-Channels für Laien; Unbekanntes bleibt wie geliefert. */
-export function conversionChannelLabel(name: string, excludesGoogleAds = false) {
-  // Ohne Google-Anzeigen bleiben bei „Paid Search“ nur andere Such-Anzeigen übrig, etwa Microsoft Ads.
-  if (excludesGoogleAds && (name === 'Paid Search' || name === 'Cross-network')) return 'Andere Such-Anzeigen';
-  return CHANNEL_LABELS[name] ?? name;
-}
+export const conversionChannelLabel = channelLabel;
 
 const CHANNEL_COLORS = ['var(--dp-chart-1)', 'var(--dp-chart-2)', 'var(--dp-chart-6)', 'var(--dp-chart-4)', 'var(--dp-chart-5)'];
 const SHOWN_CHANNELS = 4;

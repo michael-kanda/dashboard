@@ -96,13 +96,49 @@ function scaleBrandSplitCounts(base: BrandSplit['current'], total: number): Bran
   return { brand, topic, hidden: Math.max(0, total - brand - topic) };
 }
 
-function scaleBrandSplit(base: BrandSplit | undefined, clicks: Kpis['clicks'] | undefined): BrandSplit | undefined {
+const previousOf = (kpi: { value: number; change: number }) => Math.round(kpi.value / (1 + kpi.change / 100));
+
+function scaleBrandSplit(
+  base: BrandSplit | undefined,
+  clicks: Kpis['clicks'] | undefined,
+  impressions: Kpis['impressions'] | undefined,
+): BrandSplit | undefined {
   if (!base || !clicks?.value || !base.previous) return base;
-  const previousTotal = Math.round(clicks.value / (1 + clicks.change / 100));
   return {
     ...base,
     current: scaleBrandSplitCounts(base.current, clicks.value),
-    previous: scaleBrandSplitCounts(base.previous, previousTotal),
+    previous: scaleBrandSplitCounts(base.previous, previousOf(clicks)),
+    ...(base.impressions?.previous && impressions?.value
+      ? {
+          impressions: {
+            current: scaleBrandSplitCounts(base.impressions.current, impressions.value),
+            previous: scaleBrandSplitCounts(base.impressions.previous, previousOf(impressions)),
+          },
+        }
+      : {}),
+  };
+}
+
+type Breakdown = NonNullable<ProjectDashboardData['visitorBreakdown']>;
+type BreakdownItems = NonNullable<Breakdown['usersByDevice']>;
+
+/** Demo-Aufteilung im Verhältnis der Kennzahl umlegen (aktuell und Vorperiode getrennt) */
+function scaleBreakdownItems(items: BreakdownItems | undefined, base: { value: number; change: number } | undefined, kpi: { value: number; change: number } | undefined): BreakdownItems | undefined {
+  if (!items || !base?.value || !kpi?.value) return items;
+  const factor = kpi.value / base.value;
+  const previousFactor = previousOf(kpi) / previousOf(base);
+  return items.map((item) => ({
+    ...item,
+    current: Math.round(item.current * factor),
+    ...(item.previous !== undefined ? { previous: Math.round(item.previous * previousFactor) } : {}),
+  }));
+}
+
+function scaleVisitorBreakdown(base: Breakdown | undefined, kpis: Kpis): Breakdown | undefined {
+  if (!base) return base;
+  return {
+    newUsersByChannel: scaleBreakdownItems(base.newUsersByChannel, demoSnapshot.kpis?.newUsers, kpis.newUsers),
+    usersByDevice: scaleBreakdownItems(base.usersByDevice, demoSnapshot.kpis?.totalUsers, kpis.totalUsers),
   };
 }
 
@@ -316,7 +352,8 @@ function buildRange(range: DateRangeOption): { data: ProjectDashboardData; ai: A
         }
       : demoSnapshot.aiTraffic,
     promptTracking: buildDemoPromptTracking(kpis.impressions?.value ?? 0, charts.impressions ?? [], impressions),
-    brandSplit: scaleBrandSplit(demoSnapshot.brandSplit, kpis.clicks),
+    brandSplit: scaleBrandSplit(demoSnapshot.brandSplit, kpis.clicks, kpis.impressions),
+    visitorBreakdown: scaleVisitorBreakdown(demoSnapshot.visitorBreakdown, kpis),
     googleAdsData: ads
       ? {
           ...ads,

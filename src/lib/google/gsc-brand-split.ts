@@ -1,5 +1,5 @@
 // src/lib/google/gsc-brand-split.ts
-// Klicks je Suchbegriff aus der Search Console für die Aufteilung Marke / Themen (brand-split.ts).
+// Klicks und Impressionen je Suchbegriff aus der Search Console für die Aufteilung Marke / Themen (brand-split.ts).
 import { google } from 'googleapis';
 import { createAuth } from './client';
 import { requestBudgetOptions } from '../sync/request-budget';
@@ -10,8 +10,8 @@ const PAGE_SIZE = 25_000;
 /** Höchstens so viele Abrufe; bei KMU-Websites reicht fast immer einer */
 const MAX_PAGES = 2;
 
-/** Suchbegriffe mit mindestens einem Klick im Zeitraum */
-export async function getClicksByQuery(siteUrl: string, startDate: string, endDate: string): Promise<QueryClicks[]> {
+/** Suchbegriffe mit Klicks und Impressionen im Zeitraum, auch solche ohne Klick */
+export async function getQueryRows(siteUrl: string, startDate: string, endDate: string): Promise<QueryClicks[]> {
   const searchconsole = google.searchconsole({ version: 'v1', auth: createAuth(), ...requestBudgetOptions() });
   const result: QueryClicks[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
@@ -28,11 +28,8 @@ export async function getClicksByQuery(siteUrl: string, startDate: string, endDa
     });
     const rows = response.data.rows ?? [];
     for (const row of rows) {
-      const clicks = row.clicks ?? 0;
       const query = row.keys?.[0] ?? '';
-      // Nach Klicks absteigend sortiert: ab dem ersten Suchbegriff ohne Klick kommt nichts mehr
-      if (clicks <= 0) return result;
-      if (query) result.push({ query, clicks });
+      if (query) result.push({ query, clicks: row.clicks ?? 0, impressions: row.impressions ?? 0 });
     }
     if (rows.length < PAGE_SIZE) break;
   }
