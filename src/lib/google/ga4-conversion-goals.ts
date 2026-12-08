@@ -14,6 +14,7 @@ import { requestBudgetOptions } from '../sync/request-budget';
 import { parseGa4Metric } from '@/lib/ga4-metrics';
 import {
   buildConversionGoals,
+  confirmationPaths,
   countedEvents,
   hasConversionGoals,
   type ConversionDailyRow,
@@ -192,7 +193,37 @@ export async function getConversionGoalsData(
     console.warn('[Abschlüsse] Einstiegsseiten nicht verfügbar (ignoriert):', error instanceof Error ? error.message : error);
   }
 
-  return buildConversionGoals(setup, { totals, daily, channels, withPreviousYear: true, revenue, pages, excludesGoogleAds: excludeGoogleAds });
+  // 6) Danke-Seiten erkennen (Abschlüsse je Seitenaufruf), damit sie nicht als Einstiegsseite erscheinen.
+  let confirmation: string[] = [];
+  if (pages.length) {
+    try {
+      const viewResponse = await ga4RunReport(analytics, {
+        property,
+        requestBody: {
+          dateRanges: [windows.current],
+          dimensions: [{ name: 'pagePath' }, { name: 'eventName' }],
+          metrics: [{ name: 'eventCount' }],
+          dimensionFilter: eventFilter([...goalNames, 'page_view']),
+          orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+          limit: '2000',
+        },
+      });
+      confirmation = confirmationPaths(
+        (viewResponse.data.rows ?? []).map((row) => ({
+          path: row.dimensionValues?.[0]?.value ?? '',
+          eventName: row.dimensionValues?.[1]?.value ?? '',
+          count: parseGa4Metric(row.metricValues?.[0]?.value),
+        })),
+        goalNames,
+      );
+    } catch (error) {
+      console.warn('[Abschlüsse] Danke-Seiten nicht erkennbar (ignoriert):', error instanceof Error ? error.message : error);
+    }
+  }
+
+  return buildConversionGoals(setup, {
+    totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, excludesGoogleAds: excludeGoogleAds,
+  });
 }
 
 export interface Ga4EventCount {

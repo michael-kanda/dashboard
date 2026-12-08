@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildConversionGoals,
+  confirmationPaths,
   contactItemLabel,
   contactKindsLabel,
   conversionChange,
@@ -151,6 +152,40 @@ test('Einstiegsseiten je Art: zusammengefasst, Pfade wie in der Search Console, 
   assert.equal(data.goals.find((goal) => goal.label === 'Terminbuchung')?.pages, undefined);
   assert.equal(normalizeEntryPath('https://kanzlei.at/erbrecht/?a=1'), '/erbrecht');
   assert.equal(normalizeEntryPath('/'), '/');
+});
+
+test('Danke-Seiten zählen nicht als Einstiegsseite: am Namen oder an Abschlüssen je Aufruf erkannt', () => {
+  const confirmation = confirmationPaths([
+    { eventName: 'page_view', path: '/anfrage-gesendet/', count: 12 },
+    { eventName: 'generate_lead', path: '/anfrage-gesendet/', count: 9 },
+    { eventName: 'page_view', path: '/kontakt', count: 120 },
+    { eventName: 'generate_lead', path: '/kontakt', count: 8 },
+    { eventName: 'page_view', path: '/scheidung', count: 2 },
+    { eventName: 'generate_lead', path: '/scheidung', count: 2 },
+    { eventName: 'generate_lead', path: '/vielen-dank', count: 1 },
+    { eventName: 'click_tel', path: '/telefon', count: 50 },
+  ], ['generate_lead']);
+  assert.deepEqual(confirmation, ['/anfrage-gesendet', '/vielen-dank']);
+
+  const data = buildConversionGoals(setup, {
+    totals: [{ eventName: 'generate_lead', period: 'current', count: 16 }],
+    daily: [],
+    channels: [],
+    withPreviousYear: false,
+    confirmationPaths: confirmation,
+    pages: [
+      { eventName: 'generate_lead', path: '/danke', count: 4 },
+      { eventName: 'generate_lead', path: '/anfrage-gesendet', count: 4 },
+      { eventName: 'generate_lead', path: '/', count: 3 },
+      { eventName: 'generate_lead', path: '/kontakt', count: 3 },
+      { eventName: 'generate_lead', path: '/scheidung', count: 2 },
+    ],
+  });
+  assert.deepEqual(data?.goals.find((goal) => goal.label === 'Anfrage')?.pages, [
+    { path: '/', count: 3 },
+    { path: '/kontakt', count: 3 },
+    { path: '/scheidung', count: 2 },
+  ]);
 });
 
 test('Suchbegriffe der Einstiegsseiten: stärkster neuer je Seite, nur mit Klicks', () => {

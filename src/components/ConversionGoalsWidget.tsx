@@ -33,7 +33,7 @@ interface ConversionGoalsWidgetProps {
 }
 
 export const ENTRY_PAGES_HINT =
-  'Die Seiten zeigen, wo der Besuch mit der Anfrage begann. Die Suchbegriffe stammen aus der Search Console und gehören zur Seite, nicht zur einzelnen Anfrage: Google gibt die Suchbegriffe einzelner Besucher nicht weiter.';
+  'Die Seiten zeigen, wo der Besuch mit der Anfrage begann. Danke-Seiten nach dem Absenden zählen nicht als Einstieg. Die Suchbegriffe stammen aus der Search Console und gehören zur Seite, nicht zur einzelnen Anfrage: Google gibt die Suchbegriffe einzelner Besucher nicht weiter.';
 
 /** „ohne Anfragen über Google-Anzeigen“, mit Verweis, wenn der Bereich sichtbar ist */
 export function googleAdsExclusionNote(googleAdsVisible: boolean) {

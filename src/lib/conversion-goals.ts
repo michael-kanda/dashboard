@@ -193,6 +193,8 @@ export interface ConversionGoalsInput {
   revenue?: ConversionPeriodCounts & { currency: string };
   /** Einstiegsseite × Ereignis im aktuellen Zeitraum */
   pages?: ConversionPageRow[];
+  /** Danke-Seiten (siehe confirmationPaths); zählen nicht als Einstiegsseite */
+  confirmationPaths?: string[];
   excludesGoogleAds?: boolean;
 }
 
@@ -216,7 +218,36 @@ export function normalizeEntryPath(value: string): string {
   return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
 }
 
-function pagesByLabel(rows: ConversionPageRow[], events: ConversionEventMapping[]): Map<string, ConversionEntryPage[]> {
+// Typische Namen von Seiten, die nach dem Absenden erscheinen.
+const CONFIRMATION_NAME = /(^|\/)(danke|dankeschoen|dankeschön|vielen-?dank|thank-?you|thanks|bestaetigung|bestätigung)([/._-]|$)/i;
+/** Ab so vielen Aufrufen gilt eine Seite mit Abschluss bei jedem zweiten Aufruf als Danke-Seite. */
+const CONFIRMATION_MIN_VIEWS = 5;
+
+/**
+ * Danke-Seiten: Seiten, die nur den Abschluss bestätigen. Erkannt am Namen (z. B. /danke) oder daran,
+ * dass mindestens jeder zweite Aufruf einen Abschluss auslöst. Als Einstiegsseite sagen sie nichts:
+ * GA4 nennt sie, wenn der Besuch für Analytics erst dort beginnt, meist weil die Zustimmung im
+ * Cookie-Banner erst kurz vorher kam. rows: Seite (pagePath) × Ereignis, mit page_view.
+ */
+export function confirmationPaths(rows: ConversionPageRow[], goalNames: string[]): string[] {
+  const goals = new Set(goalNames);
+  const byPath = new Map<string, { views: number; goals: number }>();
+  for (const row of rows) {
+    if (!row.path || row.path.startsWith('(') || row.count <= 0) continue;
+    const path = normalizeEntryPath(row.path);
+    const entry = byPath.get(path) ?? { views: 0, goals: 0 };
+    if (row.eventName === 'page_view') entry.views += row.count;
+    else if (goals.has(row.eventName)) entry.goals += row.count;
+    byPath.set(path, entry);
+  }
+  return Array.from(byPath)
+    .filter(([path, { views, goals: count }]) => count > 0 && (CONFIRMATION_NAME.test(path) || (views >= CONFIRMATION_MIN_VIEWS && count * 2 >= views)))
+    .map(([path]) => path)
+    .sort();
+}
+
+function pagesByLabel(rows: ConversionPageRow[], events: ConversionEventMapping[], confirmation: string[] = []): Map<string, ConversionEntryPage[]> {
+  const skip = new Set(confirmation);
   const labelOf = new Map(events.map((event) => [event.name, event.label]));
   const counts = new Map<string, Map<string, number>>();
   for (const row of rows) {
@@ -224,6 +255,7 @@ function pagesByLabel(rows: ConversionPageRow[], events: ConversionEventMapping[
     // „(not set)“ heißt bei GA4: Einstiegsseite unbekannt.
     if (!label || row.count <= 0 || !row.path || row.path.startsWith('(')) continue;
     const path = normalizeEntryPath(row.path);
+    if (skip.has(path) || CONFIRMATION_NAME.test(path)) continue;
     const byPath = counts.get(label) ?? new Map<string, number>();
     byPath.set(path, (byPath.get(path) ?? 0) + row.count);
     counts.set(label, byPath);
@@ -283,7 +315,7 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
   if (!setup || !hasConversionGoals(setup)) return null;
   const goalEvents = setup.events.filter((event) => event.group === 'goal');
   const contactEvents = setup.events.filter((event) => event.group === 'contact');
-  const pages = input.pages ? pagesByLabel(input.pages, goalEvents) : new Map<string, ConversionEntryPage[]>();
+  const pages = input.pages ? pagesByLabel(input.pages, goalEvents, input.confirmationPaths) : new Map<string, ConversionEntryPage[]>();
   const goals = sumByLabel(input.totals, goalEvents, input.withPreviousYear)
     .map((goal) => (pages.get(goal.label)?.length ? { ...goal, pages: pages.get(goal.label) } : goal));
   const contactItems = sumByLabel(input.totals, contactEvents, input.withPreviousYear);
