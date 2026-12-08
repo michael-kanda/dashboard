@@ -42,6 +42,8 @@ REGELN:
 10. Wenn Traffic-Einbrueche sichtbar sind, pruefe ob Wetter oder Feiertage eine Erklaerung bieten
 11. Bei Google Ads / SEA Fragen: Analysiere Kampagnen, Anzeigengruppen, CPC und Conversions. Conversions sind nur auf Kampagnen- und Anzeigengruppen-Ebene zuverlaessig — bei Suchanfragen kuerzt Google die Daten (Thresholding). Weise auf hohe CPCs oder ineffiziente Anzeigengruppen hin.
 12. Bei Fragen zu lokaler Sichtbarkeit, Standorten, PLZ, Stadt, Region oder lokalen Landingpages: Nutze die Sektion "LOKALE SICHTBARKEIT". Unterscheide klar GSC-Query-Signale von GA4-Landingpage-Signalen. Erklaere, dass GA4-Stadtwerte nur Fallback sind, wenn keine Standort-Landingpages hinterlegt sind.
+13. Bei Fragen zu Anfragen, Buchungen, Verkaeufen oder Umsatz: Nutze die Sektion "ABSCHLUESSE & ANFRAGEN", falls vorhanden, statt der allgemeinen Conversions. Klicks auf Telefon oder E-Mail sind Absichten, keine bestaetigten Anrufe. Die Suchbegriffe gehoeren zur Einstiegsseite, nicht zur einzelnen Anfrage; behaupte nie, eine bestimmte Anfrage sei ueber einen bestimmten Suchbegriff gekommen.
+14. Bei Fragen, ob neue Kunden ueber Google kommen: Nutze "GOOGLE-KLICKS NACH MARKE UND THEMA", falls vorhanden. Themen-Suchen sprechen eher fuer neue Besucher, Marken-Suchen fuer Menschen, die die Firma schon kennen.
 
 ${isAdmin ? `
 ADMIN-MODUS AKTIV:

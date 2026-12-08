@@ -173,3 +173,23 @@ test('Kontakt-Zeile: Art der Signale unabhängig von den Namen', () => {
   assert.equal(contactKindsLabel([{ label: 'Klick auf E-Mail' }, { label: 'Klick auf Telefon' }, { label: 'WhatsApp' }]), 'Telefon, E-Mail oder WhatsApp');
   assert.equal(contactItemLabel('Klick auf Telefon CTA'), 'Telefon CTA');
 });
+
+test('DataMax-Kontext: Summe, Arten mit Seiten und Suchbegriffen, Kontakte getrennt', async () => {
+  const { conversionGoalsChatContext } = await import('../../src/lib/conversion-goals.ts');
+  const text = conversionGoalsChatContext({
+    total: { current: 53, previous: 45, previousYear: 40 },
+    goals: [{ label: 'Formular-Anfrage', current: 41, previous: 35, pages: [{ path: '/scheidung', count: 15 }] }],
+    contacts: { current: 64, previous: 56, items: [{ label: 'Klick auf Telefon', current: 45, previous: 40 }, { label: 'Klick auf E-Mail', current: 19, previous: 16 }] },
+    daily: [], previousDaily: [],
+    channels: [{ name: 'Organic Search', value: 24 }],
+    excludesGoogleAds: true,
+  }, { searchTermsByPath: { '/scheidung': [{ query: 'scheidungsanwalt wien', clicks: 12, impressions: 300 }] } });
+  assert.match(text, /Gesamt: 53 \(\+17\.8% zur Vorperiode; Vorperiode: 45\)/);
+  assert.match(text, /meist ueber \/scheidung \(15\); Suchbegriffe dieser Seiten: "scheidungsanwalt wien"/);
+  assert.match(text, /Klicks auf Telefon oder E-Mail \(getrennt, nicht in der Summe\): 64/);
+  assert.match(text, /Ohne Abschluesse ueber Google-Anzeigen/);
+  assert.doesNotMatch(text, /Umsatz/);
+
+  const yoy = conversionGoalsChatContext({ total: { current: 53, previous: 45, previousYear: 40 }, goals: [], daily: [], previousDaily: [], channels: [] }, { yearOverYear: true, previousYearAvailable: false });
+  assert.match(yoy, /Gesamt: 53 \(kein Vergleich zum Vorjahr\)/);
+});

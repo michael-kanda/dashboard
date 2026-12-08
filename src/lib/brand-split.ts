@@ -51,3 +51,20 @@ export function brandSplitChange(current: number, previous: number | undefined):
   if (previous === undefined || previous <= 0) return null;
   return ((current - previous) / previous) * 100;
 }
+
+/** Marken- und Themen-Klicks als Text für DataMax, verglichen mit dem gleich langen Zeitraum davor. */
+export function brandSplitChatContext(data: BrandSplitData): string {
+  const number = new Intl.NumberFormat('de-AT');
+  const line = (label: string, key: keyof BrandSplitCounts) => {
+    const change = brandSplitChange(data.current[key], data.previous?.[key]);
+    const compared = change === null ? 'kein Vergleich' : `${change > 0 ? '+' : ''}${change.toFixed(1)}% zur Vorperiode`;
+    return `${label}: ${number.format(data.current[key])} Klicks (${compared})`;
+  };
+  return [
+    '=== GOOGLE-KLICKS NACH MARKE UND THEMA ===',
+    line('Marken-Suchen (Firmen- oder Markenname)', 'brand'),
+    line('Themen-Suchen (alle anderen genannten Suchbegriffe)', 'topic'),
+    line('Suchbegriff von Google nicht genannt', 'hidden'),
+    'HINWEIS: Marken-Suchen kommen meist von Menschen, die die Firma schon kennen; neue Kunden finden die Website eher ueber Themen-Suchen.',
+  ].join('\n');
+}

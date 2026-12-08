@@ -189,21 +189,33 @@ async function getPaidSearchDataUncached(
   };
 }
 
+/** Prozentuale Veränderung; ohne Besuche im Zeitraum davor gibt es keinen Vergleich. */
+export function aiTrafficChange(current: number, previous: number | undefined): number | undefined {
+  if (previous === undefined || previous <= 0) return undefined;
+  return ((current - previous) / previous) * 100;
+}
+
+/**
+ * KI-Traffic im Zeitraum. Mit previous kommen die Summen des Zeitraums davor in derselben
+ * Abfrage mit (zweiter Datumsbereich), daraus entstehen totalSessionsChange und totalUsersChange.
+ */
 export async function getAiTrafficData(
   propertyId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  previous?: { startDate: string; endDate: string }
 ): Promise<AiTrafficData> {
   return withGa4ResultCache(
-    `ait:${propertyId}:${startDate}:${endDate}`,
-    () => getAiTrafficDataUncached(propertyId, startDate, endDate)
+    `ait:${propertyId}:${startDate}:${endDate}${previous ? `:${previous.startDate}:${previous.endDate}` : ''}`,
+    () => getAiTrafficDataUncached(propertyId, startDate, endDate, previous)
   );
 }
 
 async function getAiTrafficDataUncached(
   propertyId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  previous?: { startDate: string; endDate: string }
 ): Promise<AiTrafficData> {
   const formattedPropertyId = propertyId.startsWith('properties/')
     ? propertyId
@@ -218,7 +230,9 @@ async function getAiTrafficDataUncached(
     const totalsResponse = await ga4RunReport(analytics, {
       property: formattedPropertyId,
       requestBody: {
-        dateRanges: [{ startDate, endDate }],
+        dateRanges: previous
+          ? [{ startDate, endDate, name: 'current' }, { ...previous, name: 'previous' }]
+          : [{ startDate, endDate }],
         metrics: [{ name: 'sessions' }, { name: 'totalUsers' }],
         dimensionFilter: buildAiTrafficDimensionFilter(),
       },
@@ -237,10 +251,17 @@ async function getAiTrafficDataUncached(
     });
 
     const rows = response.data.rows || [];
-    const totalsRow = totalsResponse.data.rows?.[0];
+    // Mit zwei Datumsbereichen hängt GA4 die Spalte dateRange an; fehlt eine Zeile, gab es keine Besuche.
+    const totalsRows = totalsResponse.data.rows || [];
+    const totalsRow = previous
+      ? totalsRows.find((row) => row.dimensionValues?.[0]?.value === 'current')
+      : totalsRows[0];
+    const previousRow = previous ? totalsRows.find((row) => row.dimensionValues?.[0]?.value === 'previous') : undefined;
 
     const totalSessions = parseInt(totalsRow?.metricValues?.[0]?.value || '0', 10);
     const totalUsers = parseInt(totalsRow?.metricValues?.[1]?.value || '0', 10);
+    const previousSessions = previous ? parseInt(previousRow?.metricValues?.[0]?.value || '0', 10) : undefined;
+    const previousUsers = previous ? parseInt(previousRow?.metricValues?.[1]?.value || '0', 10) : undefined;
     const sessionsBySource: { [key: string]: number } = {};
     const usersBySource: { [key: string]: number } = {};
     const trendMap = new Map<number, number>();
@@ -277,6 +298,8 @@ async function getAiTrafficDataUncached(
     return {
       totalSessions,
       totalUsers,
+      totalSessionsChange: aiTrafficChange(totalSessions, previousSessions),
+      totalUsersChange: aiTrafficChange(totalUsers, previousUsers),
       sessionsBySource,
       topAiSources,
       trend,

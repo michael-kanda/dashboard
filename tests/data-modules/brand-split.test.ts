@@ -28,3 +28,10 @@ test('Veränderung nur mit Vorher-Wert', () => {
   assert.equal(brandSplitChange(5, 0), null);
   assert.equal(brandSplitChange(5, undefined), null);
 });
+
+test('DataMax-Kontext: Marken- und Themen-Klicks mit Vergleich', async () => {
+  const { brandSplitChatContext } = await import('../../src/lib/brand-split.ts');
+  const text = brandSplitChatContext({ current: { brand: 120, topic: 300, hidden: 80 }, previous: { brand: 100, topic: 0, hidden: 80 }, keywordsSource: 'configured' });
+  assert.match(text, /Marken-Suchen \(Firmen- oder Markenname\): 120 Klicks \(\+20\.0% zur Vorperiode\)/);
+  assert.match(text, /Themen-Suchen \(alle anderen genannten Suchbegriffe\): 300 Klicks \(kein Vergleich\)/);
+});

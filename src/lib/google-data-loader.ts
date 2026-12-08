@@ -321,7 +321,7 @@ async function loadGoogleData(
         );
       }
 
-      try { aiTraffic = await getAiTrafficData(propertyId, startDateStr, endDateStr); }
+      try { aiTraffic = await getAiTrafficData(propertyId, startDateStr, endDateStr, { startDate: prevStartStr, endDate: prevEndStr }); }
       catch (e) { console.warn('[AI Traffic] Fehler (ignoriert):', getShortErrorMessage(e)); }
 
       try {
