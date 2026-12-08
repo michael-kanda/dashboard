@@ -17,6 +17,7 @@ import { loadAnalyticsSettingsColumns, saveAnalyticsSettingsColumns } from '@/li
 import { loadCharlotteTenantId, saveCharlotteTenantId } from '@/lib/charlotte/repository';
 import { loadConversionSetup, saveConversionSetup } from '@/lib/conversion-goals-repository';
 import type { ConversionSetup } from '@/lib/conversion-goals';
+import { resolveLabelAndRights, toPgTextArray } from '@/lib/user-update-policy';
 export const revalidate = 0;
 
 type ProjectLocationPayload = {
@@ -225,8 +226,6 @@ export async function PUT(
         semrush_tracking_id_02,
         google_ads_sheet_id,
         password,
-        mandant_id, 
-        permissions,  
         favicon_url,
         project_start_date,
         project_duration_months,
@@ -256,6 +255,7 @@ export async function PUT(
       SELECT
         role,
         mandant_id,
+        permissions,
         settings_show_landingpages,
         settings_show_google_ads,
         settings_show_prompt_tracking,
@@ -283,11 +283,6 @@ export async function PUT(
       if (targetUser.role === 'ADMIN' && !isOwnProfile && !kannAdminsVerwalten) {
          return NextResponse.json({ message: 'Sie haben keine Berechtigung, andere Admins zu bearbeiten' }, { status: 403 });
       }
-      if ((body.mandant_id !== targetUser.mandant_id || body.permissions) && !kannAdminsVerwalten) {
-         if (body.mandant_id || body.permissions) {
-            return NextResponse.json({ message: 'Nur Superadmins (oder Admins mit Sonderrechten) dürfen Mandanten und Berechtigungen ändern' }, { status: 403 });
-         }
-      }
     }
     if (sessionRole === 'SUPERADMIN') {
       if (targetUser.role !== 'SUPERADMIN' && body.role === 'SUPERADMIN') {
@@ -296,6 +291,16 @@ export async function PUT(
       if (isOwnProfile) {
          return NextResponse.json({ message: 'Superadmins können sich nicht selbst über die API bearbeiten.' }, { status: 403 });
       }
+    }
+    // Label und Rechte ändern nur Superadmins; fehlende Felder bleiben, wie sie sind.
+    const labelAndRights = resolveLabelAndRights({
+      editorRole: sessionRole,
+      isOwnProfile,
+      target: { mandant_id: targetUser.mandant_id ?? null, permissions: targetUser.permissions ?? null },
+      body,
+    });
+    if (!labelAndRights.ok) {
+      return NextResponse.json({ message: labelAndRights.message }, { status: labelAndRights.status });
     }
     if (typeof password === 'string' && password.trim().length > 0) {
       const passwordError = getPasswordError(password);
@@ -326,8 +331,7 @@ export async function PUT(
     
     logger.debug(`[PUT /api/users/${targetUserId}] Update-Anfrage...`);
     
-    const permissionsArray = Array.isArray(permissions) ? permissions : [];
-    const permissionsPgString = `{${permissionsArray.join(',')}}`;
+    const permissionsPgString = toPgTextArray(labelAndRights.permissions);
 
     const duration = project_duration_months ? parseInt(String(project_duration_months), 10) : null;
     const startDate = project_start_date ? new Date(project_start_date).toISOString() : null;
@@ -387,7 +391,7 @@ export async function PUT(
             semrush_tracking_id = ${semrush_tracking_id || null},
             semrush_tracking_id_02 = ${semrush_tracking_id_02 || null},
             google_ads_sheet_id = ${normalizedGoogleAdsSheetId},
-            mandant_id = ${mandant_id || null},
+            mandant_id = ${labelAndRights.mandantId},
             permissions = ${permissionsPgString},
             favicon_url = ${favicon_url || null},
             project_start_date = ${startDate},
@@ -427,7 +431,7 @@ export async function PUT(
             semrush_tracking_id = ${semrush_tracking_id || null},
             semrush_tracking_id_02 = ${semrush_tracking_id_02 || null},
             google_ads_sheet_id = ${normalizedGoogleAdsSheetId},
-            mandant_id = ${mandant_id || null},
+            mandant_id = ${labelAndRights.mandantId},
             permissions = ${permissionsPgString},
             favicon_url = ${favicon_url || null},
             project_start_date = ${startDate},
