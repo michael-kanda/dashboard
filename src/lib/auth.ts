@@ -250,9 +250,9 @@ export const authConfig = {
         const user = await loadLoginUser(account.email);
         if (!user?.password) throw new PasskeyInvalidError();
 
-        const clientIp = readClientIp(request);
-        if (await isLoginLocked(account.email, clientIp)) throw new LoginLockedError();
-
+        // Keine Fehlversuchs-Sperre: Einen Passkey kann niemand erraten, und sonst könnte jeder,
+        // der die E-Mail kennt, mit falschen Passwörtern auch die Passkey-Anmeldung sperren.
+        // Der Erfolg hebt die Sperre für das Passwort wieder auf.
         const twoFactor = await loadTwoFactorState(String(user.id));
         logger.info('[Authorize] Login mit Passkey erfolgreich für Benutzer', user.id);
         await clearLoginFailures(account.email);

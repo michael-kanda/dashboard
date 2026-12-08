@@ -3,7 +3,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { relyingPartyFor } from '@/lib/passkeys/relying-party';
-import { PasskeysUnavailableError, TooManyChallengesError } from '@/lib/passkeys/repository';
+import { PasskeysUnavailableError } from '@/lib/passkeys/repository';
 import { createLoginOptions } from '@/lib/passkeys/webauthn';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +16,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof PasskeysUnavailableError) {
       return NextResponse.json({ message: 'Die Anmeldung mit Passkey ist noch nicht freigeschaltet.' }, { status: 503 });
-    }
-    if (error instanceof TooManyChallengesError) {
-      return NextResponse.json({ message: error.message }, { status: 429 });
     }
     throw error;
   }

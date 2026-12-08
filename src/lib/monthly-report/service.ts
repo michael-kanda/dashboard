@@ -25,6 +25,7 @@ import {
 } from './content';
 import { hashRecipient, normalizeEmail, optOutUrl } from './token';
 import { allRecipients, storedRecipients } from './recipients';
+import { deliverToRecipients, RUN_IN_PROGRESS_NOTE, RUN_RETRY_AFTER_MINUTES } from './delivery';
 
 const SUMMARY_TIMEOUT_MS = 20_000;
 const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
@@ -108,7 +109,14 @@ async function optedOut(projectId: string): Promise<Set<string>> {
   return new Set(rows.map((row) => row.email_hash));
 }
 
-async function composeAndSend(projectId: string, report: PreparedReport, recipients: string[], periodLabel: string, isTest = false) {
+async function composeAndSend(
+  projectId: string,
+  report: PreparedReport,
+  recipients: string[],
+  periodLabel: string,
+  isTest = false,
+  onDelivered?: () => Promise<void>,
+) {
   const metrics = buildReportMetrics(report.data);
   const windowLabel = reportWindowLabel(report.data);
   const goals: ReportGoal[] = (await listGoalViews(projectId, report.data))
@@ -117,19 +125,11 @@ async function composeAndSend(projectId: string, report: PreparedReport, recipie
   const summary = metrics.length > 0 ? await writeSummary(metricsForPrompt(report.domain, windowLabel, metrics, goals)) : null;
   const baseUrl = reportBaseUrl();
   const reportUrl = new URL(`/projekt/${projectId}?range=30d`, baseUrl).toString();
-  let sent = 0;
-  const errors: string[] = [];
-  for (const email of recipients) {
+  return deliverToRecipients(recipients, async (email) => {
     const unsubscribeUrl = optOutUrl(baseUrl, projectId, email);
     const mail = buildReportEmail({ domain: report.domain, periodLabel, windowLabel, metrics, summary, reportUrl, unsubscribeUrl, isTest, goals });
-    try {
-      await sendMail(email, mail, unsubscribeUrl);
-      sent += 1;
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-    }
-  }
-  return { sent, errors };
+    await sendMail(email, mail, unsubscribeUrl);
+  }, onDelivered);
 }
 
 /** Testbericht nur an die angegebene Adresse (Admin), ohne Eintrag im Versandprotokoll. */
@@ -188,6 +188,9 @@ export async function runMonthlyReports({ now = new Date(), finalAttempt = false
       AND COALESCE(u.is_demo, FALSE) = FALSE
       AND NOT EXISTS (
         SELECT 1 FROM monthly_report_runs r WHERE r.project_id = u.id AND r.period = ${period.key}
+          -- abgebrochen, bevor eine Mail rausging: erneut fällig (gleiche Regel wie isRetryableRun)
+          AND NOT (r.status = 'failed' AND r.recipient_count = 0
+                   AND r.created_at < NOW() - ${RUN_RETRY_AFTER_MINUTES}::int * INTERVAL '1 minute')
       )
     ORDER BY u.domain NULLS LAST
   `;
@@ -210,9 +213,15 @@ export async function runMonthlyReports({ now = new Date(), finalAttempt = false
       }
 
       // Erst den Monat beanspruchen, dann senden: Ein paralleler Lauf versendet so nicht doppelt.
+      // Der Anspruch steht als „failed“ ohne Empfänger; bricht der Lauf ab, bevor eine Mail
+      // rausging, übernimmt ihn ein späterer Lauf (Regeln in ./delivery.ts).
       const claim = await sql`
-        INSERT INTO monthly_report_runs (project_id, period, status) VALUES (${id}::uuid, ${period.key}, 'sent')
-        ON CONFLICT DO NOTHING RETURNING project_id
+        INSERT INTO monthly_report_runs (project_id, period, status, error)
+        VALUES (${id}::uuid, ${period.key}, 'failed', ${RUN_IN_PROGRESS_NOTE})
+        ON CONFLICT (project_id, period) DO UPDATE SET created_at = NOW(), error = EXCLUDED.error
+          WHERE monthly_report_runs.status = 'failed' AND monthly_report_runs.recipient_count = 0
+            AND monthly_report_runs.created_at < NOW() - ${RUN_RETRY_AFTER_MINUTES}::int * INTERVAL '1 minute'
+        RETURNING project_id
       `;
       if (claim.rowCount === 0) continue;
 
@@ -223,7 +232,14 @@ export async function runMonthlyReports({ now = new Date(), finalAttempt = false
         continue;
       }
 
-      const { sent, errors } = await composeAndSend(id, report, recipients, period.label);
+      // Jede zugestellte Mail sofort zählen: Bricht der Lauf mittendrin ab, steht „gesendet“ mit der
+      // richtigen Zahl da und niemand bekommt den Bericht doppelt.
+      const { sent, errors } = await composeAndSend(id, report, recipients, period.label, false, async () => {
+        await sql`
+          UPDATE monthly_report_runs SET status = 'sent', recipient_count = recipient_count + 1
+          WHERE project_id = ${id}::uuid AND period = ${period.key}
+        `;
+      });
       const status = sent > 0 ? 'sent' : 'failed';
       await sql`
         UPDATE monthly_report_runs

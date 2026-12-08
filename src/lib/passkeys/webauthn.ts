@@ -19,10 +19,16 @@ import {
   consumeChallenge,
   findPasskey,
   listCredentialIds,
+  markLoginChallengeUsed,
   markPasskeyUsed,
   savePasskey,
   storeChallenge,
 } from './repository';
+import { checkLoginChallenge, createLoginChallenge } from './login-challenge';
+
+function loginSecret(): string {
+  return process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || '';
+}
 
 const TIMEOUT_MS = 2 * 60 * 1000;
 
@@ -100,13 +106,13 @@ export async function finishRegistration(
 
 export async function createLoginOptions(rp: RelyingParty): Promise<PublicKeyCredentialRequestOptionsJSON> {
   // Ohne allowCredentials: der Browser bietet alle Passkeys für diese Adresse an, eine E-Mail braucht es nicht.
-  const options = await generateAuthenticationOptions({
+  // Die Challenge ist signiert und trägt ihr Ablaufdatum; gespeichert wird hier nichts.
+  return generateAuthenticationOptions({
     rpID: rp.rpID,
     timeout: TIMEOUT_MS,
     userVerification: 'required',
+    challenge: createLoginChallenge(loginSecret()),
   });
-  await storeChallenge(options.challenge, 'login', null);
-  return options;
 }
 
 /** Prüft die Antwort beim Login. Liefert das Konto oder null (ohne Grund, um nichts zu verraten). */
@@ -128,11 +134,18 @@ export async function verifyLogin(
     return null;
   }
 
+  // Wird im Rückruf unten gesetzt; die Typangabe per as, damit TypeScript es nicht auf null festlegt.
+  let usedChallenge = null as { challenge: string; expiresAt: Date } | null;
   let verification;
   try {
     verification = await verifyAuthenticationResponse({
       response,
-      expectedChallenge: (challenge) => consumeChallenge(challenge, 'login', null),
+      expectedChallenge: (challenge) => {
+        const checked = checkLoginChallenge(challenge, loginSecret());
+        if (!checked.ok) return false;
+        usedChallenge = { challenge, expiresAt: checked.expiresAt };
+        return true;
+      },
       expectedOrigin: rp.origin,
       expectedRPID: rp.rpID,
       credential: { id: passkey.id, publicKey: passkey.publicKey, counter: passkey.counter, transports: passkey.transports },
@@ -142,7 +155,14 @@ export async function verifyLogin(
     logger.info('[Passkey] Login abgelehnt:', error instanceof Error ? error.message : error);
     return null;
   }
-  if (!verification.verified) return null;
+  if (!verification.verified || !usedChallenge) return null;
+
+  // Jede Challenge gilt nur einmal: Eine abgefangene Antwort lässt sich nicht wiederholen.
+  const { challenge, expiresAt } = usedChallenge;
+  if (!(await markLoginChallengeUsed(challenge, expiresAt))) {
+    logger.info('[Passkey] Login-Challenge schon benutzt', passkey.id);
+    return null;
+  }
 
   await markPasskeyUsed(passkey.id, verification.authenticationInfo.newCounter);
   return { userId: passkey.userId, email: passkey.email };

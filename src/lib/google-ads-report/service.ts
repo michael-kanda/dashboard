@@ -14,6 +14,7 @@ import { reportBaseUrl, sendMail, writeSummary } from '@/lib/monthly-report/serv
 import { reportPeriod, reportWindowLabel, sentNowLabel } from '@/lib/monthly-report/content';
 import { hashRecipient, normalizeEmail, optOutUrl } from '@/lib/monthly-report/token';
 import { storedRecipients } from '@/lib/monthly-report/recipients';
+import { deliverToRecipients, RUN_IN_PROGRESS_NOTE, RUN_RETRY_AFTER_MINUTES } from '@/lib/monthly-report/delivery';
 import {
   adsPromptData,
   buildAdsReportContent,
@@ -117,25 +118,24 @@ async function previousTotals(report: PreparedAdsReport): Promise<GoogleAdsData[
   }
 }
 
-async function composeAndSend(projectId: string, report: PreparedAdsReport, recipients: string[], periodLabel: string, isTest = false) {
+async function composeAndSend(
+  projectId: string,
+  report: PreparedAdsReport,
+  recipients: string[],
+  periodLabel: string,
+  isTest = false,
+  onDelivered?: () => Promise<void>,
+) {
   const content = buildAdsReportContent(report.ads, await previousTotals(report));
   const windowLabel = reportWindowLabel(report.data);
   const summary = await writeSummary(adsPromptData(report.domain, windowLabel, content), SUMMARY_INSTRUCTIONS, 'Google Ads Bericht');
   const baseUrl = reportBaseUrl();
   const reportUrl = new URL(`/projekt/${projectId}?range=30d#section-google-ads`, baseUrl).toString();
-  let sent = 0;
-  const errors: string[] = [];
-  for (const email of recipients) {
+  return deliverToRecipients(recipients, async (email) => {
     const unsubscribeUrl = optOutUrl(baseUrl, projectId, email, undefined, 'ads');
     const mail = buildAdsReportEmail({ domain: report.domain, periodLabel, windowLabel, content, summary, reportUrl, unsubscribeUrl, isTest });
-    try {
-      await sendMail(email, mail, unsubscribeUrl);
-      sent += 1;
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-    }
-  }
-  return { sent, errors };
+    await sendMail(email, mail, unsubscribeUrl);
+  }, onDelivered);
 }
 
 /** Testbericht nur an die angegebene Adresse (Admin), ohne Eintrag im Versandprotokoll. */
@@ -188,6 +188,9 @@ export async function runGoogleAdsReports({ now = new Date(), finalAttempt = fal
       AND jsonb_array_length(COALESCE(u.google_ads_report_recipients, '[]'::jsonb)) > 0
       AND NOT EXISTS (
         SELECT 1 FROM google_ads_report_runs r WHERE r.project_id = u.id AND r.period = ${period.key}
+          -- abgebrochen, bevor eine Mail rausging: erneut fällig (gleiche Regel wie isRetryableRun)
+          AND NOT (r.status = 'failed' AND r.recipient_count = 0
+                   AND r.created_at < NOW() - ${RUN_RETRY_AFTER_MINUTES}::int * INTERVAL '1 minute')
       )
     ORDER BY u.domain NULLS LAST
   `;
@@ -211,9 +214,15 @@ export async function runGoogleAdsReports({ now = new Date(), finalAttempt = fal
       const report = prepared.report;
 
       // Erst den Monat beanspruchen, dann senden: Ein paralleler Lauf versendet so nicht doppelt.
+      // Der Anspruch steht als „failed“ ohne Empfänger; bricht der Lauf ab, bevor eine Mail
+      // rausging, übernimmt ihn ein späterer Lauf (Regeln in @/lib/monthly-report/delivery.ts).
       const claim = await sql`
-        INSERT INTO google_ads_report_runs (project_id, period, status) VALUES (${id}::uuid, ${period.key}, 'sent')
-        ON CONFLICT DO NOTHING RETURNING project_id
+        INSERT INTO google_ads_report_runs (project_id, period, status, error)
+        VALUES (${id}::uuid, ${period.key}, 'failed', ${RUN_IN_PROGRESS_NOTE})
+        ON CONFLICT (project_id, period) DO UPDATE SET created_at = NOW(), error = EXCLUDED.error
+          WHERE google_ads_report_runs.status = 'failed' AND google_ads_report_runs.recipient_count = 0
+            AND google_ads_report_runs.created_at < NOW() - ${RUN_RETRY_AFTER_MINUTES}::int * INTERVAL '1 minute'
+        RETURNING project_id
       `;
       if (claim.rowCount === 0) continue;
 
@@ -224,7 +233,14 @@ export async function runGoogleAdsReports({ now = new Date(), finalAttempt = fal
         continue;
       }
 
-      const { sent, errors } = await composeAndSend(id, report, recipients, period.label);
+      // Jede zugestellte Mail sofort zählen: Bricht der Lauf mittendrin ab, steht „gesendet“ mit der
+      // richtigen Zahl da und niemand bekommt den Bericht doppelt.
+      const { sent, errors } = await composeAndSend(id, report, recipients, period.label, false, async () => {
+        await sql`
+          UPDATE google_ads_report_runs SET status = 'sent', recipient_count = recipient_count + 1
+          WHERE project_id = ${id}::uuid AND period = ${period.key}
+        `;
+      });
       const status = sent > 0 ? 'sent' : 'failed';
       await sql`
         UPDATE google_ads_report_runs

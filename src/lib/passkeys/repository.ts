@@ -153,8 +153,8 @@ export async function markPasskeyUsed(id: string, counter: number): Promise<void
 }
 
 /**
- * Obergrenze offener Challenges je Zweck. Die Login-Optionen sind ohne Anmeldung abrufbar;
- * so kann niemand die Tabelle volllaufen lassen. Normalbetrieb liegt weit darunter.
+ * Obergrenze offener Challenges je Zweck. Gilt nur noch fürs Einrichten (nur angemeldet);
+ * Login-Challenges werden ohne Datenbank ausgegeben (./login-challenge.ts).
  */
 const MAX_OPEN_CHALLENGES = 500;
 
@@ -189,6 +189,23 @@ export async function consumeChallenge(challenge: string, purpose: 'register' | 
         AND purpose = ${purpose}
         AND expires_at > NOW()
         AND user_id IS NOT DISTINCT FROM ${userId}::uuid
+    `;
+    return Boolean(rowCount);
+  });
+}
+
+/**
+ * Vermerkt eine Login-Challenge nach gelungener Prüfung als benutzt. false heißt: Sie wurde schon
+ * einmal verwendet (wiederholte Antwort), die Anmeldung gilt nicht. Einträge entstehen nur nach
+ * einer gültigen Passkey-Signatur, ohne Anmeldung lässt sich die Tabelle so nicht füllen.
+ */
+export async function markLoginChallengeUsed(challenge: string, expiresAt: Date): Promise<boolean> {
+  return guard(async () => {
+    await sql`DELETE FROM webauthn_challenges WHERE expires_at < NOW()`;
+    const { rowCount } = await sql`
+      INSERT INTO webauthn_challenges (challenge, purpose, user_id, expires_at)
+      VALUES (${challenge}, 'login', NULL, ${expiresAt.toISOString()})
+      ON CONFLICT (challenge) DO NOTHING
     `;
     return Boolean(rowCount);
   });
