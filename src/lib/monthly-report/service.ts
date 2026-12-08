@@ -44,13 +44,14 @@ export function reportBaseUrl(): string {
   return process.env.NODE_ENV === 'production' ? APP_ORIGIN : 'http://localhost:3000';
 }
 
-async function writeSummary(prompt: string): Promise<string | null> {
+/** Kurze Einordnung durch DataMax; auch für den Google Ads Bericht (eigene Anweisungen). */
+export async function writeSummary(prompt: string, instructions = SUMMARY_INSTRUCTIONS, label = 'Monatsbericht'): Promise<string | null> {
   const { primary, fallback } = await getAiModels();
   for (const model of primary === fallback ? [primary] : [primary, fallback]) {
     try {
       const { text } = await generateText({
         model: google(model),
-        instructions: SUMMARY_INSTRUCTIONS,
+        instructions,
         prompt,
         temperature: 0.4,
         maxOutputTokens: 400,
@@ -59,13 +60,13 @@ async function writeSummary(prompt: string): Promise<string | null> {
       const cleaned = text.replace(/[*#_`]/g, '').trim();
       if (cleaned) return cleaned;
     } catch (error) {
-      console.warn(`[Monatsbericht] KI-Zusammenfassung mit ${model} fehlgeschlagen:`, error instanceof Error ? error.message : error);
+      console.warn(`[${label}] KI-Zusammenfassung mit ${model} fehlgeschlagen:`, error instanceof Error ? error.message : error);
     }
   }
   return null;
 }
 
-async function sendMail(to: string, mail: { subject: string; html: string; text: string }, unsubscribeUrl: string): Promise<void> {
+export async function sendMail(to: string, mail: { subject: string; html: string; text: string }, unsubscribeUrl: string): Promise<void> {
   // Abmelden mit einem Klick im Mailprogramm (RFC 8058)
   await sendBrevoMail(to, { ...mail, headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
 }

@@ -1,9 +1,11 @@
 // src/app/api/monatsbericht/abmelden/route.ts
-// Abmelden vom Monatsbericht: aus dem Formular der Abmeldeseite oder per Ein-Klick-Abmeldung
-// im Mailprogramm (List-Unsubscribe-Post). Nur mit gültiger Signatur aus der E-Mail.
+// Abmelden vom Monatsbericht oder (k=ads) vom Google Ads Bericht: aus dem Formular der Abmeldeseite
+// oder per Ein-Klick-Abmeldung im Mailprogramm (List-Unsubscribe-Post). Nur mit gültiger Signatur
+// aus der E-Mail; die Abmeldung gilt nur für den Bericht, aus dem der Link stammt.
 import { NextRequest, NextResponse } from 'next/server';
 import { recordOptOut } from '@/lib/monthly-report/service';
-import { verifyOptOut } from '@/lib/monthly-report/token';
+import { recordAdsOptOut } from '@/lib/google-ads-report/service';
+import { parseOptOutKind, verifyOptOut } from '@/lib/monthly-report/token';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,11 +16,13 @@ export async function POST(request: NextRequest) {
   const projectId = params.get('p') ?? '';
   const recipientHash = params.get('r') ?? '';
   const signature = params.get('s') ?? '';
-  if (!UUID.test(projectId) || !verifyOptOut(projectId, recipientHash, signature)) {
+  const kind = parseOptOutKind(params.get('k'));
+  if (!UUID.test(projectId) || !verifyOptOut(projectId, recipientHash, signature, undefined, kind)) {
     return NextResponse.json({ message: 'Der Abmeldelink ist ungültig.' }, { status: 400 });
   }
   try {
-    await recordOptOut(projectId, recipientHash);
+    if (kind === 'ads') await recordAdsOptOut(projectId, recipientHash);
+    else await recordOptOut(projectId, recipientHash);
   } catch (error) {
     console.error('[Monatsbericht] Abmeldung fehlgeschlagen:', error);
     return NextResponse.json({ message: 'Abmeldung fehlgeschlagen. Bitte später erneut versuchen.' }, { status: 500 });
@@ -28,6 +32,7 @@ export async function POST(request: NextRequest) {
     && (await request.formData().catch(() => null))?.get('from') === 'seite') {
     const done = new URL('/monatsbericht/abmelden', request.nextUrl);
     done.searchParams.set('fertig', '1');
+    if (kind === 'ads') done.searchParams.set('k', 'ads');
     return NextResponse.redirect(done, 303);
   }
   return NextResponse.json({ message: 'Abgemeldet.' });

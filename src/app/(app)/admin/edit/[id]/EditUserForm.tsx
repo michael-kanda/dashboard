@@ -35,6 +35,7 @@ import ConversionGoalsSection from './sections/ConversionGoalsSection';
 import { normalizeConversionSetup, type ConversionSetup } from '@/lib/conversion-goals';
 import SemrushSection from './sections/SemrushSection';
 import MonthlyReportSection from './sections/MonthlyReportSection';
+import GoogleAdsReportSection from './sections/GoogleAdsReportSection';
 import ProjectEditTabs, { type ProjectSupportData } from './ProjectEditTabs';
 
 const PROJECT_FORM_ID = 'projekt-bearbeiten-form';
@@ -464,6 +465,7 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
               {visibilitySection}
               {timelineSection}
               <MonthlyReportSection projectId={user.id} />
+              {widgetVisibility.googleAds && <GoogleAdsReportSection projectId={user.id} />}
             </>
           ),
           localseo: localSeoSection,
@@ -500,6 +502,7 @@ export default function EditUserForm({ user, onUserUpdated, isSuperAdmin, projec
             {timelineSection}
             {visibilitySection}
             <MonthlyReportSection projectId={user.id} />
+            {widgetVisibility.googleAds && <GoogleAdsReportSection projectId={user.id} />}
             {localSeoSection}
             {dataSourceSections}
           </>

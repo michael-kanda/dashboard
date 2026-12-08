@@ -7,6 +7,9 @@
     "src/app/api/cron/monthly-report/route.ts": {
       "maxDuration": 300
     },
+    "src/app/api/cron/google-ads-report/route.ts": {
+      "maxDuration": 300
+    },
     "src/app/api/cron/weekly-alerts/route.ts": {
       "maxDuration": 300
     }
@@ -23,6 +26,10 @@
     {
       "path": "/api/cron/monthly-report",
       "schedule": "15 6-12 1 * *"
+    },
+    {
+      "path": "/api/cron/google-ads-report",
+      "schedule": "45 6-12 1 * *"
     },
     {
       "path": "/api/cron/weekly-alerts",

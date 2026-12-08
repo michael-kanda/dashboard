@@ -238,7 +238,7 @@ export default function DatenschutzPage() {
               <strong>Brevo (E-Mail-Versand):</strong> Für den Versand von
               Systembenachrichtigungen (z.B. bei Statusänderungen), der
               E-Mail mit dem Link zum Zurücksetzen des Passworts, des
-              Monatsberichts und der Übergabe eines Themas an die Betreuung wird der Dienst Brevo (ehemals Sendinblue)
+              Monatsberichts, des Google Ads Berichts und der Übergabe eines Themas an die Betreuung wird der Dienst Brevo (ehemals Sendinblue)
               genutzt. Hierzu wird Ihre E-Mail-Adresse sowie der Inhalt der
               Nachricht an Brevo übermittelt.
             </li>
@@ -266,6 +266,21 @@ export default function DatenschutzPage() {
               Adresse, damit Sie keine weiteren Berichte erhalten. Den Bericht
               selbst öffnen Sie nur nach Anmeldung (Rechtsgrundlage: Art. 6
               Abs. 1 lit. b DSGVO).
+            </li>
+            <li>
+              <strong>Google Ads Bericht per E-Mail:</strong> Ist er für ein
+              Projekt mit Google Ads eingeschaltet, senden wir am 1. jedes
+              Monats eine eigene E-Mail mit Kosten, Klicks und Conversions der
+              letzten 30 Tage, den stärksten Kampagnen und den häufigsten
+              Suchanfragen, nur an die Adressen, die Sie uns dafür nennen. Auf
+              Wunsch senden wir ihn auch zwischendurch sofort. Für die
+              Vergleichswerte lesen wir die Zahlen des Vorzeitraums aus
+              derselben Quelle (Google Analytics oder Ihre Google-Tabelle). Eine
+              kurze Einordnung schreibt DataMax; dafür gehen nur die
+              zusammengefassten Zahlen, Kampagnennamen, Suchanfragen und die
+              Domain an Google Gemini. Die Abmeldung über den Link in der E-Mail
+              gilt nur für diesen Bericht und wird ebenfalls nur als Hashwert
+              gespeichert (Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO).
             </li>
             <li>
               <strong>Google APIs:</strong> Ihre Konfigurations-IDs werden
@@ -385,7 +400,7 @@ export default function DatenschutzPage() {
             Landingpage-Protokollen durch „Gelöschtes Konto“. Die Hashwerte fehlgeschlagener Anmeldeversuche löschen wir
             nach einem Tag, ebenso die Hashwerte aus Anfragen zum Zurücksetzen
             des Passworts und abgelaufene Links. Versanddatum und -status der
-            Monatsberichte, die weiteren Empfänger-Adressen sowie Abmeldungen (als Hashwert) speichern wir, solange
+            Monatsberichte und Google Ads Berichte, die Empfänger-Adressen dafür sowie Abmeldungen (als Hashwert) speichern wir, solange
             das Projekt besteht oder bis Sie eine Adresse entfernen lassen. Den DataMax-Chatverlauf löschen
             wir nach 90 Tagen, mit „Chat leeren“ sofort. Fehlerberichte bei Sentry werden nach Ablauf der dort
             geltenden Aufbewahrungsfrist automatisch gelöscht. Auf Wunsch löschen
@@ -407,7 +422,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 5. Dezember 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 8. Dezember 2026</p>
       </div>
     </div>
   );
