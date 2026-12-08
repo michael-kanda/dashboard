@@ -1,15 +1,13 @@
 // Konto → Design: welche Vorlagen ein Kunde wählen darf und welche gerade gilt.
+import { isProjectThemeEmpty, type ProjectTheme, type ThemeSettings } from './theme';
 import {
   customPresetToPreset,
   isProjectLocked,
-  isProjectThemeEmpty,
   matchingProjectPresetId,
   offeredPresets,
   THEME_PRESETS,
-  type ProjectTheme,
   type ThemePreset,
-  type ThemeSettings,
-} from './theme';
+} from './theme-presets';
 import { isProjectId, readCustomerDesign, readCustomPresets, readProjectTheme, readTheme } from './theme-store';
 
 type CustomerUser = { id?: string | null; role?: string | null; is_demo?: boolean | null };

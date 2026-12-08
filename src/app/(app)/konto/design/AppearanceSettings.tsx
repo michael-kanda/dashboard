@@ -7,7 +7,7 @@ import { Check2 } from 'react-bootstrap-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { Button } from '@/components/ui/Button';
 import { PresetThumbnail } from '@/components/design/PresetThumbnail';
-import type { ThemePreset } from '@/lib/theme';
+import type { ThemePreset } from '@/lib/theme-presets';
 
 export default function AppearanceSettings({
   presets,

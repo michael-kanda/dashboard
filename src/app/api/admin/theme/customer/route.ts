@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { auth } from '@/lib/auth';
-import { customerDesignSchema } from '@/lib/theme';
+import { customerDesignSchema } from '@/lib/theme-presets';
 import { saveCustomerDesign, THEME_CACHE_TAG } from '@/lib/theme-store';
 
 export const dynamic = 'force-dynamic';

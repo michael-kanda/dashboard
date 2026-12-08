@@ -1,5 +1,6 @@
 // Verkleinertes Dashboard in den Farben einer Vorlage: Sidebar, Kopfzeile und zwei Widgets.
-import { effectiveColor, type ThemeMode, type ThemePreset } from '@/lib/theme';
+import { effectiveColor, type ThemeMode } from '@/lib/theme';
+import type { ThemePreset } from '@/lib/theme-presets';
 
 export function PresetThumbnail({ preset, mode }: { preset: ThemePreset; mode: ThemeMode }) {
   const color = (key: Parameters<typeof effectiveColor>[2]) => effectiveColor(preset.theme, mode, key);

@@ -2,20 +2,22 @@
 import { sql } from '@vercel/postgres';
 import { unstable_cache } from 'next/cache';
 import {
-  customerDesignSchema,
-  customPresetListSchema,
-  customPresetSchema,
-  DEFAULT_CUSTOMER_DESIGN,
   DEFAULT_THEME,
   EMPTY_PROJECT_THEME,
   isProjectThemeEmpty,
   projectThemeSchema,
   themeSchema,
-  type CustomerDesignSettings,
-  type CustomPreset,
   type ProjectTheme,
   type ThemeSettings,
 } from './theme';
+import {
+  customerDesignSchema,
+  customPresetListSchema,
+  customPresetSchema,
+  DEFAULT_CUSTOMER_DESIGN,
+  type CustomerDesignSettings,
+  type CustomPreset,
+} from './theme-presets';
 
 export const THEME_CACHE_TAG = 'app-theme';
 

@@ -1,73 +1,50 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { ArrowCounterclockwise, Check2, Download, PencilSquare, Plus, Trash, Upload } from 'react-bootstrap-icons';
+import { Download, Plus, Upload } from 'react-bootstrap-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { PageContainer, PageHeader, SectionTitle } from '@/components/ui/Page';
 import { GroupedRow, GroupedSection } from '@/components/ui/GroupedList';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { Button, IconButton } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { Toggle } from '@/components/ui/Toggle';
-import { StatusDot } from '@/components/ui/Status';
 import { inputClasses } from '@/components/ui/Field';
-import { Dialog } from '@/components/ui/Dialog';
 import {
-  BRAND_NAME_MAX,
-  CUSTOM_PRESET_MAX,
-  CUSTOM_PRESET_NAME_MAX,
-  DEFAULT_FONT_SIZE,
-  DEFAULT_RADIUS,
   DEFAULT_THEME,
-  DENSITY_OPTIONS,
   EMPTY_PROJECT_THEME,
-  FONT_SIZE_FIELDS,
-  FONT_SIZE_STEP,
-  FONT_WEIGHT_FIELDS,
-  MAX_FONT_SIZE,
-  MAX_RADIUS,
-  MIN_FONT_SIZE,
-  SHADOW_OPTIONS,
   THEME_COLOR_FIELDS,
   THEME_FOOTER_FIELDS,
   THEME_HEADER_FIELDS,
-  THEME_PRESETS,
   THEME_SIDEBAR_FIELDS,
-  applyPreset,
-  brandInitials,
-  createCustomPreset,
-  customPresetToPreset,
-  isProjectLocked,
   effectiveColor,
   findContrastIssues,
   isProjectThemeEmpty,
-  matchingPresetId,
-  matchingProjectPresetId,
   mergeProjectTheme,
-  normalizeHex,
-  presetAsProjectTheme,
   projectThemeSchema,
   themeSchema,
-  themeToCss,
-  type CustomerDesignSettings,
-  type CustomPreset,
-  type FontSizeKey,
-  type FontWeightKey,
   type ProjectTheme,
-  type ThemeBrand,
   type ThemeColorKey,
-  type ThemeMode,
-  type ThemePreset,
   type ThemeSettings,
 } from '@/lib/theme';
-
-const MODE_OPTIONS: { value: ThemeMode; label: string }[] = [
-  { value: 'light', label: 'Hell' },
-  { value: 'dark', label: 'Dunkel' },
-];
-
-const MODE_LABEL: Record<ThemeMode, string> = { light: 'Hell', dark: 'Dunkel' };
+import {
+  CUSTOM_PRESET_MAX,
+  THEME_PRESETS,
+  applyPreset,
+  createCustomPreset,
+  customPresetToPreset,
+  isProjectLocked,
+  matchingPresetId,
+  matchingProjectPresetId,
+  presetAsProjectTheme,
+  type CustomerDesignSettings,
+  type CustomPreset,
+  type ThemePreset,
+} from '@/lib/theme-presets';
+import { ColorInput, downloadJson, fileSlug, MODE_LABEL, MODE_OPTIONS, PresetCard, PresetNameDialog, useLivePreview } from './DesignParts';
+import { DesignPreviewAside } from './DesignPreviewAside';
+import { GlobalDesignSections } from './GlobalDesignSections';
 
 const GLOBAL_SCOPE = 'global';
 const EXPORT_TYPE = 'datapeak-design';
@@ -76,169 +53,6 @@ const MAX_IMPORT_BYTES = 100_000;
 export interface DesignProject {
   id: string;
   label: string;
-}
-
-const ratioFormat = new Intl.NumberFormat('de-AT', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-// Farbfeld aus Farbwähler und Hex-Eingabe; ungültige Eingaben werden beim Verlassen verworfen.
-function ColorInput({
-  id,
-  label,
-  value,
-  isDefault,
-  onChange,
-  onReset,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  isDefault: boolean;
-  onChange: (hex: string) => void;
-  onReset: () => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  // Neue Vorgabe von außen (z. B. Zurücksetzen): Entwurf beim Rendern angleichen
-  const [syncedValue, setSyncedValue] = useState(value);
-  if (value !== syncedValue) {
-    setSyncedValue(value);
-    setDraft(value);
-  }
-  const invalid = normalizeHex(draft) === null;
-
-  return (
-    <div className="flex items-center gap-2">
-      <input
-        type="color"
-        aria-label={`${label}: Farbe auswählen`}
-        value={value.toLowerCase()}
-        onChange={(e) => onChange(e.target.value.toUpperCase())}
-        className="h-9 w-11 cursor-pointer rounded-control border border-border bg-surface p-1"
-      />
-      <input
-        id={id}
-        type="text"
-        inputMode="text"
-        spellCheck={false}
-        autoComplete="off"
-        maxLength={7}
-        value={draft}
-        aria-invalid={invalid}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          // Sechsstellige Werte sofort übernehmen, Kurzformen wie #FFF erst beim Verlassen.
-          if (e.target.value.replace('#', '').length === 6) {
-            const hex = normalizeHex(e.target.value);
-            if (hex) onChange(hex);
-          }
-        }}
-        onBlur={() => {
-          const hex = normalizeHex(draft);
-          if (hex) onChange(hex);
-          setDraft(hex ?? value);
-        }}
-        className={`h-9 w-[104px] rounded-control border bg-surface px-2.5 font-mono text-14 uppercase text-heading
-          focus:outline-none focus-visible:ring-2 focus-visible:ring-accent ${invalid ? 'border-danger' : 'border-border'}`}
-      />
-      <IconButton label={`${label} auf Standard zurücksetzen`} onClick={onReset} disabled={isDefault} className="disabled:invisible">
-        <ArrowCounterclockwise size={15} aria-hidden="true" />
-      </IconButton>
-    </div>
-  );
-}
-
-// Zeigt Änderungen sofort in der ganzen App; das gespeicherte Design ist solange abgeschaltet.
-function useLivePreview(theme: ThemeSettings) {
-  useEffect(() => {
-    const preview = document.createElement('style');
-    preview.id = 'app-theme-preview';
-    document.head.appendChild(preview);
-    return () => {
-      preview.remove();
-      // Nach dem Speichern kann das Layout ein neues Element gerendert haben, daher neu suchen.
-      const saved = document.getElementById('app-theme') as HTMLStyleElement | null;
-      if (saved) saved.disabled = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const saved = document.getElementById('app-theme') as HTMLStyleElement | null;
-    if (saved) saved.disabled = true;
-    const preview = document.getElementById('app-theme-preview');
-    if (preview) preview.textContent = themeToCss(theme);
-  }, [theme]);
-}
-
-// Kleine Farbproben einer Vorlage im aktuellen Modus.
-const PRESET_SWATCHES: ThemeColorKey[] = ['sidebar', 'page', 'surface', 'accent', 'headerBg'];
-
-function PresetCard({
-  preset,
-  mode,
-  selected,
-  onSelect,
-  onRename,
-  onDelete,
-}: {
-  preset: ThemePreset;
-  mode: ThemeMode;
-  selected: boolean;
-  onSelect: () => void;
-  onRename?: () => void;
-  onDelete?: () => void;
-}) {
-  return (
-    <div
-      // Auswahl als Umrandung: Rahmen und Schatten von Karten setzt foundation.css einheitlich.
-      className={`flex flex-col overflow-hidden rounded-container border bg-surface transition-colors
-        ${selected ? 'outline-2 -outline-offset-1 outline-accent' : ''}`}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        className="flex flex-1 flex-col gap-2 p-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-      >
-        <span className="flex overflow-hidden rounded-md border border-border-subtle" aria-hidden="true">
-          {PRESET_SWATCHES.map((key) => (
-            <span key={key} className="h-6 flex-1" style={{ background: effectiveColor(preset.theme, mode, key) }} />
-          ))}
-        </span>
-        <span className="flex items-center justify-between gap-2">
-          <span className="min-w-0 break-words text-15 font-semibold text-heading">{preset.label}</span>
-          {selected && <Check2 size={16} className="flex-shrink-0 text-accent" aria-hidden="true" />}
-        </span>
-        <span className="text-13 text-muted">{preset.description}</span>
-      </button>
-      {(onRename || onDelete) && (
-        <div className="flex justify-end gap-0.5 border-t border-border-subtle px-1 py-0.5">
-          {onRename && (
-            <IconButton label={`Vorlage „${preset.label}“ umbenennen`} onClick={onRename}>
-              <PencilSquare size={14} aria-hidden="true" />
-            </IconButton>
-          )}
-          {onDelete && (
-            <IconButton label={`Vorlage „${preset.label}“ löschen`} onClick={onDelete}>
-              <Trash size={14} aria-hidden="true" />
-            </IconButton>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function downloadJson(filename: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function fileSlug(label: string): string {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projekt';
 }
 
 export default function DesignSettingsClient({
@@ -332,33 +146,6 @@ export default function DesignSettingsClient({
     setActiveCustomId(preset.id.startsWith('custom-') ? preset.id : null);
     if (isProject) setProjectDraft(presetAsProjectTheme(preset, saved));
     else setTheme((prev) => applyPreset(prev, preset));
-  };
-
-  const setBrand = (key: keyof ThemeBrand, value: string) => {
-    setTheme((prev) => {
-      const brand = { ...prev.brand };
-      if (value.trim() === '') delete brand[key];
-      else brand[key] = value;
-      return { ...prev, brand };
-    });
-  };
-
-  const setWeight = (key: FontWeightKey, value: string) => {
-    setTheme((prev) => {
-      const weights = { ...prev.weights };
-      if (value === '') delete weights[key];
-      else weights[key] = Number(value);
-      return { ...prev, weights };
-    });
-  };
-
-  const setSize = (key: FontSizeKey, value: number) => {
-    setTheme((prev) => {
-      const sizes = { ...prev.sizes };
-      if (value === DEFAULT_FONT_SIZE) delete sizes[key];
-      else sizes[key] = value;
-      return { ...prev, sizes };
-    });
   };
 
   // Speichert die ganze Liste eigener Vorlagen; gibt bei Erfolg true zurück.
@@ -687,49 +474,14 @@ export default function DesignSettingsClient({
                 );
               })}
             </div>
-            <Dialog
-              open={presetDialog !== null}
-              onClose={() => !isSavingPresets && setPresetDialog(null)}
-              title={presetDialog?.id ? 'Vorlage umbenennen' : 'Als Vorlage speichern'}
-              footer={
-                <>
-                  <Button variant="plain" onClick={() => setPresetDialog(null)} disabled={isSavingPresets}>
-                    Abbrechen
-                  </Button>
-                  <Button type="submit" form="preset-form" disabled={presetName === '' || presetNameError !== null || isSavingPresets}>
-                    {isSavingPresets ? 'Speichert …' : 'Speichern'}
-                  </Button>
-                </>
-              }
-            >
-              <form
-                id="preset-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void submitPresetDialog();
-                }}
-              >
-                <label htmlFor="preset-name" className="block text-15 text-heading">Name der Vorlage</label>
-                <input
-                  id="preset-name"
-                  type="text"
-                  autoFocus
-                  autoComplete="off"
-                  maxLength={CUSTOM_PRESET_NAME_MAX}
-                  placeholder="z. B. Kanzlei Grün"
-                  value={presetDialog?.name ?? ''}
-                  aria-invalid={presetNameError !== null}
-                  aria-describedby="preset-name-hint"
-                  onChange={(e) => setPresetDialog((prev) => (prev ? { ...prev, name: e.target.value } : prev))}
-                  className={`${inputClasses} mt-1.5`}
-                />
-                <p id="preset-name-hint" className={`mt-1.5 text-13 ${presetNameError ? 'text-danger' : 'text-muted'}`}>
-                  {presetNameError ?? (presetDialog?.id
-                    ? 'Die Farben der Vorlage bleiben gleich.'
-                    : 'Speichert Farben, Rahmen, Schatten und Ecken so, wie die Vorschau sie gerade zeigt. Schrift, Abstände, Logo und Name gehören nicht dazu.')}
-                </p>
-              </form>
-            </Dialog>
+            <PresetNameDialog
+              dialog={presetDialog}
+              error={presetNameError}
+              saving={isSavingPresets}
+              onNameChange={(name) => setPresetDialog((prev) => (prev ? { ...prev, name } : prev))}
+              onClose={() => setPresetDialog(null)}
+              onSubmit={() => void submitPresetDialog()}
+            />
             {activeCustom && (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-container border border-border-subtle bg-surface-secondary px-4 py-3" role="status">
                 <p className="min-w-0 text-14 text-body">
@@ -802,217 +554,11 @@ export default function DesignSettingsClient({
               <p className="mt-4 text-13 text-muted">Logo, Name, Abstände, Rahmen und Schrift gelten für alle Projekte. Dafür oben „Alle Projekte“ wählen.</p>
             </div>
           ) : (
-            <>
-              <GroupedSection title="Logo und Name" help="Oben in der Sidebar, statt „DataPeak“. Ein Kundenlogo aus Admin → Logos hat Vorrang.">
-                <GroupedRow label="App-Name" description={`Höchstens ${BRAND_NAME_MAX} Zeichen`} htmlFor="brand-name">
-                  <input
-                    id="brand-name"
-                    type="text"
-                    maxLength={BRAND_NAME_MAX}
-                    placeholder="DataPeak"
-                    value={theme.brand.name ?? ''}
-                    onChange={(e) => setBrand('name', e.target.value)}
-                    className={`${inputClasses} w-[240px] max-w-full`}
-                  />
-                </GroupedRow>
-                <GroupedRow label="Logo-Adresse" description="Quadratisches Bild, Adresse mit https://" htmlFor="brand-logo">
-                  <input
-                    id="brand-logo"
-                    type="url"
-                    inputMode="url"
-                    spellCheck={false}
-                    placeholder="https://…/logo.png"
-                    value={theme.brand.logoUrl ?? ''}
-                    aria-invalid={brandError !== null}
-                    aria-describedby={brandError ? 'brand-error' : undefined}
-                    onChange={(e) => setBrand('logoUrl', e.target.value)}
-                    className={`${inputClasses} w-[240px] max-w-full`}
-                  />
-                </GroupedRow>
-              </GroupedSection>
-              {brandError && (
-                <p id="brand-error" role="alert" className="-mt-6 text-13 text-danger">{brandError}</p>
-              )}
-
-              <GroupedSection title="Abstände" help="Platz zwischen und in den Widgets, in beiden Modi. Die Sidebar bleibt gleich.">
-                <GroupedRow label="Dichte" description="Kompakt zeigt mehr auf einen Blick, Luftig wirkt ruhiger">
-                  <SegmentedControl
-                    label="Dichte"
-                    options={DENSITY_OPTIONS}
-                    value={theme.density}
-                    onChange={(density) => setTheme((prev) => ({ ...prev, density }))}
-                  />
-                </GroupedRow>
-              </GroupedSection>
-
-              <GroupedSection title="Rahmen und Form" help="Gilt für Widgets, Listen und Kacheln in beiden Modi.">
-                <GroupedRow label="Rahmen anzeigen" description="Feine Linie um jedes Widget">
-                  <Toggle
-                    label="Rahmen anzeigen"
-                    checked={theme.border}
-                    onChange={(border) => setTheme((prev) => ({ ...prev, border }))}
-                  />
-                </GroupedRow>
-                <GroupedRow label="Schatten" description="Hebt Widgets vom Hintergrund ab">
-                  <SegmentedControl
-                    label="Schatten"
-                    options={SHADOW_OPTIONS}
-                    value={theme.shadow}
-                    onChange={(shadow) => setTheme((prev) => ({ ...prev, shadow }))}
-                  />
-                </GroupedRow>
-                <GroupedRow label="Eckenradius" description={`Standard: ${DEFAULT_RADIUS} px`} htmlFor="radius">
-                  <input
-                    id="radius"
-                    type="range"
-                    min={0}
-                    max={MAX_RADIUS}
-                    step={1}
-                    value={theme.radius}
-                    onChange={(e) => setTheme((prev) => ({ ...prev, radius: Number(e.target.value) }))}
-                    className="w-40 accent-[var(--dp-accent)]"
-                  />
-                  <span className="w-12 text-right tabular-nums text-heading">{theme.radius} px</span>
-                </GroupedRow>
-              </GroupedSection>
-
-              <GroupedSection title="Schriftgröße" help="Gilt in beiden Modi. 100 % ist der Standard. Die persönliche Schriftgröße in der Sidebar kommt noch dazu.">
-                {FONT_SIZE_FIELDS.map(({ key, label, description }) => {
-                  const size = theme.sizes[key] ?? DEFAULT_FONT_SIZE;
-                  return (
-                    <GroupedRow key={key} label={label} description={description} htmlFor={`size-${key}`}>
-                      <input
-                        id={`size-${key}`}
-                        type="range"
-                        min={MIN_FONT_SIZE}
-                        max={MAX_FONT_SIZE}
-                        step={FONT_SIZE_STEP}
-                        value={size}
-                        aria-valuetext={`${size} Prozent`}
-                        onChange={(e) => setSize(key, Number(e.target.value))}
-                        className="w-40 accent-[var(--dp-accent)]"
-                      />
-                      <span className="w-14 whitespace-nowrap text-right tabular-nums text-heading">{size} %</span>
-                      <IconButton
-                        label={`${label} auf Standard zurücksetzen`}
-                        onClick={() => setSize(key, DEFAULT_FONT_SIZE)}
-                        disabled={size === DEFAULT_FONT_SIZE}
-                        className="disabled:invisible"
-                      >
-                        <ArrowCounterclockwise size={15} aria-hidden="true" />
-                      </IconButton>
-                    </GroupedRow>
-                  );
-                })}
-              </GroupedSection>
-
-              <GroupedSection title="Schriftstärke" help="Gilt in beiden Modi. 400 ist normal, 700 ist fett.">
-                {FONT_WEIGHT_FIELDS.map(({ key, label, description, defaultLabel, options }) => (
-                  <GroupedRow key={key} label={label} description={description} htmlFor={`weight-${key}`}>
-                    <span className="w-10 text-right text-17 text-heading" style={{ fontWeight: theme.weights[key] ?? `var(--dp-weight-${key})` }} aria-hidden="true">
-                      Aa
-                    </span>
-                    <select
-                      id={`weight-${key}`}
-                      value={theme.weights[key] ?? ''}
-                      onChange={(e) => setWeight(key, e.target.value)}
-                      className={`${inputClasses} w-auto min-w-[200px]`}
-                    >
-                      <option value="">{defaultLabel}</option>
-                      {options.map((weight) => (
-                        <option key={weight} value={weight}>{weight}</option>
-                      ))}
-                    </select>
-                  </GroupedRow>
-                ))}
-              </GroupedSection>
-
-              <div>
-                <Button variant="destructive" onClick={() => setTheme(DEFAULT_THEME)} disabled={isDefault || isSaving}>
-                  Alles auf Standard zurücksetzen
-                </Button>
-                <p className="mt-1 text-13 text-muted">Wirkt erst nach „Speichern“.</p>
-              </div>
-            </>
+            <GlobalDesignSections theme={theme} setTheme={setTheme} brandError={brandError} resetDisabled={isDefault || isSaving} />
           )}
         </div>
 
-        <aside className="min-w-0 space-y-8 lg:sticky lg:top-6 lg:self-start">
-          <section>
-            <SectionTitle title="Vorschau" help="So sehen ein Widget und ein Eingabefeld aus." />
-            <div className="dashboard-widget-surface p-5">
-              <p className="widget-eyebrow font-semibold uppercase tracking-wide text-muted">Traffic</p>
-              <p className="mt-1 text-18 font-semibold text-heading">Klicks letzte 30 Tage</p>
-              <p className="mt-1 text-28 font-bold tabular-nums text-heading">12.480</p>
-              <p className="mt-2 text-15 text-body">Fließtext im Widget, gut lesbar auf dem Hintergrund.</p>
-              <p className="mt-1 text-13 text-muted">Aktualisiert vor 5 Minuten</p>
-              <input
-                type="text"
-                tabIndex={-1}
-                readOnly
-                aria-label="Beispiel-Eingabefeld"
-                placeholder="Platzhaltertext im Eingabefeld"
-                className={`${inputClasses} mt-4`}
-              />
-              <div className="mt-4 flex flex-wrap items-center gap-2">
-                <Button size="sm" tabIndex={-1}>Button</Button>
-                <span className="text-14 font-medium text-accent">Link</span>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle title="Sidebar" help="Name, Gruppe und aktiver Eintrag." />
-            <div data-sidebar-theme className="overflow-hidden rounded-container border border-card-border bg-sidebar p-3" aria-hidden="true">
-              <div className="flex items-center gap-2.5 px-1 pb-2">
-                {brand.logoUrl && validation.success ? (
-                  // Gleiche Darstellung wie in der Sidebar (beliebige https-Adresse, daher kein next/image).
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={brand.logoUrl} alt="" className="h-[26px] w-[26px] flex-shrink-0 rounded-[7px] object-contain" />
-                ) : (
-                  <span className="flex h-[26px] w-[26px] flex-shrink-0 items-center justify-center rounded-[7px] bg-accent-solid text-12 font-bold text-white">
-                    {brand.name ? brandInitials(brand.name) : 'DP'}
-                  </span>
-                )}
-                <span className="truncate text-16 font-semibold text-heading">{brand.name?.trim() || 'DataPeak'}</span>
-              </div>
-              <p className="px-3 pt-2 pb-1.5 text-12 font-semibold text-muted">Projekt</p>
-              <p className="flex h-9 items-center rounded-lg bg-accent-solid px-3 text-14 font-semibold text-white">Übersicht</p>
-              <p className="flex h-9 items-center px-3 text-14 font-medium text-secondary">Suchanfragen</p>
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle title="Kopf- und Fußzeile" help="Verkleinert, wie im Projekt-Dashboard." />
-            <div className="dashboard-widget-surface overflow-hidden p-0" aria-hidden="true">
-              <div className="border-b border-border-subtle px-4 py-3" style={{ background: 'var(--dp-header-bg, var(--dp-page))' }}>
-                <p className="text-18 font-bold" style={{ color: 'var(--dp-header-title, var(--dp-text-heading))' }}>{project?.label ?? 'kanzlei-beispiel.at'}</p>
-                <p className="mt-0.5 text-12" style={{ color: 'var(--dp-header-text, var(--dp-text-muted))' }}>Guten Tag, Frau Muster · Stand: gestern</p>
-              </div>
-              <div className="h-14 bg-page" />
-              <div className="border-t border-border-subtle px-4 py-2.5 text-center text-12" style={{ background: 'var(--dp-footer-bg, var(--dp-page))', color: 'var(--dp-footer-text, var(--dp-text-muted))' }}>
-                © 2026 · Impressum · Datenschutzerklärung
-              </div>
-            </div>
-          </section>
-
-          <section aria-live="polite">
-            <SectionTitle title="Lesbarkeit" help="Kontrast nach WCAG, mindestens 4,5:1." />
-            {contrastIssues.length === 0 ? (
-              <StatusDot tone="success">Alle Kontraste reichen in Hell und Dunkel</StatusDot>
-            ) : (
-              <ul className="space-y-1.5">
-                {contrastIssues.map((issue) => (
-                  <li key={`${issue.mode}-${issue.label}`}>
-                    <StatusDot tone="warning">
-                      {MODE_LABEL[issue.mode]}: {issue.label} ({ratioFormat.format(issue.ratio)}:1)
-                    </StatusDot>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </aside>
+        <DesignPreviewAside brand={brand} logoValid={validation.success} projectLabel={project?.label} contrastIssues={contrastIssues} />
       </div>
     </PageContainer>
   );

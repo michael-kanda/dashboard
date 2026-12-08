@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
-import { customerChoiceTheme, EMPTY_PROJECT_THEME } from '@/lib/theme';
+import { EMPTY_PROJECT_THEME } from '@/lib/theme';
+import { customerChoiceTheme } from '@/lib/theme-presets';
 import { saveProjectTheme } from '@/lib/theme-store';
 import { customerProjectId, isCustomerDesignAvailable, loadCustomerDesignState } from '@/lib/customer-design';
 

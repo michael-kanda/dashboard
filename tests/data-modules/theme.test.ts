@@ -1,9 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  applyPreset,
   brandInitials,
   contrastRatio,
+  DEFAULT_THEME,
+  effectiveColor,
+  findContrastIssues,
+  mergeProjectTheme,
+  normalizeHex,
+  projectThemeSchema,
+  projectThemeToCss,
+  readableSolid,
+  themeSchema,
+  themeToCss,
+} from '../../src/lib/theme.ts';
+import {
+  applyPreset,
   createCustomPreset,
   CUSTOM_PRESET_MAX,
   customerChoiceTheme,
@@ -11,24 +23,14 @@ import {
   customPresetListSchema,
   customPresetSchema,
   customPresetToPreset,
-  DEFAULT_THEME,
   describeProjectDesign,
-  effectiveColor,
-  findContrastIssues,
   isProjectLocked,
   matchingPresetId,
   matchingProjectPresetId,
-  mergeProjectTheme,
-  normalizeHex,
   offeredPresets,
   presetAsProjectTheme,
-  projectThemeSchema,
-  projectThemeToCss,
-  readableSolid,
   THEME_PRESETS,
-  themeSchema,
-  themeToCss,
-} from '../../src/lib/theme.ts';
+} from '../../src/lib/theme-presets.ts';
 
 test('normalizes hex input', () => {
   assert.equal(normalizeHex('#123456'), '#123456');

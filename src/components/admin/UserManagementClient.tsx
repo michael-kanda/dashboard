@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, FormEvent, type ReactNode } from 'react';
 import type { User } from '@/lib/schemas';
-import type { ProjectDesignInfo } from '@/lib/theme';
+import type { ProjectDesignInfo } from '@/lib/theme-presets';
 import { PersonCircle, PersonPlus } from 'react-bootstrap-icons';
 import { toast } from 'sonner';
 import LogoManager from '@/app/(app)/admin/LogoManager';

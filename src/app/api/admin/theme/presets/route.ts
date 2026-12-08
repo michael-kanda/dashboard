@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
-import { customPresetListSchema } from '@/lib/theme';
+import { customPresetListSchema } from '@/lib/theme-presets';
 import { saveCustomPresets } from '@/lib/theme-store';
 
 export const dynamic = 'force-dynamic';

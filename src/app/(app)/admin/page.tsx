@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { getUsersForManagement } from '@/services/userService';
 import UserManagementClient from '@/components/admin/UserManagementClient';
 import { readAllProjectThemes, readCustomPresets, readTheme } from '@/lib/theme-store';
-import { customPresetToPreset, describeProjectDesign, EMPTY_PROJECT_THEME, THEME_PRESETS, type ProjectDesignInfo } from '@/lib/theme';
+import { EMPTY_PROJECT_THEME } from '@/lib/theme';
+import { customPresetToPreset, describeProjectDesign, THEME_PRESETS, type ProjectDesignInfo } from '@/lib/theme-presets';
 
 // Diese Seite ist eine Server Component
 export default async function AdminPage() {
