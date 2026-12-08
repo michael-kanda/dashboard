@@ -4,9 +4,15 @@
 // Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
 'use client';
 
-import { conversionChange, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import { conversionChange, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
-import { comparisonValue, conversionChannelLabel, CONTACT_SIGNAL_HINT } from '@/components/ConversionGoalsWidget';
+import {
+  comparisonValue,
+  contactLine,
+  conversionChannelLabel,
+  CONTACT_SIGNAL_HINT,
+  googleAdsExclusionNote,
+} from '@/components/ConversionGoalsWidget';
 
 const number = new Intl.NumberFormat('de-AT');
 const formatCount = (value: number) => number.format(Math.round(value));
@@ -24,10 +30,14 @@ export default function ConversionGoalsPrintSection({
   data,
   comparisonMode,
   previousYearAvailable,
+  searchTermsByPath,
+  googleAdsVisible = false,
 }: {
   data: ConversionGoalsData;
   comparisonMode?: ComparisonMode;
   previousYearAvailable: boolean;
+  searchTermsByPath?: Record<string, { query: string; clicks: number; impressions: number }[]>;
+  googleAdsVisible?: boolean;
 }) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const previousOf = (counts: ConversionPeriodCounts) => comparisonValue(counts, comparisonMode, previousYearAvailable);
@@ -40,12 +50,14 @@ export default function ConversionGoalsPrintSection({
   const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
   const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
   const channels = [
-    ...data.channels.slice(0, SHOWN_CHANNELS).map((channel) => ({ name: conversionChannelLabel(channel.name), value: channel.value })),
+    ...data.channels.slice(0, SHOWN_CHANNELS).map((channel) => ({ name: conversionChannelLabel(channel.name, data.excludesGoogleAds), value: channel.value })),
     ...(otherChannels > 0 ? [{ name: 'Sonstige', value: otherChannels }] : []),
   ].filter((channel) => channel.value > 0);
 
   const contacts = data.contacts;
   const contactChange = contacts ? changeOf(contacts) : null;
+  const contact = contacts ? contactLine(contacts.items, formatCount) : null;
+  const withPages = data.goals.filter((goal) => goal.pages?.length);
 
   return (
     <div className="space-y-3">
@@ -63,6 +75,7 @@ export default function ConversionGoalsPrintSection({
               ? `${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)}`
               : isYearOverYear ? 'kein Vorjahreswert' : 'kein Vergleichswert'}
           </p>
+          {data.excludesGoogleAds && <p className="text-11 text-[#636366]">{googleAdsExclusionNote(googleAdsVisible)}</p>}
           {revenue && currency && (
             <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#d2d2d7] bg-[#d2d2d7]">
               <div className="bg-white px-2.5 py-2">
@@ -120,14 +133,28 @@ export default function ConversionGoalsPrintSection({
         </div>
       </div>
 
+      {withPages.length > 0 && (
+        <div className="space-y-0.5 text-11 leading-[1.45] text-[#3a3a3c]">
+          {withPages.map((goal) => {
+            const terms = entrySearchTerms(goal.pages, searchTermsByPath);
+            return (
+              <p key={goal.label}>
+                <span className="font-semibold text-[#1d1d1f]">{goal.label}:</span> meist über{' '}
+                {goal.pages!.map((page) => `${page.path === '/' ? 'Startseite' : page.path} (${formatCount(page.count)})`).join(' · ')}
+                {terms.length > 0 && <span className="text-[#636366]">, dort gesucht u. a. nach {terms.map((term) => `„${term}“`).join(', ')}</span>}
+              </p>
+            );
+          })}
+          <p className="text-[#636366]">Die Suchbegriffe gehören zur Seite, nicht zur einzelnen Anfrage.</p>
+        </div>
+      )}
+
       {contacts && contacts.current > 0 && (
         <div className="border-t border-[#e5e5ea] pt-2 text-11 leading-[1.45] text-[#3a3a3c]">
           <p>
-            Dazu <span className="font-semibold tabular-nums text-[#1d1d1f]">{formatCount(contacts.current)}</span> Klicks auf Telefon oder E-Mail
+            Dazu <span className="font-semibold tabular-nums text-[#1d1d1f]">{formatCount(contacts.current)}</span> {contacts.current === 1 ? 'Klick' : 'Klicks'} auf {contact?.kinds}
             {contactChange !== null && <> (<Change value={contactChange} />)</>}
-            {contacts.items.length > 1 && (
-              <span className="text-[#636366]"> · {contacts.items.map((item) => `${item.label} ${formatCount(item.current)}`).join(' · ')}</span>
-            )}
+            {contact?.breakdown && <span className="text-[#636366]"> · {contact.breakdown}</span>}
           </p>
           <p className="text-[#636366]">{CONTACT_SIGNAL_HINT}</p>
         </div>

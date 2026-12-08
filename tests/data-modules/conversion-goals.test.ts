@@ -2,9 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildConversionGoals,
+  contactItemLabel,
+  contactKindsLabel,
   conversionChange,
+  entrySearchTerms,
   hasConversionGoals,
   normalizeConversionSetup,
+  normalizeEntryPath,
   suggestEventMapping,
   weeklyTotals,
   type ConversionSetup,
@@ -113,4 +117,59 @@ test('conversionChange und weeklyTotals', () => {
   const daily = Array.from({ length: 28 }, (_, i) => ({ date: start + i * 86_400_000, value: 1 }));
   assert.deepEqual(weeklyTotals(daily, 28), [7, 7, 7, 7]);
   assert.deepEqual(weeklyTotals([], 28), []);
+});
+
+test('Einstiegsseiten je Art: zusammengefasst, Pfade wie in der Search Console, höchstens drei', () => {
+  const data = buildConversionGoals(setup, {
+    totals: [
+      { eventName: 'generate_lead', period: 'current', count: 10 },
+      { eventName: 'kontaktformular_gesendet', period: 'current', count: 5 },
+      { eventName: 'termin_gebucht', period: 'current', count: 2 },
+    ],
+    daily: [],
+    channels: [],
+    withPreviousYear: false,
+    excludesGoogleAds: true,
+    pages: [
+      { eventName: 'generate_lead', path: '/scheidung/', count: 4 },
+      { eventName: 'kontaktformular_gesendet', path: '/scheidung?utm_source=x', count: 3 },
+      { eventName: 'generate_lead', path: '/unterhalt', count: 4 },
+      { eventName: 'generate_lead', path: '/kontakt', count: 2 },
+      { eventName: 'generate_lead', path: '/impressum', count: 1 },
+      { eventName: 'generate_lead', path: '(not set)', count: 9 },
+      { eventName: 'click_tel', path: '/kontakt', count: 20 },
+    ],
+  });
+  assert.ok(data);
+  assert.equal(data.excludesGoogleAds, true);
+  const anfrage = data.goals.find((goal) => goal.label === 'Anfrage');
+  assert.deepEqual(anfrage?.pages, [
+    { path: '/scheidung', count: 7 },
+    { path: '/unterhalt', count: 4 },
+    { path: '/kontakt', count: 2 },
+  ]);
+  assert.equal(data.goals.find((goal) => goal.label === 'Terminbuchung')?.pages, undefined);
+  assert.equal(normalizeEntryPath('https://kanzlei.at/erbrecht/?a=1'), '/erbrecht');
+  assert.equal(normalizeEntryPath('/'), '/');
+});
+
+test('Suchbegriffe der Einstiegsseiten: stärkster neuer je Seite, nur mit Klicks', () => {
+  const terms = entrySearchTerms(
+    [{ path: '/scheidung', count: 7 }, { path: '/unterhalt', count: 4 }, { path: '/kontakt', count: 2 }],
+    {
+      '/scheidung/': [{ query: 'scheidung anwalt graz', clicks: 30, impressions: 400 }, { query: 'scheidung kosten', clicks: 50, impressions: 900 }],
+      '/unterhalt': [{ query: 'scheidung kosten', clicks: 5, impressions: 80 }, { query: 'unterhalt berechnen', clicks: 3, impressions: 60 }],
+      '/kontakt': [{ query: 'kanzlei hofer', clicks: 0, impressions: 40 }],
+    },
+  );
+  assert.deepEqual(terms, ['scheidung kosten', 'unterhalt berechnen']);
+  assert.deepEqual(entrySearchTerms([{ path: '/x', count: 1 }], undefined), []);
+});
+
+test('Kontakt-Zeile: Art der Signale unabhängig von den Namen', () => {
+  assert.equal(contactKindsLabel([{ label: 'Klick auf Telefon' }, { label: 'Klick auf Telefon CTA' }, { label: 'Klick auf E-Mail' }]), 'Telefon oder E-Mail');
+  assert.equal(contactKindsLabel([{ label: 'Klick auf WhatsApp' }, { label: 'Anruf-Button' }]), 'Telefon oder WhatsApp');
+  assert.equal(contactKindsLabel([{ label: 'Klick auf Telefon' }, { label: 'Route geplant' }]), 'Telefon oder Kontakt-Links');
+  assert.equal(contactKindsLabel([{ label: 'Klick auf E-Mail' }, { label: 'Klick auf Telefon' }, { label: 'WhatsApp' }]), 'Telefon, E-Mail oder WhatsApp');
+  assert.equal(contactItemLabel('Klick auf Telefon CTA'), 'Telefon CTA');
 });

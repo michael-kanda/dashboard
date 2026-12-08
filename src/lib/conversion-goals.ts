@@ -28,8 +28,16 @@ export interface ConversionPeriodCounts {
   previousYear?: number;
 }
 
+export interface ConversionEntryPage {
+  /** Pfad ohne Domain, Parameter und Schrägstrich am Ende, wie in der Search Console */
+  path: string;
+  count: number;
+}
+
 export interface ConversionGoalItem extends ConversionPeriodCounts {
   label: string;
+  /** Häufigste Einstiegsseiten der Besuche mit diesem Abschluss im Zeitraum, größte zuerst */
+  pages?: ConversionEntryPage[];
 }
 
 export interface ConversionGoalsData {
@@ -46,6 +54,8 @@ export interface ConversionGoalsData {
   channels: { name: string; value: number }[];
   /** Nur bei Online-Käufen (Ereignis purchase) */
   revenue?: ConversionPeriodCounts & { currency: string; purchases: number };
+  /** Abschlüsse über Google-Anzeigen sind herausgerechnet; sie stehen bei Google Ads Performance */
+  excludesGoogleAds?: boolean;
 }
 
 export const CONVERSION_GROUP_LABELS: Record<ConversionEventGroup, string> = {
@@ -181,6 +191,50 @@ export interface ConversionGoalsInput {
   /** true, wenn der Vorjahreszeitraum abgefragt wurde */
   withPreviousYear: boolean;
   revenue?: ConversionPeriodCounts & { currency: string };
+  /** Einstiegsseite × Ereignis im aktuellen Zeitraum */
+  pages?: ConversionPageRow[];
+  excludesGoogleAds?: boolean;
+}
+
+export interface ConversionPageRow {
+  eventName: string;
+  path: string;
+  count: number;
+}
+
+/** Einstiegsseiten je Abschluss, die im Dashboard genannt werden */
+export const ENTRY_PAGES_PER_GOAL = 3;
+
+/** Pfad wie in der Search Console: ohne Parameter, ohne Schrägstrich am Ende. */
+export function normalizeEntryPath(value: string): string {
+  let path = value.trim();
+  try {
+    if (/^https?:\/\//i.test(path)) path = new URL(path).pathname;
+  } catch { /* Pfad bleibt wie geliefert */ }
+  path = path.split(/[?#]/)[0] || '/';
+  if (!path.startsWith('/')) path = `/${path}`;
+  return path.length > 1 && path.endsWith('/') ? path.slice(0, -1) : path;
+}
+
+function pagesByLabel(rows: ConversionPageRow[], events: ConversionEventMapping[]): Map<string, ConversionEntryPage[]> {
+  const labelOf = new Map(events.map((event) => [event.name, event.label]));
+  const counts = new Map<string, Map<string, number>>();
+  for (const row of rows) {
+    const label = labelOf.get(row.eventName);
+    // „(not set)“ heißt bei GA4: Einstiegsseite unbekannt.
+    if (!label || row.count <= 0 || !row.path || row.path.startsWith('(')) continue;
+    const path = normalizeEntryPath(row.path);
+    const byPath = counts.get(label) ?? new Map<string, number>();
+    byPath.set(path, (byPath.get(path) ?? 0) + row.count);
+    counts.set(label, byPath);
+  }
+  const result = new Map<string, ConversionEntryPage[]>();
+  for (const [label, byPath] of counts) {
+    result.set(label, Array.from(byPath, ([path, count]) => ({ path, count }))
+      .sort((a, b) => b.count - a.count || a.path.localeCompare(b.path))
+      .slice(0, ENTRY_PAGES_PER_GOAL));
+  }
+  return result;
 }
 
 function emptyCounts(withPreviousYear: boolean): ConversionPeriodCounts {
@@ -229,7 +283,9 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
   if (!setup || !hasConversionGoals(setup)) return null;
   const goalEvents = setup.events.filter((event) => event.group === 'goal');
   const contactEvents = setup.events.filter((event) => event.group === 'contact');
-  const goals = sumByLabel(input.totals, goalEvents, input.withPreviousYear);
+  const pages = input.pages ? pagesByLabel(input.pages, goalEvents) : new Map<string, ConversionEntryPage[]>();
+  const goals = sumByLabel(input.totals, goalEvents, input.withPreviousYear)
+    .map((goal) => (pages.get(goal.label)?.length ? { ...goal, pages: pages.get(goal.label) } : goal));
   const contactItems = sumByLabel(input.totals, contactEvents, input.withPreviousYear);
   const goalNames = new Set(goalEvents.map((event) => event.name));
 
@@ -256,7 +312,59 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
     previousDaily: toSeries(dailyMaps.previous),
     channels: input.channels.filter((channel) => channel.value > 0).sort((a, b) => b.value - a.value),
     ...(input.revenue && goalNames.has('purchase') ? { revenue: { ...input.revenue, purchases } } : {}),
+    ...(input.excludesGoogleAds ? { excludesGoogleAds: true } : {}),
   };
+}
+
+/**
+ * Häufige Suchbegriffe der Einstiegsseiten aus der Search Console, ohne Doppelte.
+ * Sie gehören zur Seite, nicht zur einzelnen Anfrage: Google gibt Suchbegriffe einzelner Besucher nicht weiter.
+ */
+export function entrySearchTerms(
+  pages: ConversionEntryPage[] | undefined,
+  queriesByPath: Record<string, { query: string; clicks: number; impressions: number }[]> | undefined,
+  max = 2,
+): string[] {
+  if (!pages?.length || !queriesByPath) return [];
+  const terms: string[] = [];
+  for (const page of pages) {
+    const queries = queriesByPath[page.path] ?? queriesByPath[`${page.path}/`] ?? [];
+    // Je Seite der stärkste noch nicht genannte Begriff, damit mehrere Seiten zu Wort kommen.
+    const next = [...queries]
+      .sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions)
+      .find((entry) => entry.clicks > 0 && entry.query.trim() && !terms.includes(entry.query.trim()));
+    if (next) terms.push(next.query.trim());
+    if (terms.length >= max) return terms;
+  }
+  return terms;
+}
+
+const CONTACT_KINDS: { pattern: RegExp; label: string }[] = [
+  { pattern: /telefon|anruf|phone|call|\btel\b/i, label: 'Telefon' },
+  { pattern: /e-?mail|mailto|\bmail\b/i, label: 'E-Mail' },
+  { pattern: /whats\s?app/i, label: 'WhatsApp' },
+];
+
+/** „Telefon oder E-Mail“: Art der Kontakt-Signale, egal wie die einzelnen Ereignisse benannt sind. */
+export function contactKindsLabel(items: { label: string }[]): string {
+  const kinds: string[] = [];
+  let other = false;
+  for (const item of items) {
+    const kind = CONTACT_KINDS.find((entry) => entry.pattern.test(item.label))?.label;
+    if (kind) {
+      if (!kinds.includes(kind)) kinds.push(kind);
+    } else {
+      other = true;
+    }
+  }
+  const ordered = CONTACT_KINDS.map((entry) => entry.label).filter((label) => kinds.includes(label));
+  if (other || ordered.length === 0) ordered.push('Kontakt-Links');
+  return ordered.length === 1 ? ordered[0] : `${ordered.slice(0, -1).join(', ')} oder ${ordered[ordered.length - 1]}`;
+}
+
+/** Name eines Kontakt-Signals ohne „Klick auf“, für die Aufteilung hinter der Summe. */
+export function contactItemLabel(label: string): string {
+  return label.replace(/^Klicks? auf (die |das |den )?/i, '');
 }
 
 /** Prozentuale Veränderung; null, wenn es keinen Vergleichswert gibt. */

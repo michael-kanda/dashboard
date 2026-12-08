@@ -357,8 +357,23 @@ function buildRange(range: DateRangeOption): { data: ProjectDashboardData; ai: A
 /** Anteil der echten Abschlüsse an den GA4-Conversions der Demo (dort zählen auch Klicks mit). */
 const DEMO_GOAL_SHARE = 0.16;
 const DEMO_GOALS = [
-  { label: 'Formular-Anfrage', share: 0.77 },
-  { label: 'Terminbuchung', share: 0.23 },
+  {
+    label: 'Formular-Anfrage',
+    share: 0.77,
+    pages: [
+      { path: '/familienrecht/scheidung', share: 0.36 },
+      { path: '/verkehrsrecht/fuehrerschein-entzug', share: 0.24 },
+      { path: '/rechtsanwalt-wien', share: 0.17 },
+    ],
+  },
+  {
+    label: 'Terminbuchung',
+    share: 0.23,
+    pages: [
+      { path: '/rechtsanwalt-wien', share: 0.5 },
+      { path: '/erbrecht/testament', share: 0.25 },
+    ],
+  },
 ];
 const DEMO_CONTACTS = [
   { label: 'Klick auf Telefon', share: 0.7 },
@@ -424,11 +439,18 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
 
   return {
     total: { current, previous, previousYear },
-    goals: items(DEMO_GOALS, { current, previous, previousYear }),
+    goals: items(DEMO_GOALS, { current, previous, previousYear }).map((goal, index) => {
+      const pages = DEMO_GOALS[index].pages;
+      // Einstiegsseiten: Anteile wie bei der Kanzlei üblich, der Rest verteilt sich auf andere Seiten.
+      const counts = pages.map((page) => Math.round(goal.current * page.share));
+      return { ...goal, pages: pages.map((page, i) => ({ path: page.path, count: counts[i] })).filter((page) => page.count > 0) };
+    }),
     contacts: { ...contactCounts, items: items(DEMO_CONTACTS, contactCounts) },
     daily,
     previousDaily,
     channels: DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
+    // Die Demo zeigt Google Ads als eigenen Bereich, Anzeigen-Abschlüsse stehen dort.
+    excludesGoogleAds: true,
   };
 }
 

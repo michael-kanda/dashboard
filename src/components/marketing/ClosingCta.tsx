@@ -1,20 +1,21 @@
 // src/components/marketing/ClosingCta.tsx
-// Abschluss der Landingpage: Karte mit Text links und Dashboard-Ausschnitt rechts.
+// Abschluss der Landingpage: Karte mit Text links und Dashboard-Ausschnitt „Abschlüsse & Anfragen“ rechts.
 // Die Grafik nutzt Design-Tokens und passt sich hell und dunkel an.
 import { Download } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_META, HANDBOOK_PATH } from '@/lib/handbook';
 import AccessRequestButton from './AccessRequestButton';
 
-const KPIS = [
-  { label: 'Klicks', value: '1.848', delta: '+14,7 %' },
-  { label: 'Conversions', value: '184', delta: '+18,9 %' },
-  { label: 'KI-Besuche', value: '86', delta: '+42,6 %' },
+// Zahlen wie in der Demo (30 Tage): Abschlüsse je Art, pro Woche und die Klicks auf Telefon oder E-Mail
+const GOALS = [
+  { label: 'Formular-Anfrage', value: 41, delta: '+17 %' },
+  { label: 'Terminbuchung', value: 12, delta: '+20 %' },
 ];
-
-// Klicks pro Tag, Demo-Verlauf (geglättet)
-const LINE = 'M0 92 L30 86 L60 88 L90 78 L120 80 L150 68 L180 70 L210 58 L240 54 L270 44 L300 36';
+const WEEKS = [9, 11, 10, 13, 10];
+const WEEKS_BEFORE = [8, 9, 9, 10, 9];
 
 function DashboardSnippet() {
+  const maxGoal = Math.max(...GOALS.map((goal) => goal.value));
+  const maxWeek = Math.max(...WEEKS, ...WEEKS_BEFORE);
   return (
     <div className="h-full w-full rounded-tl-[14px] border-l border-t border-border bg-surface p-4" aria-hidden="true">
       <div className="mb-4 flex gap-1.5">
@@ -22,19 +23,41 @@ function DashboardSnippet() {
         <span className="h-2.5 w-2.5 rounded-full bg-dot-off" />
         <span className="h-2.5 w-2.5 rounded-full bg-dot-off" />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        {KPIS.map((kpi) => (
-          <div key={kpi.label} className="rounded-[10px] bg-fill px-3 py-2">
-            <p className="text-11 text-muted">{kpi.label}</p>
-            <p className="text-18 font-bold tracking-[-0.02em] text-heading">{kpi.value}</p>
-            <p className="text-11 font-semibold text-success">{kpi.delta}</p>
+      <p className="text-13 font-semibold text-heading">Abschlüsse &amp; Anfragen</p>
+      <div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-end gap-5">
+        <div>
+          <p className="flex items-baseline gap-2">
+            <span className="text-[34px] font-bold leading-none tracking-[-0.02em] text-heading">53</span>
+            <span className="text-13 font-semibold text-success">+18 %</span>
+          </p>
+          <p className="mt-1 text-11 text-muted">Anfragen und Buchungen</p>
+        </div>
+        <div className="flex h-14 items-end gap-1.5">
+          {WEEKS.map((value, index) => (
+            <div key={index} className="flex h-full flex-1 items-end gap-0.5">
+              <span className="flex-1 rounded-t-[3px] bg-fill" style={{ height: `${(WEEKS_BEFORE[index] / maxWeek) * 100}%` }} />
+              <span className="flex-1 rounded-t-[3px]" style={{ height: `${(value / maxWeek) * 100}%`, backgroundColor: 'var(--dp-accent)' }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 space-y-2">
+        {GOALS.map((goal) => (
+          <div key={goal.label} className="rounded-[10px] bg-fill px-3 py-2">
+            <div className="flex items-baseline justify-between gap-2 text-13">
+              <span className="text-body">{goal.label}</span>
+              <span>
+                <span className="font-semibold text-heading">{goal.value}</span>{' '}
+                <span className="text-11 font-semibold text-success">{goal.delta}</span>
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
+              <div className="h-full rounded-full" style={{ width: `${(goal.value / maxGoal) * 100}%`, backgroundColor: 'var(--dp-accent)' }} />
+            </div>
           </div>
         ))}
       </div>
-      <svg viewBox="0 0 300 100" preserveAspectRatio="none" className="mt-4 h-28 w-full">
-        <path d={`${LINE} L300 100 L0 100 Z`} style={{ fill: 'var(--dp-accent)', opacity: 0.12 }} />
-        <path d={LINE} fill="none" style={{ stroke: 'var(--dp-accent)' }} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <p className="mt-3 text-11 text-muted">Dazu 64 Klicks auf Telefon oder E-Mail</p>
     </div>
   );
 }

@@ -102,7 +102,7 @@ export default function DashboardTour() {
           <ThemedImage
             name="vorschau"
             sizes="(min-width: 1120px) 1072px, calc(100vw - 32px)"
-            alt="Das DataPeak-Dashboard mit Seitenleiste und Kennzahlen einer erfundenen Kanzlei"
+            alt="Das DataPeak-Dashboard mit Seitenleiste und dem Bereich Abschlüsse & Anfragen einer erfundenen Kanzlei"
             className="aspect-[1280/800] w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.01]"
           />
           <span className="absolute bottom-4 right-4 inline-flex h-10 items-center gap-2 rounded-full border border-border bg-surface/95 px-4 text-14 font-semibold text-heading shadow-[0_8px_24px_-8px_rgba(0,0,0,0.3)] backdrop-blur">

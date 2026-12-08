@@ -2,6 +2,8 @@
 // GA4-Abfragen für „Abschlüsse & Anfragen“: Anzahl je zugeordnetem Ereignis (Zeitraum, Vorperiode,
 // Vorjahr), Tageswerte, Herkunft nach Channel und bei Online-Käufen der Umsatz. Gezählt wird
 // eventCount des Ereignisses, unabhängig davon, ob es in GA4 als Schlüsselereignis markiert ist.
+// Zeigt das Projekt den Bereich Google Ads, werden Besuche über Google-Anzeigen (google / cpc) herausgerechnet,
+// damit die Zahlen nicht doppelt und widersprüchlich neben Google Ads Performance stehen.
 // Außerdem die Ereignisliste der letzten 90 Tage für die Zuordnung im Admin-Bereich.
 import { google } from 'googleapis';
 import type { analyticsdata_v1beta } from 'googleapis';
@@ -17,6 +19,7 @@ import {
   type ConversionDailyRow,
   type ConversionEventRow,
   type ConversionGoalsData,
+  type ConversionPageRow,
   type ConversionPeriod,
   type ConversionSetup,
 } from '@/lib/conversion-goals';
@@ -38,8 +41,29 @@ function propertyName(propertyId: string) {
   return propertyId.startsWith('properties/') ? propertyId : `properties/${propertyId}`;
 }
 
-function eventFilter(names: string[]): analyticsdata_v1beta.Schema$FilterExpression {
-  return { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
+/** Medium, mit dem Google Ads Besuche kennzeichnet (automatisch „cpc“, von Hand oft „ppc“). */
+const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
+
+function eventFilter(names: string[], excludeGoogleAds = false): analyticsdata_v1beta.Schema$FilterExpression {
+  const events: analyticsdata_v1beta.Schema$FilterExpression = { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
+  if (!excludeGoogleAds) return events;
+  return {
+    andGroup: {
+      expressions: [
+        events,
+        {
+          notExpression: {
+            andGroup: {
+              expressions: [
+                { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
+                { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
+              ],
+            },
+          },
+        },
+      ],
+    },
+  };
 }
 
 const PERIOD_NAMES: ConversionPeriod[] = ['current', 'previous', 'previousYear'];
@@ -53,12 +77,14 @@ export async function getConversionGoalsData(
   propertyId: string,
   setup: ConversionSetup,
   windows: ConversionGoalsWindows,
+  options: { excludeGoogleAds?: boolean } = {},
 ): Promise<ConversionGoalsData | null> {
   if (!hasConversionGoals(setup)) return null;
   const analytics = client();
   const property = propertyName(propertyId);
   const counted = countedEvents(setup).map((event) => event.name);
   const goalNames = setup.events.filter((event) => event.group === 'goal').map((event) => event.name);
+  const excludeGoogleAds = options.excludeGoogleAds === true;
   const ranges = (periods: ConversionPeriod[]) => periods.map((name) => ({ ...windows[name], name }));
 
   // 1) Summen je Ereignis für alle drei Zeiträume in einer Abfrage.
@@ -68,7 +94,7 @@ export async function getConversionGoalsData(
       dateRanges: ranges(['current', 'previous', 'previousYear']),
       dimensions: [{ name: 'eventName' }],
       metrics: [{ name: 'eventCount' }],
-      dimensionFilter: eventFilter(counted),
+      dimensionFilter: eventFilter(counted, excludeGoogleAds),
       limit: '1000',
     },
   });
@@ -86,7 +112,7 @@ export async function getConversionGoalsData(
       dateRanges: ranges(['current', 'previous']),
       dimensions: [{ name: 'date' }, { name: 'eventName' }],
       metrics: [{ name: 'eventCount' }],
-      dimensionFilter: eventFilter(goalNames),
+      dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
       limit: '10000',
     },
   });
@@ -109,7 +135,7 @@ export async function getConversionGoalsData(
         dateRanges: [windows.current],
         dimensions: [{ name: 'sessionDefaultChannelGroup' }],
         metrics: [{ name: 'eventCount' }],
-        dimensionFilter: eventFilter(goalNames),
+        dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
         limit: '20',
       },
     });
@@ -130,6 +156,7 @@ export async function getConversionGoalsData(
         requestBody: {
           dateRanges: ranges(['current', 'previous', 'previousYear']),
           metrics: [{ name: 'purchaseRevenue' }],
+          dimensionFilter: eventFilter(['purchase'], excludeGoogleAds),
         },
       });
       revenue = { current: 0, previous: 0, previousYear: 0, currency: revenueResponse.data.metadata?.currencyCode || 'EUR' };
@@ -142,7 +169,30 @@ export async function getConversionGoalsData(
     }
   }
 
-  return buildConversionGoals(setup, { totals, daily, channels, withPreviousYear: true, revenue });
+  // 5) Einstiegsseiten der Besuche mit Abschluss, je Ereignis; die Suchbegriffe dazu kommen aus der Search Console.
+  let pages: ConversionPageRow[] = [];
+  try {
+    const pageResponse = await ga4RunReport(analytics, {
+      property,
+      requestBody: {
+        dateRanges: [windows.current],
+        dimensions: [{ name: 'landingPage' }, { name: 'eventName' }],
+        metrics: [{ name: 'eventCount' }],
+        dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
+        orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
+        limit: '500',
+      },
+    });
+    pages = (pageResponse.data.rows ?? []).map((row) => ({
+      path: row.dimensionValues?.[0]?.value ?? '',
+      eventName: row.dimensionValues?.[1]?.value ?? '',
+      count: parseGa4Metric(row.metricValues?.[0]?.value),
+    }));
+  } catch (error) {
+    console.warn('[Abschlüsse] Einstiegsseiten nicht verfügbar (ignoriert):', error instanceof Error ? error.message : error);
+  }
+
+  return buildConversionGoals(setup, { totals, daily, channels, withPreviousYear: true, revenue, pages, excludesGoogleAds: excludeGoogleAds });
 }
 
 export interface Ga4EventCount {

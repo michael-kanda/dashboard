@@ -181,8 +181,14 @@ async function main() {
     await mkdir(OUT_DIR, { recursive: true });
     for (const theme of ['light', 'dark']) {
       await openDemo(send, theme);
-      // Vorschaubild für die Landingpage: oberer Teil der Demo mit Seitenleiste
+      // Vorschaubild für die Landingpage: oberer Teil der Demo mit Seitenleiste. Für das Bild steht
+      // „Abschlüsse & Anfragen“ direkt unter dem Kopf, danach wandert der Bereich wieder an seinen Platz.
       {
+        await evaluate(
+          send,
+          `(() => { const a = document.getElementById('section-abschluesse'), k = document.getElementById('section-kpis');
+            if (!a || !k) return false; window.__dpAbschluesseNext = a.nextSibling; k.parentNode.insertBefore(a, k); return true; })()`,
+        );
         await sleep(3000);
         const { data } = await send('Page.captureScreenshot', {
           format: 'webp',
@@ -210,6 +216,12 @@ async function main() {
         const xsFile = path.join(OUT_DIR, `vorschau-xs-${theme}.webp`);
         await writeFile(xsFile, Buffer.from(xs.data, 'base64'));
         console.log(`${path.relative(ROOT, xsFile)}  (768 px)`);
+        await evaluate(
+          send,
+          `(() => { const a = document.getElementById('section-abschluesse'), next = window.__dpAbschluesseNext;
+            if (a && next) next.parentNode.insertBefore(a, next); return true; })()`,
+        );
+        await sleep(1000);
       }
       // Laptop im Hero: die Demo von oben bis zum Ende von „KI-Traffic“ als ein langes Bild.
       // Klein für den Laptop-Bildschirm, groß für die Lightbox.

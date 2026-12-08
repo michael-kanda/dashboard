@@ -231,6 +231,8 @@ export default function ProjectPrintReport({
               data={model.conversionGoals}
               comparisonMode={comparison?.mode}
               previousYearAvailable={model.conversionGoalsPreviousYear}
+              searchTermsByPath={data.landingPageQueries}
+              googleAdsVisible={model.render.googleAds}
             />
           </Section>
         )}

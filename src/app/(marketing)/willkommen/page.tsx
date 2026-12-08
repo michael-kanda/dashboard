@@ -161,7 +161,7 @@ const FAQ = [
       },
       {
         q: 'Bekomme ich die Zahlen auch per E-Mail?',
-        a: 'Auf Wunsch ja: Am 1. jedes Monats kommt der Monatsbericht mit den wichtigsten Kennzahlen der letzten 30 Tage, der Veränderung zum Zeitraum davor und einer kurzen Einordnung von DataMax. Den vollständigen Bericht öffnen Sie nach der Anmeldung, abmelden können Sie sich mit einem Klick.',
+        a: 'Auf Wunsch ja: Am 1. jedes Monats kommt der Monatsbericht mit den wichtigsten Kennzahlen der letzten 30 Tage, der Veränderung zum Zeitraum davor und einer kurzen Einordnung von DataMax, auf Wunsch auch an weitere Adressen wie die Geschäftsführung. Den vollständigen Bericht öffnen Sie nach der Anmeldung, abmelden können Sie sich mit einem Klick.',
       },
       {
         q: 'Kann ich Ziele festlegen?',

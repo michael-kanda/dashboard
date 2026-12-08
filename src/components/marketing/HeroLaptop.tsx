@@ -91,7 +91,7 @@ export default function HeroLaptop({ demoHref }: { demoHref: string }) {
               <ThemedImage
                 name="laptop-sm"
                 width={1280}
-                height={3534}
+                height={4220}
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover object-top transition-[object-position] duration-[1200ms] ease-[cubic-bezier(0.3,0.7,0.2,1)] motion-safe:group-hover:object-bottom motion-safe:group-hover:duration-[9000ms] motion-safe:group-hover:ease-in-out motion-safe:group-focus-visible:object-bottom motion-safe:group-focus-visible:duration-[9000ms]"
               />

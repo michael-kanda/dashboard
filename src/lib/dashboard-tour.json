@@ -20,6 +20,16 @@
     "honest": "Ziele legen wir gemeinsam mit Ihnen fest. Ob ein Ziel erreicht wird, hängt auch von Saison und Wettbewerb ab, nicht nur von Maßnahmen auf der Website."
   },
   {
+    "id": "abschluesse",
+    "sectionIds": [
+      "section-abschluesse"
+    ],
+    "label": "Abschlüsse & Anfragen",
+    "title": "Abschlüsse & Anfragen",
+    "text": "Wie viele Anfragen, Terminbuchungen oder Käufe über die Website kamen, nach Art getrennt und mit dem Zeitraum davor verglichen. Dazu Verlauf, Herkunft und die Seiten, über die Anfragen meist kommen. Klicks auf Telefon oder E-Mail stehen getrennt darunter.",
+    "honest": "Was als Abschluss zählt, legen wir für Ihr Projekt fest. Klicks auf Telefon oder E-Mail zeigen die Absicht, nicht ob der Anruf wirklich erfolgt ist."
+  },
+  {
     "id": "verlauf",
     "sectionIds": [
       "section-verlauf"

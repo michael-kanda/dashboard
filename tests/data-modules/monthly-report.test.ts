@@ -7,7 +7,9 @@ import {
   metricsForPrompt,
   reportPeriod,
   reportWindowLabel,
+  sentNowLabel,
 } from '../../src/lib/monthly-report/content.ts';
+import { allRecipients, parseRecipientList, storedRecipients } from '../../src/lib/monthly-report/recipients.ts';
 import { hashRecipient, optOutUrl, verifyOptOut } from '../../src/lib/monthly-report/token.ts';
 import type { ProjectDashboardData } from '../../src/lib/dashboard-shared.ts';
 
@@ -100,4 +102,27 @@ test('Abmeldelink: ohne E-Mail im Link, Signatur gebunden an Projekt und Empfän
   assert.equal(verifyOptOut(projectId, hashRecipient('andere@example.at', 'geheim'), s, 'geheim'), false);
   assert.equal(verifyOptOut(projectId, r, s, 'anderes-geheimnis'), false);
   assert.equal(verifyOptOut(projectId, 'kein-hash', s, 'geheim'), false);
+});
+
+test('Weitere Empfänger: trennt nach Zeile, Komma oder Strichpunkt, meldet ungültige', () => {
+  assert.deepEqual(parseRecipientList('Chefin@Firma.at\nmarketing@firma.at; chefin@firma.at, kein-at-zeichen'), {
+    valid: ['chefin@firma.at', 'marketing@firma.at'],
+    invalid: ['kein-at-zeichen'],
+  });
+  assert.deepEqual(parseRecipientList(''), { valid: [], invalid: [] });
+  assert.deepEqual(storedRecipients(['a@b.at', 'falsch', 42]), ['a@b.at']);
+  assert.deepEqual(storedRecipients(null), []);
+});
+
+test('Empfänger: Login-Adresse, Betreuer und weitere ohne Doppelte', () => {
+  assert.deepEqual(
+    allRecipients('kunde@firma.at', 'betreuer@agentur.at, Kunde@firma.at', ['chefin@firma.at', 'betreuer@agentur.at']),
+    ['kunde@firma.at', 'betreuer@agentur.at', 'chefin@firma.at'],
+  );
+});
+
+test('Sofortversand: Datum statt Monat im Betreff', () => {
+  assert.equal(sentNowLabel(new Date('2026-12-08T10:00:00Z')), 'vom 8. Dezember 2026');
+  // Kurz vor Mitternacht UTC ist in Wien schon der nächste Tag
+  assert.equal(sentNowLabel(new Date('2026-12-08T23:30:00Z')), 'vom 9. Dezember 2026');
 });

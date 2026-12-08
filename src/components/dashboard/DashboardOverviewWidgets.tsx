@@ -102,6 +102,8 @@ export default function DashboardOverviewWidgets({
             reportingPeriod={model.reportingPeriod}
             comparisonMode={model.comparison?.mode}
             previousYearAvailable={model.conversionGoalsPreviousYear}
+            searchTermsByPath={data.landingPageQueries}
+            googleAdsVisible={model.render.googleAds}
           />
         </div>
       )}

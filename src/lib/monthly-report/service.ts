@@ -1,7 +1,9 @@
 // src/lib/monthly-report/service.ts
 // Versand des Monatsberichts: Kennzahlen aus dem 30-Tage-Snapshot, kurze Erklärung von DataMax,
 // je Empfänger eine eigene E-Mail (eigener Abmeldelink). Der Cron läuft am 1. stündlich; jeder
-// Monat wird pro Projekt nur einmal versendet (monthly_report_runs).
+// Monat wird pro Projekt nur einmal versendet (monthly_report_runs). Empfänger sind Login-Adresse,
+// Betreuer und die im Admin-Bereich eingetragenen weiteren Adressen. „Jetzt senden“ verschickt
+// denselben Bericht sofort, ohne den Monatsversand zu ersetzen.
 import { generateText } from 'ai';
 import { sql } from '@vercel/postgres';
 import { google, getAiModels } from '@/lib/ai-config';
@@ -18,9 +20,11 @@ import {
   metricsForPrompt,
   reportPeriod,
   reportWindowLabel,
+  sentNowLabel,
   type ReportGoal,
 } from './content';
 import { hashRecipient, normalizeEmail, optOutUrl } from './token';
+import { allRecipients, storedRecipients } from './recipients';
 
 const SUMMARY_TIMEOUT_MS = 20_000;
 const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
@@ -73,14 +77,26 @@ interface PreparedReport {
   projectEmail: string;
 }
 
+/** Weitere Empfänger aus dem Admin-Bereich; fehlt die Spalte (Migration 027), gibt es keine. */
+async function extraRecipients(projectId: string): Promise<string[]> {
+  try {
+    const { rows } = await sql<{ recipients: unknown }>`
+      SELECT monthly_report_recipients AS recipients FROM users WHERE id = ${projectId}::uuid
+    `;
+    return storedRecipients(rows[0]?.recipients);
+  } catch (error) {
+    console.warn('[Monatsbericht] Weitere Empfänger nicht lesbar (ignoriert):', error instanceof Error ? error.message : error);
+    return [];
+  }
+}
+
 async function prepare(projectId: string): Promise<PreparedReport | null> {
   const loaded = await loadProjectPageData(projectId, '30d');
   if (!loaded?.dashboardData) return null;
   const { projectUser } = loaded;
-  const admins = String((projectUser as { assigned_admins?: string | null }).assigned_admins ?? '')
-    .split(',').map((email) => email.trim()).filter(Boolean);
   const projectEmail = normalizeEmail(projectUser.email);
-  const recipients = Array.from(new Set([projectEmail, ...admins.map(normalizeEmail)]));
+  const assignedAdmins = (projectUser as { assigned_admins?: string | null }).assigned_admins;
+  const recipients = allRecipients(projectEmail, assignedAdmins, await extraRecipients(projectId));
   return { domain: projectUser.domain || projectEmail, data: loaded.dashboardData, recipients, projectEmail };
 }
 
@@ -121,6 +137,40 @@ export async function sendTestReport(projectId: string, toEmail: string, now = n
   if (!report) return { ok: false as const, message: 'Für dieses Projekt liegt noch kein 30-Tage-Snapshot vor.' };
   const { sent, errors } = await composeAndSend(projectId, report, [normalizeEmail(toEmail)], reportPeriod(now).label, true);
   return sent > 0 ? { ok: true as const } : { ok: false as const, message: errors[0] ?? 'Versand fehlgeschlagen' };
+}
+
+/**
+ * „Jetzt senden“ aus dem Admin-Bereich: derselbe Bericht wie am 1., sofort an alle Empfänger,
+ * die sich nicht abgemeldet haben. Zählt nicht als Monatsversand.
+ */
+export async function sendReportNow(projectId: string, now = new Date()) {
+  const report = await prepare(projectId);
+  if (!report) return { ok: false as const, message: 'Für dieses Projekt liegt noch kein 30-Tage-Snapshot vor.' };
+  const blocked = await optedOut(projectId);
+  const recipients = report.recipients.filter((email) => !blocked.has(hashRecipient(email)));
+  if (recipients.length === 0) return { ok: false as const, message: 'Alle Empfänger haben sich abgemeldet.' };
+  const { sent, errors } = await composeAndSend(projectId, report, recipients, sentNowLabel(now));
+  if (sent === 0) return { ok: false as const, message: errors[0] ?? 'Versand fehlgeschlagen' };
+  return { ok: true as const, sent, failed: errors.length };
+}
+
+/** Empfänger für die Anzeige im Admin-Bereich, mit Kennzeichnung, wer sich abgemeldet hat. */
+export async function recipientOverview(projectId: string) {
+  const { rows } = await sql<{ email: string; assigned_admins: string | null }>`
+    SELECT u.email, (
+      SELECT string_agg(a.email, ', ') FROM project_assignments pa JOIN users a ON pa.user_id = a.id WHERE pa.project_id = u.id
+    ) AS assigned_admins
+    FROM users u WHERE u.id = ${projectId}::uuid
+  `;
+  if (rows.length === 0) return null;
+  const extra = await extraRecipients(projectId);
+  const blocked = await optedOut(projectId);
+  const all = allRecipients(normalizeEmail(rows[0].email), rows[0].assigned_admins, extra);
+  return {
+    fixed: all.filter((email) => !extra.includes(email)),
+    extra,
+    optedOut: all.filter((email) => blocked.has(hashRecipient(email))),
+  };
 }
 
 /**

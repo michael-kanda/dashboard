@@ -62,6 +62,11 @@ function formatDate(iso: string | undefined): string | null {
   return y && m && d ? `${d}.${m}.${y}` : null;
 }
 
+/** Datum für Betreff und Überschrift beim Sofortversand: „vom 8. Dezember 2026“. */
+export function sentNowLabel(now: Date): string {
+  return `vom ${new Intl.DateTimeFormat('de-AT', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Vienna' }).format(now)}`;
+}
+
 export function reportWindowLabel(data: ProjectDashboardData): string {
   const from = formatDate(data.reportingPeriod?.from);
   const to = formatDate(data.reportingPeriod?.to);

@@ -254,8 +254,10 @@ export default function DatenschutzPage() {
             <li>
               <strong>Monatsbericht per E-Mail:</strong> Ist er für ein Projekt
               eingeschaltet, senden wir am 1. jedes Monats die wichtigsten
-              Kennzahlen der letzten 30 Tage an die Login-Adresse des Projekts
-              und als Kopie an die zugewiesenen Betreuer. Eine kurze
+              Kennzahlen der letzten 30 Tage an die Login-Adresse des Projekts,
+              als Kopie an die zugewiesenen Betreuer und an weitere Adressen,
+              die Sie uns dafür nennen. Auf Wunsch senden wir denselben Bericht
+              auch zwischendurch sofort. Eine kurze
               Einordnung schreibt DataMax; dafür gehen nur die
               zusammengefassten Kennzahlen, vereinbarte Ziele und die Domain an
               Google Gemini.
@@ -383,8 +385,8 @@ export default function DatenschutzPage() {
             Landingpage-Protokollen durch „Gelöschtes Konto“. Die Hashwerte fehlgeschlagener Anmeldeversuche löschen wir
             nach einem Tag, ebenso die Hashwerte aus Anfragen zum Zurücksetzen
             des Passworts und abgelaufene Links. Versanddatum und -status der
-            Monatsberichte sowie Abmeldungen (als Hashwert) speichern wir, solange
-            das Projekt besteht. Den DataMax-Chatverlauf löschen
+            Monatsberichte, die weiteren Empfänger-Adressen sowie Abmeldungen (als Hashwert) speichern wir, solange
+            das Projekt besteht oder bis Sie eine Adresse entfernen lassen. Den DataMax-Chatverlauf löschen
             wir nach 90 Tagen, mit „Chat leeren“ sofort. Fehlerberichte bei Sentry werden nach Ablauf der dort
             geltenden Aufbewahrungsfrist automatisch gelöscht. Auf Wunsch löschen
             wir Ihr Konto und alle zugehörigen Daten.

@@ -7,7 +7,16 @@
 import { InfoCircle, Telephone } from 'react-bootstrap-icons';
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
 import { formatReportingPeriod } from '@/lib/reporting-period';
-import { conversionChange, weeklyTotals, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import {
+  contactItemLabel,
+  contactKindsLabel,
+  conversionChange,
+  entrySearchTerms,
+  weeklyTotals,
+  type ConversionGoalItem,
+  type ConversionGoalsData,
+  type ConversionPeriodCounts,
+} from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 
 interface ConversionGoalsWidgetProps {
@@ -16,6 +25,26 @@ interface ConversionGoalsWidgetProps {
   comparisonMode?: ComparisonMode;
   /** Vorjahreswerte der Website liegen vor (GA4 reicht so weit zurück) */
   previousYearAvailable?: boolean;
+  /** Suchbegriffe je Seite aus der Search Console, für die Zeile unter jeder Art */
+  searchTermsByPath?: Record<string, { query: string; clicks: number; impressions: number }[]>;
+  /** Bereich Google Ads Performance ist im Dashboard sichtbar */
+  googleAdsVisible?: boolean;
+}
+
+export const ENTRY_PAGES_HINT =
+  'Die Seiten zeigen, wo der Besuch mit der Anfrage begann. Die Suchbegriffe stammen aus der Search Console und gehören zur Seite, nicht zur einzelnen Anfrage: Google gibt die Suchbegriffe einzelner Besucher nicht weiter.';
+
+/** „ohne Anfragen über Google-Anzeigen“, mit Verweis, wenn der Bereich sichtbar ist */
+export function googleAdsExclusionNote(googleAdsVisible: boolean) {
+  return googleAdsVisible ? 'ohne Anfragen über Google-Anzeigen, siehe Google Ads Performance' : 'ohne Anfragen über Google-Anzeigen';
+}
+
+/** „Telefon oder E-Mail“ und die Aufteilung dahinter („Telefon 61 · E-Mail 12“) */
+export function contactLine(items: ConversionGoalItem[], format: (value: number) => string) {
+  return {
+    kinds: contactKindsLabel(items),
+    breakdown: items.length > 1 ? items.filter((item) => item.current > 0).map((item) => `${contactItemLabel(item.label)} ${format(item.current)}`).join(' · ') : '',
+  };
 }
 
 export const CONTACT_SIGNAL_HINT =
@@ -41,7 +70,9 @@ const CHANNEL_LABELS: Record<string, string> = {
   Unassigned: 'Nicht zuordenbar',
 };
 /** Deutscher Name eines GA4-Channels für Laien; Unbekanntes bleibt wie geliefert. */
-export function conversionChannelLabel(name: string) {
+export function conversionChannelLabel(name: string, excludesGoogleAds = false) {
+  // Ohne Google-Anzeigen bleiben bei „Paid Search“ nur andere Such-Anzeigen übrig, etwa Microsoft Ads.
+  if (excludesGoogleAds && (name === 'Paid Search' || name === 'Cross-network')) return 'Andere Such-Anzeigen';
   return CHANNEL_LABELS[name] ?? name;
 }
 
@@ -97,13 +128,47 @@ function WeeklyTrend({ current, previous, days, previousLabel }: { current: numb
   );
 }
 
+/** Dezente Zeile unter einer Art: über welche Seiten die Abschlüsse kamen und wonach dort gesucht wurde. */
+function EntryPages({ pages, searchTermsByPath }: { pages?: ConversionGoalItem['pages']; searchTermsByPath?: ConversionGoalsWidgetProps['searchTermsByPath'] }) {
+  if (!pages?.length) return null;
+  const terms = entrySearchTerms(pages, searchTermsByPath);
+  return (
+    <p className="mt-1.5 text-12 leading-[1.5] text-muted">
+      Meist über{' '}
+      {pages.map((page, index) => (
+        <span key={page.path}>
+          {index > 0 && ' · '}
+          <span className="text-body">{page.path === '/' ? 'Startseite' : page.path}</span> ({formatNumber(page.count)})
+        </span>
+      ))}
+      {terms.length > 0 && (
+        <>
+          <br />
+          dort gesucht u. a. nach {terms.map((term) => `„${term}“`).join(', ')}
+        </>
+      )}
+      <span className="ml-1 inline-flex cursor-help align-[-1px]" title={ENTRY_PAGES_HINT}>
+        <InfoCircle size={11} aria-hidden="true" />
+        <span className="sr-only">{ENTRY_PAGES_HINT}</span>
+      </span>
+    </p>
+  );
+}
+
 function periodDays(period?: { from: string; to: string }) {
   if (!period) return 28;
   const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86_400_000) + 1;
   return Number.isFinite(days) && days > 0 ? days : 28;
 }
 
-export default function ConversionGoalsWidget({ data, reportingPeriod, comparisonMode = 'vorperiode', previousYearAvailable = false }: ConversionGoalsWidgetProps) {
+export default function ConversionGoalsWidget({
+  data,
+  reportingPeriod,
+  comparisonMode = 'vorperiode',
+  previousYearAvailable = false,
+  searchTermsByPath,
+  googleAdsVisible = false,
+}: ConversionGoalsWidgetProps) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
   const total = data.total.current;
@@ -121,6 +186,7 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
   const revenue = data.revenue;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
+  const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
 
   return (
     <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label="Abschlüsse und Anfragen">
@@ -146,6 +212,7 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
             {revenue ? 'Käufe und Anfragen über die Website' : 'Anfragen und Buchungen über die Website'}
             {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
           </p>
+          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible)}</p>}
 
           <ul className="mt-5 space-y-3">
             {data.goals.map((goal) => (
@@ -160,6 +227,7 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
                   <div className="h-full rounded-full bg-[var(--dp-chart-1)]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
                 </div>
+                <EntryPages pages={goal.pages} searchTermsByPath={searchTermsByPath} />
               </li>
             ))}
           </ul>
@@ -193,7 +261,7 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
             <div className={weeksCurrent.length > 1 ? 'mt-5' : ''}>
               <p className="mb-1.5 text-12 text-muted">Woher die Abschlüsse kamen</p>
               <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img"
-                aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name)} ${formatNumber(channel.value)}`).join(', ')}>
+                aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name, data.excludesGoogleAds)} ${formatNumber(channel.value)}`).join(', ')}>
                 {shownChannels.map((channel, index) => (
                   <span key={channel.name} style={{ flex: channel.value, backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
                 ))}
@@ -202,7 +270,7 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
                 {shownChannels.map((channel, index) => (
                   <li key={channel.name} className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
-                    {conversionChannelLabel(channel.name)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
+                    {conversionChannelLabel(channel.name, data.excludesGoogleAds)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
                   </li>
                 ))}
               </ul>
@@ -216,10 +284,10 @@ export default function ConversionGoalsWidget({ data, reportingPeriod, compariso
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Telephone size={13} aria-hidden="true" />
             <span>
-              Dazu {formatNumber(data.contacts.current)} {data.contacts.current === 1 ? 'Klick' : 'Klicks'} auf{' '}
-              {data.contacts.items.map((item) => item.label.replace(/^Klicks? auf /, '')).join(' oder ')}
+              Dazu {formatNumber(data.contacts.current)} {data.contacts.current === 1 ? 'Klick' : 'Klicks'} auf {contact?.kinds}
             </span>
             {compareTo(data.contacts) !== null && <span className="text-12">({formatChange(compareTo(data.contacts)!)})</span>}
+            {contact?.breakdown && <span className="text-12 text-muted">· {contact.breakdown}</span>}
             <span className="inline-flex cursor-help" title={CONTACT_SIGNAL_HINT}>
               <InfoCircle size={12} aria-hidden="true" />
               <span className="sr-only">{CONTACT_SIGNAL_HINT}</span>
