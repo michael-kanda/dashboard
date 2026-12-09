@@ -4,6 +4,7 @@ import { type User } from '@/lib/schemas';
 import { getSearchConsoleData, getGoogleGenAiPerformanceData, getAnalyticsData, getPaidSearchData, getTopQueries, getAiTrafficData, getGa4DimensionReport, getLandingPageMetricsForPaths, getTopConvertingPages, getGscPageCtr, getQueriesByLandingPageObject, getGoogleAdsReport, getGoogleAdsFromSheet, getGoogleAdsGa4Supplement, getPromptLikeQueries, DEFAULT_PROMPT_TRACKING_MIN_WORDS, type GoogleAdsData } from '@/lib/google-api';
 import type { AiTrafficData } from '@/types/ai-traffic';
 import { normalizeManualGoogleGenAiData } from '@/lib/google-genai-manual';
+import { emptyGoogleGenAiPerformance, isGenAiRangeFullyCovered } from '@/lib/google/gsc-genai';
 import { ProjectDashboardData, TOP_QUERIES_DATA_VERSION, ChartEntry, ApiErrorStatus, ConvertingPageData, LandingPageQueries, PromptTrackingResult, PromptTrackingPrevious } from '@/lib/dashboard-shared';
 import type { GoogleGenAiPerformanceData } from '@/lib/dashboard-shared';
 import type { TopQueryData, ChartPoint } from '@/types/dashboard';
@@ -153,16 +154,41 @@ async function loadGoogleData(
       landingPageQueries = await getQueriesByLandingPageObject(user.gsc_site_url, startDateStr, endDateStr, 20);
 
       try {
-        const [genAiCurrent, genAiPrevious] = await Promise.all([
+        // Vergleich nur, wenn Google für den ganzen Vorzeitraum GenAI-Daten hat (ab 18.05.2026).
+        const [genAiFetched, genAiPrevious] = await Promise.all([
           getGoogleGenAiPerformanceData(user.gsc_site_url, startDateStr, endDateStr),
-          getGoogleGenAiPerformanceData(user.gsc_site_url, prevStartStr, prevEndStr),
+          isGenAiRangeFullyCovered(prevStartStr)
+            ? getGoogleGenAiPerformanceData(user.gsc_site_url, prevStartStr, prevEndStr)
+            : Promise.resolve(null),
         ]);
+        let genAiCurrent = genAiFetched;
+        // Schutz: Liefert die API mit scope dieselbe Summe wie ohne, wurde scope ignoriert.
+        // Dann lieber nichts zeigen als die Gesamtzahlen als KI-Zahlen auszugeben.
+        const gscImpressionsTotal = gscRaw.impressions?.total || 0;
+        if (
+          genAiCurrent.status === 'available'
+          && !genAiCurrent.availableFrom
+          && gscImpressionsTotal > 0
+          && genAiCurrent.totalImpressions === gscImpressionsTotal
+        ) {
+          console.error('[Google GenAI] scope=generativeAi liefert die Gesamtsumme, Daten verworfen.');
+          apiErrors.genAi = 'GenAI-Abfrage lieferte Gesamtzahlen (scope ignoriert)';
+          genAiCurrent = emptyGoogleGenAiPerformance(
+            'api_unsupported',
+            'Google hat die Zahlen zu KI-Antworten für diese Website gerade nicht getrennt geliefert. Beim nächsten Abgleich versuchen wir es erneut.',
+          );
+        }
+        const canCompare = genAiCurrent.status !== 'api_unsupported'
+          && genAiPrevious !== null
+          && genAiPrevious.status !== 'api_unsupported';
         googleGenAi = {
           ...genAiCurrent,
-          impressionsChange: calculateChange(
-            genAiCurrent.totalImpressions,
-            genAiPrevious.totalImpressions
-          ),
+          impressionsChange: canCompare
+            ? calculateChange(genAiCurrent.totalImpressions, genAiPrevious.totalImpressions)
+            : undefined,
+          clicksChange: canCompare
+            ? calculateChange(genAiCurrent.totalClicks ?? 0, genAiPrevious.totalClicks ?? 0)
+            : undefined,
         };
       } catch (e: unknown) {
         console.warn('[Google GenAI] Fehler (ignoriert):', e);
@@ -170,7 +196,9 @@ async function loadGoogleData(
       }
 
       const manualGenAi = normalizeManualGoogleGenAiData(user.google_genai_manual_data);
-      if (manualGenAi && (!googleGenAi || googleGenAi.status !== 'available' || googleGenAi.totalImpressions <= 0)) {
+      // Manueller Export nur noch als Notlösung, wenn die API selbst fehlschlägt.
+      // Liefert sie keine Zeilen, hatte die Website schlicht keine KI-Einblendungen.
+      if (manualGenAi && (!googleGenAi || googleGenAi.status === 'api_unsupported')) {
         googleGenAi = manualGenAi;
         logger.info('[Google GenAI] Nutze manuellen GSC-Export-Fallback.');
       }

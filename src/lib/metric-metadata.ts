@@ -43,12 +43,14 @@ const GA4_COVERAGE = 'GA4 ist consent-abhängig; Consent Mode kann modellierte W
 const VERCEL_COVERAGE = 'Vercel Web Analytics zählt cookielos; Besucher werden pro Tag anonym erkannt, Sitzungen gibt es nicht.';
 const ADS_COVERAGE = 'Abdeckung entspricht den im Projekt konfigurierten Google-Ads-Daten.';
 const LOCAL_COVERAGE = 'GA4 wird über Standort-Landingpages oder Stadt zugeordnet; GSC über Landingpages und Keyword-Aliase.';
+const GENAI_COVERAGE = 'Google liefert diese Zahlen erst ab 18.05.2026, ohne Position und ohne Suchanfragen.';
 const INDEXING_COVERAGE = 'URL-Inspection wird innerhalb des API-Budgets schrittweise fortgesetzt.';
 
 export const METRIC_CATALOG: Record<string, MetricDefinition> = {
   'gsc.clicks': { key: 'gsc.clicks', source: 'gsc', unit: 'count', calculationMethod: 'Summe der GSC-Klicks im Zeitraum', calculationVersion: 1, defaultCoverage: 'partial', coverageNote: GSC_COVERAGE },
   'gsc.impressions': { key: 'gsc.impressions', source: 'gsc', unit: 'count', calculationMethod: 'Summe der GSC-Impressionen im Zeitraum', calculationVersion: 1, defaultCoverage: 'partial', coverageNote: GSC_COVERAGE },
-  'gsc.genAiImpressions': { key: 'gsc.genAiImpressions', source: 'gsc', unit: 'count', calculationMethod: 'GSC-Impressionen der generativen Suchdarstellung', calculationVersion: 1, defaultCoverage: 'partial', coverageNote: 'Nur für Properties und Zeiträume verfügbar, die Google im GenAI-Report ausliefert.' },
+  'gsc.genAiImpressions': { key: 'gsc.genAiImpressions', source: 'gsc', unit: 'count', calculationMethod: 'GSC-Impressionen in AI Overviews und AI Mode (Search Analytics API, scope generativeAi)', calculationVersion: 2, defaultCoverage: 'partial', coverageNote: GENAI_COVERAGE },
+  'gsc.genAiClicks': { key: 'gsc.genAiClicks', source: 'gsc', unit: 'count', calculationMethod: 'GSC-Klicks aus AI Overviews und AI Mode (Search Analytics API, scope generativeAi)', calculationVersion: 1, defaultCoverage: 'partial', coverageNote: GENAI_COVERAGE },
   'ga4.sessions': { key: 'ga4.sessions', source: 'ga4', unit: 'count', calculationMethod: 'GA4 Sessions', calculationVersion: 1, defaultCoverage: 'modeled', coverageNote: GA4_COVERAGE },
   'ga4.totalUsers': { key: 'ga4.totalUsers', source: 'ga4', unit: 'count', calculationMethod: 'GA4 Total Users', calculationVersion: 1, defaultCoverage: 'modeled', coverageNote: GA4_COVERAGE },
   'ga4.newUsers': { key: 'ga4.newUsers', source: 'ga4', unit: 'count', calculationMethod: 'GA4 New Users', calculationVersion: 1, defaultCoverage: 'modeled', coverageNote: GA4_COVERAGE },
@@ -127,6 +129,7 @@ export function extractDashboardMetricValues(data: ProjectDashboardData) {
   addKpi('gsc.clicks', data.kpis?.clicks?.value);
   addKpi('gsc.impressions', data.kpis?.impressions?.value);
   addKpi('gsc.genAiImpressions', data.kpis?.genAiImpressions?.value);
+  if (data.googleGenAi?.source === 'gsc-api-scope') addKpi('gsc.genAiClicks', data.googleGenAi.totalClicks);
   if (data.analyticsSource === 'vercel') {
     // Eigene Schlüssel: Vercel-Werte dürfen sich nie mit der GA4-Historie mischen.
     addKpi('vercel.visitors', data.kpis?.totalUsers?.value);
@@ -168,7 +171,7 @@ function resolveCoverageOverride(
   data: ProjectDashboardData,
   metricKey: string,
 ): Partial<MetricMetadata['coverage']> | undefined {
-  const sourceError = metricKey === 'gsc.genAiImpressions'
+  const sourceError = metricKey === 'gsc.genAiImpressions' || metricKey === 'gsc.genAiClicks'
     ? data.apiErrors?.genAi
     : metricKey.startsWith('gsc.')
       ? data.apiErrors?.gsc

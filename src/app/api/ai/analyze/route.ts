@@ -275,13 +275,13 @@ export async function POST(req: NextRequest) {
     }
 
     const genAiTopPages = genAi?.topPages?.length
-      ? genAi.topPages.slice(0, 5).map((page) => `- ${page.key}: ${fmt(page.impressions)} GenAI-Impressions`).join('\n')
+      ? genAi.topPages.slice(0, 5).map((page) => `- ${page.key}: ${fmt(page.impressions)} GenAI-Impressions${typeof page.clicks === 'number' ? `, ${fmt(page.clicks)} Klicks` : ''}`).join('\n')
       : 'Keine Top-Seiten verfügbar';
 
     const genAiStatusLabel = genAi?.status === 'available'
       ? 'verfügbar'
       : genAi?.status === 'api_unsupported'
-        ? 'Report/Rollout noch nicht per API sichtbar'
+        ? 'Abruf bei Google gerade fehlgeschlagen'
         : 'nicht verfügbar oder zu wenig Daten';
 
     let localSeoSection = '';
@@ -402,9 +402,9 @@ export async function POST(req: NextRequest) {
       ===== GOOGLE GENAI SICHTBARKEIT (Search Console) =====
       Status: ${genAiStatusLabel}
       Offizielle GenAI-Impressions: ${fmt(genAi?.totalImpressions || 0)} (${change(genAi?.impressionsChange)}%)
-      Quelle/Report: AI Overviews / AI Mode, sofern Search Console Property freigeschaltet ist
+      GenAI-Klicks: ${typeof genAi?.totalClicks === 'number' ? `${fmt(genAi.totalClicks)} (${change(genAi.clicksChange)}%), Klickrate ${((genAi.ctr ?? 0) * 100).toFixed(1)}%` : 'nicht verfügbar'}
+      Quelle: Search Console API (scope generativeAi), AI Overviews und AI Mode, Daten ab 18.05.2026, ohne Position und ohne Suchanfragen
       Trend: ${genAiTrendInfo}
-      Erkannte Search-Appearances: ${genAi?.detectedAppearances?.join(', ') || 'keine'}
       Top-Seiten in Google GenAI:
       ${genAiTopPages}
 

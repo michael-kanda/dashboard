@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  GOOGLE_GENAI_DATA_START,
+  buildGoogleGenAiPerformance,
+  clampGenAiDateRange,
+  isGenAiRangeFullyCovered,
+  toGenAiBreakdown,
+} from '../../src/lib/google/gsc-genai.ts';
+
+test('GenAI date range is cut to the first day Google has data for', () => {
+  assert.equal(clampGenAiDateRange('2026-04-01', '2026-05-17'), null);
+  assert.deepEqual(clampGenAiDateRange('2026-05-01', '2026-05-31'), {
+    startDate: GOOGLE_GENAI_DATA_START,
+    endDate: '2026-05-31',
+    clamped: true,
+  });
+  assert.deepEqual(clampGenAiDateRange('2026-11-01', '2026-11-30'), {
+    startDate: '2026-11-01',
+    endDate: '2026-11-30',
+    clamped: false,
+  });
+  assert.equal(isGenAiRangeFullyCovered('2026-05-17'), false);
+  assert.equal(isGenAiRangeFullyCovered('2026-05-18'), true);
+});
+
+test('GenAI breakdown merges duplicate keys and sorts by impressions', () => {
+  const rows = toGenAiBreakdown([
+    { keys: ['https://example.com/b'], clicks: 1, impressions: 10 },
+    { keys: ['https://example.com/a'], clicks: 4, impressions: 30 },
+    { keys: ['https://example.com/b'], clicks: 2, impressions: 25 },
+  ]);
+  assert.deepEqual(rows, [
+    { key: 'https://example.com/b', impressions: 35, clicks: 3 },
+    { key: 'https://example.com/a', impressions: 30, clicks: 4 },
+  ]);
+});
+
+test('GenAI performance sums clicks and impressions from the date rows', () => {
+  const result = buildGoogleGenAiPerformance({
+    dateRows: [
+      { keys: ['2026-11-02'], clicks: 5, impressions: 200 },
+      { keys: ['2026-11-01'], clicks: 3, impressions: 100 },
+    ],
+    pageRows: [{ keys: ['https://example.com/guide'], clicks: 8, impressions: 300 }],
+    countryRows: [{ keys: ['aut'], clicks: 8, impressions: 300 }],
+    deviceRows: [{ keys: ['MOBILE'], clicks: 8, impressions: 300 }],
+  });
+
+  assert.equal(result.status, 'available');
+  assert.equal(result.source, 'gsc-api-scope');
+  assert.equal(result.totalImpressions, 300);
+  assert.equal(result.totalClicks, 8);
+  assert.equal(result.ctr, 8 / 300);
+  assert.equal(result.trend[0]?.date, new Date('2026-11-01').getTime());
+  assert.equal(result.trend[1]?.clicks, 5);
+  assert.equal(result.topPages[0]?.clicks, 8);
+  assert.equal(result.availableFrom, undefined);
+});
+
+test('GenAI performance without rows reports no impressions instead of an error', () => {
+  const result = buildGoogleGenAiPerformance({
+    dateRows: undefined,
+    pageRows: [],
+    countryRows: [],
+    deviceRows: [],
+    availableFrom: GOOGLE_GENAI_DATA_START,
+  });
+
+  assert.equal(result.status, 'unavailable');
+  assert.equal(result.totalImpressions, 0);
+  assert.equal(result.totalClicks, 0);
+  assert.equal(result.availableFrom, GOOGLE_GENAI_DATA_START);
+});

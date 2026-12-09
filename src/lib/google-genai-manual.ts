@@ -117,7 +117,7 @@ export function normalizeManualGoogleGenAiData(raw: unknown): GoogleGenAiPerform
 
   return {
     status: 'available',
-    message: 'Google-GenAI-Daten aus manuellem Search-Console-Export, weil die Search Analytics API fuer diese Property noch keine GenAI-Search-Appearance liefert.',
+    message: 'Zahlen aus einem manuell gespeicherten Search-Console-Export, weil die Schnittstelle von Google gerade keine Daten geliefert hat.',
     totalImpressions,
     trend,
     topPages,

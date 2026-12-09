@@ -249,17 +249,37 @@ export const demoSnapshot: ProjectDashboardData = {
   },
   weatherData: demoWeatherData,
   localSeo: demoLocalSeo,
-  // Wie bei echten Projekten: Google bietet für AI Overviews und AI Mode noch keine Schnittstelle.
+  // Fiktive Werte in der Form der Search-Console-API (scope generativeAi).
   googleGenAi: {
-    status: 'unavailable',
-    message: 'Google zeigt AI Overviews und AI Mode bisher nur teilweise in der Search Console und bietet dafür noch keine Schnittstelle. Sobald Daten verfügbar sind, füllt sich dieser Bereich von selbst. Lange, fragenartige Suchen zeigt bis dahin das Fragen-Radar unter KI-Traffic.',
-    totalImpressions: 0,
-    trend: [],
-    topPages: [],
-    countries: [],
-    devices: [],
-    detectedAppearances: [],
-    source: 'gsc-report-rollout',
+    status: 'available',
+    message: 'Offizielle Zahlen der Google Search Console zu AI Overviews und AI Mode.',
+    totalImpressions: 3267,
+    impressionsChange: 31.4,
+    totalClicks: 99,
+    clicksChange: 26.8,
+    ctr: 99/3267,
+    trend: [62, 68, 59, 74, 79, 71, 83, 88, 80, 92, 97, 90, 101, 106, 99, 112, 118, 109, 121, 127, 119, 131, 138, 129, 142, 149, 140, 154, 161, 168].map((impressions, index) => ({
+      date: START + index * DAY,
+      impressions,
+      clicks: [1, 2, 1, 2, 2, 1, 3, 2, 2, 3, 3, 2, 3, 4, 3, 3, 4, 3, 4, 4, 3, 5, 4, 4, 5, 5, 4, 5, 6, 6][index] ?? 0,
+    })),
+    topPages: [
+      { key: '/verkehrsrecht/fuehrerschein-entzug/', impressions: 842, clicks: 31 },
+      { key: '/familienrecht/scheidung/', impressions: 691, clicks: 22 },
+      { key: '/erbrecht/testament/', impressions: 518, clicks: 15 },
+      { key: '/arbeitsrecht/kuendigung/', impressions: 403, clicks: 11 },
+      { key: '/familienrecht/unterhalt/', impressions: 287, clicks: 6 },
+      { key: '/strafrecht/', impressions: 179, clicks: 4 },
+    ],
+    countries: [
+      { key: 'aut', impressions: 2855, clicks: 88 },
+      { key: 'deu', impressions: 412, clicks: 11 },
+    ],
+    devices: [
+      { key: 'MOBILE', impressions: 2091, clicks: 59 },
+      { key: 'DESKTOP', impressions: 1176, clicks: 40 },
+    ],
+    source: 'gsc-api-scope',
   },
   googleAdsData,
   countryData: [

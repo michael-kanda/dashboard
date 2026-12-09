@@ -31,64 +31,34 @@ interface GscSiteEntry {
   permissionLevel: string;
 }
 
-const GEN_AI_SEARCH_APPEARANCE_MATCHERS = [
-  'ai overview',
-  'ai overviews',
-  'ai mode',
-  'generative ai',
-  'generative ki',
-  'gen ai',
-  'search generative',
-  'auf generativer ki basierende funktionen',
-];
-
-function normalizeSearchAppearance(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9äöüß]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function isGenAiSearchAppearance(value: string): boolean {
-  const normalized = normalizeSearchAppearance(value);
-  return GEN_AI_SEARCH_APPEARANCE_MATCHERS.some((needle) => normalized.includes(needle));
-}
-
 function getDateParam(searchParams: URLSearchParams, key: string): string | null {
   const value = searchParams.get(key);
   return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
 
-async function queryGscDimensionWithAppearanceFilter(
+// `scope` fehlt in den googleapis-Typen (v161), die API kennt ihn seit 09.12.2026.
+type GenAiDiagnosticRequest = searchconsole_v1.Schema$SearchAnalyticsQueryRequest & {
+  scope?: 'overall' | 'generativeAi';
+};
+
+async function queryGscDimensionByScope(
   searchconsole: searchconsole_v1.Searchconsole,
   siteUrl: string,
   startDate: string,
   endDate: string,
   dimension: 'date' | 'page',
-  appearance: string,
+  scope: 'overall' | 'generativeAi',
   rowLimit = 25000,
 ): Promise<GscDiagnosticRow[]> {
-  const response = await searchconsole.searchanalytics.query({
-    siteUrl,
-    requestBody: {
-      startDate,
-      endDate,
-      dimensions: [dimension],
-      rowLimit,
-      type: 'web',
-      dimensionFilterGroups: [{
-        groupType: 'and',
-        filters: [{
-          dimension: 'searchAppearance',
-          operator: 'equals',
-          expression: appearance,
-        }],
-      }],
-    },
-  });
-
+  const requestBody: GenAiDiagnosticRequest = {
+    startDate,
+    endDate,
+    dimensions: [dimension],
+    rowLimit,
+    type: 'web',
+    scope,
+  };
+  const response = await searchconsole.searchanalytics.query({ siteUrl, requestBody });
   return (response.data.rows || []) as GscDiagnosticRow[];
 }
 
@@ -397,101 +367,48 @@ export async function GET(request: NextRequest) {
               const genAiEndStr = genAiEndDate.toISOString().split('T')[0];
 
               try {
-                const [appearanceResponse, topPagesResponse] = await Promise.all([
-                  searchconsole.searchanalytics.query({
-                    siteUrl: gscUrl,
-                    requestBody: {
-                      startDate: genAiStartStr,
-                      endDate: genAiEndStr,
-                      dimensions: ['searchAppearance'],
-                      rowLimit: 25000,
-                      type: 'web',
-                    },
-                  }),
-                  searchconsole.searchanalytics.query({
-                    siteUrl: gscUrl,
-                    requestBody: {
-                      startDate: genAiStartStr,
-                      endDate: genAiEndStr,
-                      dimensions: ['page'],
-                      rowLimit: 20,
-                      type: 'web',
-                    },
-                  }),
+                const [genAiDateRows, genAiPageRows, overallDateRows] = await Promise.all([
+                  queryGscDimensionByScope(searchconsole, gscUrl, genAiStartStr, genAiEndStr, 'date', 'generativeAi'),
+                  queryGscDimensionByScope(searchconsole, gscUrl, genAiStartStr, genAiEndStr, 'page', 'generativeAi', 20),
+                  queryGscDimensionByScope(searchconsole, gscUrl, genAiStartStr, genAiEndStr, 'date', 'overall'),
                 ]);
-
-                const appearanceRows = appearanceResponse.data.rows || [];
-                const allAppearances = appearanceRows
-                  .map((row) => row.keys?.[0])
-                  .filter((value): value is string => typeof value === 'string' && value.length > 0);
-                const detectedGenAiAppearances = Array.from(new Set(allAppearances.filter(isGenAiSearchAppearance)));
-                const dateRowsByAppearance = await Promise.all(
-                  detectedGenAiAppearances.map(async (appearance) => ({
-                    appearance,
-                    rows: await queryGscDimensionWithAppearanceFilter(
-                      searchconsole,
-                      gscUrl,
-                      genAiStartStr,
-                      genAiEndStr,
-                      'date',
-                      appearance,
-                    ),
-                  }))
-                );
-                const pageRowsByAppearance = await Promise.all(
-                  detectedGenAiAppearances.map(async (appearance) => ({
-                    appearance,
-                    rows: await queryGscDimensionWithAppearanceFilter(
-                      searchconsole,
-                      gscUrl,
-                      genAiStartStr,
-                      genAiEndStr,
-                      'page',
-                      appearance,
-                      100,
-                    ),
-                  }))
-                );
-                const genAiDateRows = dateRowsByAppearance.flatMap(({ appearance, rows }) =>
-                  rows.map((row) => ({ ...row, appearance }))
-                );
-                const genAiPageRows = pageRowsByAppearance.flatMap(({ appearance, rows }) =>
-                  rows.map((row) => ({ ...row, appearance }))
-                );
-                const genAiImpressionsFromDates = genAiDateRows.reduce((sum, row) => sum + (row.impressions || 0), 0);
+                const sum = (rows: GscDiagnosticRow[], key: 'clicks' | 'impressions') =>
+                  rows.reduce((total, row) => total + (row[key] || 0), 0);
+                const genAiImpressions = sum(genAiDateRows, 'impressions');
+                const genAiClicks = sum(genAiDateRows, 'clicks');
+                const overallImpressions = sum(overallDateRows, 'impressions');
+                // Gleiche Summen wie ohne scope heißen: Google hat das Feld nicht beachtet.
+                const scopeIgnored = genAiImpressions > 0 && genAiImpressions === overallImpressions;
 
                 results.push({
-                  step: '8. GenAI Performance Report / Search-Appearance',
-                  status: detectedGenAiAppearances.length > 0 || genAiImpressionsFromDates > 0 ? 'ok' : 'warning',
-                  message: detectedGenAiAppearances.length > 0 || genAiImpressionsFromDates > 0
-                    ? `✅ GenAI-Daten per Search Analytics API erkannt (${genAiImpressionsFromDates.toLocaleString('de-DE')} Impr.)`
-                    : '⚠️ Normale GSC-Daten sind abrufbar, aber die API liefert keine GenAI-Search-Appearance-Werte. Der neue GSC-Report kann in der UI sichtbar sein, ohne bereits per Search Analytics API verfügbar zu sein.',
+                  step: '8. GenAI-Leistung (scope generativeAi)',
+                  status: scopeIgnored ? 'error' : genAiImpressions > 0 ? 'ok' : 'warning',
+                  message: scopeIgnored
+                    ? '❌ Die API liefert mit scope=generativeAi dieselben Summen wie ohne. Das Feld wird offenbar ignoriert.'
+                    : genAiImpressions > 0
+                      ? `✅ GenAI-Daten per API: ${genAiImpressions.toLocaleString('de-DE')} Impr., ${genAiClicks.toLocaleString('de-DE')} Klicks`
+                      : '⚠️ Die API liefert für diesen Zeitraum keine GenAI-Zeilen. Die Website wurde in AI Overviews/AI Mode nicht gezeigt, oder der Zeitraum liegt vor dem 18.05.2026.',
                   details: {
                     dateRange: `${genAiStartStr} bis ${genAiEndStr}`,
                     testedProperty: gscUrl,
-                    allSearchAppearances: allAppearances.map((value) => ({
-                      raw: value,
-                      normalized: normalizeSearchAppearance(value),
-                      impressions: appearanceRows.find((row) => row.keys?.[0] === value)?.impressions || 0,
-                    })),
-                    detectedGenAiAppearances,
+                    genAiImpressions,
+                    genAiClicks,
+                    overallImpressions,
+                    genAiShareOfImpressions: overallImpressions > 0
+                      ? `${((genAiImpressions / overallImpressions) * 100).toFixed(1)}%`
+                      : null,
                     genAiDateRows: genAiDateRows.slice(0, 20),
                     genAiPageRows: genAiPageRows.slice(0, 20),
-                    ordinaryTopPages: (topPagesResponse.data.rows || []).slice(0, 10),
                     rowCounts: {
-                      searchAppearanceRows: appearanceRows.length,
                       genAiDateRows: genAiDateRows.length,
                       genAiPageRows: genAiPageRows.length,
-                      ordinaryTopPageRows: topPagesResponse.data.rows?.length || 0,
+                      overallDateRows: overallDateRows.length,
                     },
-                    interpretation: detectedGenAiAppearances.length > 0 || genAiImpressionsFromDates > 0
-                      ? 'Dashboard sollte diese Werte anzeigen. Falls nicht, Cache/Datumsbereich prüfen.'
-                      : 'Wahrscheinlich stellt Google den neuen GenAI-Report für diese Property aktuell nur in der Search-Console-Oberfläche beziehungsweise im Export bereit, nicht in der Search Analytics API.',
                   }
                 });
               } catch (e: unknown) {
                 results.push({
-                  step: '8. GenAI Performance Report / Search-Appearance',
+                  step: '8. GenAI-Leistung (scope generativeAi)',
                   status: 'error',
                   message: '❌ GenAI-Diagnoseabfrage fehlgeschlagen',
                   details: {

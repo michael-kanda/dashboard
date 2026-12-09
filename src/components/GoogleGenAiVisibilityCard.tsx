@@ -32,6 +32,14 @@ function formatCompact(value: number) {
   }).format(value);
 }
 
+function formatDay(isoDate: string) {
+  return format(new Date(`${isoDate}T00:00:00`), 'd. MMMM yyyy', { locale: de });
+}
+
+function formatPercent(value: number) {
+  return new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 }).format(value);
+}
+
 function ChangeBadge({ change }: { change?: number }) {
   if (change === undefined || change === null) return null;
   const isPositive = change >= 0;
@@ -52,16 +60,21 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
   const [importText, setImportText] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [isImporting, setIsImporting] = useState(false);
+  const isManualExport = data?.source === 'gsc-manual-export';
+  // Klicks liefert nur die API; der manuelle Export kennt nur Impressionen.
+  const hasClicks = !isManualExport && typeof data?.totalClicks === 'number';
   const chartData = (data?.trend || []).map((point) => ({
     date: point.date,
     impressions: point.impressions,
+    ...(hasClicks ? { clicks: point.clicks ?? 0 } : {}),
   }));
   const hasTrendData = chartData.length > 0;
   const hasData = data?.status === 'available' && data.totalImpressions > 0;
   const topPages = data?.topPages || [];
   const [searchTerm, setSearchTerm] = useState('');
-  const isManualExport = data?.source === 'gsc-manual-export';
-  const canManageExport = Boolean(projectId && (userRole === 'ADMIN' || userRole === 'SUPERADMIN'));
+  // Import nur noch als Notlösung für Admins, wenn die API gerade nichts liefert.
+  const canManageExport = Boolean(projectId && (userRole === 'ADMIN' || userRole === 'SUPERADMIN'))
+    && (isManualExport || data?.status === 'api_unsupported');
   const displayedPages = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLocaleLowerCase('de-DE');
     if (!normalizedSearch) return topPages;
@@ -74,9 +87,10 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
     const rows = displayedPages.map((page) => [
       escape(page.key),
       page.impressions,
+      ...(hasClicks ? [page.clicks ?? 0] : []),
     ]);
     const csv = [
-      ['Seite', 'GenAI-Impressionen'].join(';'),
+      ['Seite', 'Einblendungen in KI-Antworten', ...(hasClicks ? ['Klicks'] : [])].join(';'),
       ...rows.map((row) => row.join(';')),
     ].join('\n');
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
@@ -144,33 +158,44 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
               Quelle: {isManualExport ? 'GSC Export' : 'Search Console'}
             </span>
             <span className="text-faint">•</span>
-            <span className="text-muted">AI Overviews / AI Mode</span>
+            <span className="text-muted">AI Overviews &amp; AI Mode</span>
             {isManualExport && data?.manualSource?.dateRange ? (
               <>
                 <span className="text-faint">•</span>
                 <span className="text-muted">{data.manualSource.dateRange}</span>
               </>
             ) : null}
-            {data?.detectedAppearances?.length ? (
-              <>
-                <span className="text-faint">•</span>
-                <span className="text-muted">{data.detectedAppearances.join(', ')}</span>
-              </>
-            ) : null}
           </div>
+          <p className="mt-2 max-w-xl text-sm text-muted leading-relaxed">
+            So oft hat Google Ihre Website in seinen KI-Antworten gezeigt{hasClicks ? ' und so oft wurde von dort auf Ihre Seiten geklickt' : ''}.
+          </p>
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <div className="rounded-lg bg-surface-secondary px-4 py-3">
-            <div>
-              <p className="widget-eyebrow text-muted">GenAI-Impressions</p>
+          <div className="flex flex-wrap gap-2 sm:justify-end">
+            <div className="rounded-lg bg-surface-secondary px-4 py-3">
+              <p className="widget-eyebrow text-muted">Einblendungen</p>
               <div className="flex items-center gap-2">
-                <span className="widget-metric text-heading">
+                <span className="widget-metric text-heading tabular-nums">
                   {formatCompact(data?.totalImpressions || 0)}
                 </span>
                 <ChangeBadge change={data?.impressionsChange} />
               </div>
             </div>
+            {hasClicks ? (
+              <div className="rounded-lg bg-surface-secondary px-4 py-3">
+                <p className="widget-eyebrow text-muted">Klicks</p>
+                <div className="flex items-center gap-2">
+                  <span className="widget-metric text-heading tabular-nums">
+                    {formatCompact(data?.totalClicks || 0)}
+                  </span>
+                  <ChangeBadge change={data?.clicksChange} />
+                </div>
+                {hasData && typeof data?.ctr === 'number' ? (
+                  <p className="mt-0.5 text-xs text-muted tabular-nums">Klickrate {formatPercent(data.ctr)}</p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
           {canManageExport ? (
             <div className="flex flex-wrap justify-start gap-2 sm:justify-end">
@@ -265,9 +290,11 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
       {!hasData ? (
         <div className="mt-5 rounded-lg border border-dashed border-border-subtle bg-surface-secondary p-4">
           <div>
-            <p className="widget-section-title text-heading">Noch keine offiziellen Google-GenAI-Daten sichtbar</p>
+            <p className="widget-section-title text-heading">
+              {data?.status === 'api_unsupported' ? 'Zahlen gerade nicht abrufbar' : 'Noch keine Einblendungen in KI-Antworten'}
+            </p>
             <p className="mt-1 text-sm text-muted leading-relaxed">
-              {data?.message || 'Google rollt den neuen Search-Console-Report schrittweise aus. Sobald die Property freigeschaltet ist oder die API passende Search-Appearance-Daten liefert, wird dieser Block automatisch befuellt.'}
+              {data?.message || 'Sobald Google eine Ihrer Seiten in AI Overviews oder im AI Mode nennt, erscheint sie hier.'}
             </p>
           </div>
         </div>
@@ -306,7 +333,10 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
                       color: 'var(--dp-text)',
                     }}
                     labelFormatter={(value) => format(new Date(value), 'dd. MMMM yyyy', { locale: de })}
-                    formatter={(value) => [new Intl.NumberFormat('de-DE').format(Number(value)), 'GenAI-Impressions']}
+                    formatter={(value, name) => [
+                      new Intl.NumberFormat('de-DE').format(Number(value)),
+                      name === 'clicks' ? 'Klicks' : 'Einblendungen',
+                    ]}
                   />
                   <Area
                     type="monotone"
@@ -316,6 +346,16 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
                     fill="url(#googleGenAiArea)"
                     activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff', fill: 'var(--dp-chart-1)' }}
                   />
+                  {hasClicks ? (
+                    <Area
+                      type="monotone"
+                      dataKey="clicks"
+                      stroke="var(--dp-chart-2)"
+                      strokeWidth={2}
+                      fill="none"
+                      activeDot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: 'var(--dp-chart-2)' }}
+                    />
+                  ) : null}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -323,7 +363,7 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
 
           <div className="min-w-0">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <p className="widget-eyebrow text-muted">Top-Seiten in Google GenAI</p>
+              <p className="widget-eyebrow text-muted">Seiten in KI-Antworten</p>
               <span className="text-12 font-semibold text-muted tabular-nums">
                 {displayedPages.length}{searchTerm ? ` von ${topPages.length}` : ''}
               </span>
@@ -339,6 +379,9 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
                     </span>
                     <span className="widget-item-title shrink-0 text-heading tabular-nums">
                       {formatCompact(page.impressions)}
+                      {hasClicks ? (
+                        <span className="ml-1 font-normal text-muted">{' '}· {formatCompact(page.clicks ?? 0)} Klicks</span>
+                      ) : null}
                     </span>
                   </div>
                 )) : (
@@ -351,10 +394,16 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
         </div>
       )}
 
+      {data?.availableFrom ? (
+        <p className="mt-5 text-xs leading-relaxed text-muted">
+          Google liefert diese Zahlen erst ab dem {formatDay(data.availableFrom)}. Frühere Tage im gewählten Zeitraum fehlen deshalb.
+        </p>
+      ) : null}
+
       <p className="mt-5 text-xs leading-relaxed text-muted">
         {isManualExport
-          ? 'Dieser Block nutzt einen manuell gespeicherten Search-Console-Export, weil Google die GenAI-Reportdaten fuer diese Property noch nicht ueber die Search Analytics API ausliefert.'
-          : 'Dieser Block misst offizielle Google-Sichtbarkeit in generativen Search-Features. Er ist nicht identisch mit GA4-KI-Traffic und ersetzt nicht das Prompt Research, sondern ordnet es mit belastbareren Search-Console-Daten ein.'}
+          ? 'Diese Zahlen stammen aus einem manuell gespeicherten Search-Console-Export, weil die Schnittstelle von Google gerade keine Daten geliefert hat.'
+          : 'Offizielle Zahlen aus der Google Search Console. Eine Position oder die Suchbegriffe gibt Google für KI-Antworten nicht heraus. Besuche aus ChatGPT, Perplexity und anderen KI-Diensten zeigt der Bereich KI-Traffic.'}
       </p>
     </div>
   );

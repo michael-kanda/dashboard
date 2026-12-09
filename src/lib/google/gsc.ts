@@ -4,7 +4,16 @@ import { createAuth } from './client';
 import { parseGscDate } from './dates';
 import { google, type searchconsole_v1 } from 'googleapis';
 import { requestBudgetOptions } from '../sync/request-budget';
-import type { GoogleGenAiPerformanceData, GoogleGenAiBreakdownItem, PromptTrackingResult, PromptQueryData } from '@/lib/dashboard-shared';
+import type { GoogleGenAiPerformanceData, PromptTrackingResult, PromptQueryData } from '@/lib/dashboard-shared';
+import {
+  GOOGLE_GENAI_SCOPE,
+  buildGoogleGenAiPerformance,
+  clampGenAiDateRange,
+  emptyGoogleGenAiPerformance,
+  genAiNoDataBeforeStart,
+  type GenAiApiRow,
+  type GenAiDimension,
+} from './gsc-genai';
 import type { TopQueryData } from '@/types/dashboard';
 import { logger } from '@/lib/logger';
 import { errorFields, getErrorMessage } from '@/lib/errors';
@@ -69,162 +78,74 @@ export async function getSearchConsoleData(
   }
 }
 
-export const GOOGLE_GENAI_DATA_VERSION = 3;
+export { GOOGLE_GENAI_DATA_VERSION } from './gsc-genai';
 
-const GEN_AI_SEARCH_APPEARANCE_MATCHERS = [
-  'ai overview',
-  'ai overviews',
-  'ai mode',
-  'generative ai',
-  'generative ki',
-  'gen ai',
-  'search generative',
-  'auf generativer ki basierende funktionen',
-];
+// `scope` gibt es in der API seit 09.12.2026, in den googleapis-Typen (v161) noch nicht.
+// Ohne das Feld liefert die API die Gesamtleistung, es muss also mitgeschickt werden.
+type GenAiQueryRequest = searchconsole_v1.Schema$SearchAnalyticsQueryRequest & {
+  scope?: 'overall' | 'generativeAi';
+};
 
-function isGenAiSearchAppearance(value: string): boolean {
-  const normalized = value
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-    .replace(/[^a-z0-9äöüß]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return GEN_AI_SEARCH_APPEARANCE_MATCHERS.some((needle) => normalized.includes(needle));
-}
-
-function emptyGoogleGenAiPerformance(message: string): GoogleGenAiPerformanceData {
-  return {
-    status: 'unavailable',
-    message,
-    totalImpressions: 0,
-    trend: [],
-    topPages: [],
-    countries: [],
-    devices: [],
-    detectedAppearances: [],
-    source: 'gsc-report-rollout',
-    dataVersion: GOOGLE_GENAI_DATA_VERSION,
-  };
-}
-
-async function queryGenAiDimension(
+async function queryGenAiRows(
   searchconsole: searchconsole_v1.Searchconsole,
   siteUrl: string,
   startDate: string,
   endDate: string,
-  appearances: string[],
-  dimension: 'date' | 'page' | 'country' | 'device',
-  rowLimit = 25000
-): Promise<GoogleGenAiBreakdownItem[]> {
-  const aggregate = new Map<string, number>();
-
-  for (const appearance of appearances) {
-    const res = await searchconsole.searchanalytics.query({
-      siteUrl,
-      requestBody: {
-        dataState: 'all', // frische Daten bis gestern, nicht nur finale
-        startDate,
-        endDate,
-        dimensions: [dimension],
-        rowLimit,
-        type: 'web',
-        dimensionFilterGroups: [{
-          groupType: 'and',
-          filters: [{
-            dimension: 'searchAppearance',
-            operator: 'equals',
-            expression: appearance,
-          }],
-        }],
-      },
-    });
-
-    for (const row of res.data.rows || []) {
-      const key = row.keys?.[0] || '(unbekannt)';
-      aggregate.set(key, (aggregate.get(key) || 0) + (row.impressions || 0));
-    }
-  }
-
-  return Array.from(aggregate.entries())
-    .map(([key, impressions]) => ({ key, impressions }))
-    .sort((a, b) => b.impressions - a.impressions);
+  dimension: GenAiDimension,
+  rowLimit: number,
+): Promise<GenAiApiRow[]> {
+  const requestBody: GenAiQueryRequest = {
+    dataState: 'all', // frische Daten bis gestern, nicht nur finale
+    startDate,
+    endDate,
+    dimensions: [dimension],
+    rowLimit,
+    type: 'web',
+    scope: GOOGLE_GENAI_SCOPE,
+  };
+  const res = await searchconsole.searchanalytics.query({ siteUrl, requestBody });
+  return res.data.rows || [];
 }
 
+/**
+ * Leistung in AI Overviews und AI Mode aus der Search Analytics API (`scope: generativeAi`).
+ * Google liefert dafür Klicks, Impressionen und CTR, aber keine Position und keine Suchanfragen.
+ */
 export async function getGoogleGenAiPerformanceData(
   siteUrl: string,
   startDate: string,
   endDate: string
 ): Promise<GoogleGenAiPerformanceData> {
+  const range = clampGenAiDateRange(startDate, endDate);
+  if (!range) return genAiNoDataBeforeStart();
+
   const auth = createAuth();
   const searchconsole = google.searchconsole({ version: 'v1', auth, ...requestBudgetOptions() });
 
   try {
-    const appearanceRes = await searchconsole.searchanalytics.query({
-      siteUrl,
-      requestBody: {
-        dataState: 'all', // frische Daten bis gestern, nicht nur finale
-        startDate,
-        endDate,
-        dimensions: ['searchAppearance'],
-        rowLimit: 25000,
-        type: 'web',
-      },
-    });
+    const query = (dimension: GenAiDimension, rowLimit: number) =>
+      queryGenAiRows(searchconsole, siteUrl, range.startDate, range.endDate, dimension, rowLimit);
 
-    const allAppearances = (appearanceRes.data.rows || [])
-      .map((row) => row.keys?.[0])
-      .filter((value): value is string => typeof value === 'string' && value.length > 0);
-
-    const genAiAppearances = Array.from(new Set(allAppearances.filter(isGenAiSearchAppearance)));
-
-    if (genAiAppearances.length === 0) {
-      logger.info('[Google GenAI] Keine GenAI-Search-Appearance erkannt. GSC lieferte:', allAppearances);
-      return emptyGoogleGenAiPerformance(
-        'Der Google-GenAI-Report ist fuer diese Property noch nicht per API/Search-Appearance sichtbar oder es gibt zu wenige Impressionen.'
-      );
-    }
-
-    logger.info('[Google GenAI] Erkannte Search-Appearances:', genAiAppearances);
-
-    const [dates, pages, countries, devices] = await Promise.all([
-      queryGenAiDimension(searchconsole, siteUrl, startDate, endDate, genAiAppearances, 'date'),
-      queryGenAiDimension(searchconsole, siteUrl, startDate, endDate, genAiAppearances, 'page', 100),
-      queryGenAiDimension(searchconsole, siteUrl, startDate, endDate, genAiAppearances, 'country', 100),
-      queryGenAiDimension(searchconsole, siteUrl, startDate, endDate, genAiAppearances, 'device', 100),
+    const [dateRows, pageRows, countryRows, deviceRows] = await Promise.all([
+      query('date', 25000),
+      query('page', 100),
+      query('country', 100),
+      query('device', 10),
     ]);
 
-    const trend = dates
-      .map((item) => ({
-        date: parseGscDate(item.key),
-        impressions: item.impressions,
-      }))
-      .sort((a, b) => a.date - b.date);
-
-    const totalImpressions = trend.reduce((sum, point) => sum + point.impressions, 0);
-
-    return {
-      status: totalImpressions > 0 ? 'available' : 'unavailable',
-      message: totalImpressions > 0
-        ? 'Offizielle Google-GenAI-Sichtbarkeit aus Search Console Search-Appearance-Daten.'
-        : 'Google-GenAI-Daten wurden erkannt, aber im Zeitraum liegen keine Impressionen vor.',
-      totalImpressions,
-      trend,
-      topPages: pages,
-      countries: countries.slice(0, 10),
-      devices: devices.slice(0, 10),
-      detectedAppearances: genAiAppearances,
-      source: 'gsc-search-appearance',
-      dataVersion: GOOGLE_GENAI_DATA_VERSION,
-    };
+    return buildGoogleGenAiPerformance({
+      dateRows,
+      pageRows,
+      countryRows,
+      deviceRows,
+      availableFrom: range.clamped ? range.startDate : undefined,
+    });
   } catch (error: unknown) {
-    console.warn('[Google GenAI] Report/API nicht verfuegbar:', errorFields(error).message || error);
-    return {
-      ...emptyGoogleGenAiPerformance(
-        'Der neue Google-GenAI-Report ist offiziell angekuendigt, aber fuer diese Property/API-Abfrage noch nicht verfuegbar.'
-      ),
-      status: 'api_unsupported',
-    };
+    logger.warn('[Google GenAI] Abfrage mit scope=generativeAi fehlgeschlagen:', errorFields(error).message || error);
+    return emptyGoogleGenAiPerformance(
+      'api_unsupported',
+      'Google hat die Zahlen zu KI-Antworten für diese Website gerade nicht geliefert. Beim nächsten Abgleich versuchen wir es erneut.',
+    );
   }
 }
 

@@ -117,11 +117,15 @@ export interface GoogleAdsData {
 export interface GoogleGenAiTrendPoint {
   date: number;
   impressions: number;
+  /** Fehlt bei manuellem Export und älteren Snapshots. */
+  clicks?: number;
 }
 
 export interface GoogleGenAiBreakdownItem {
   key: string;
   impressions: number;
+  /** Fehlt bei manuellem Export und älteren Snapshots. */
+  clicks?: number;
 }
 
 export interface GoogleGenAiPerformanceData {
@@ -129,12 +133,21 @@ export interface GoogleGenAiPerformanceData {
   message: string;
   totalImpressions: number;
   impressionsChange?: number;
+  /** Klicks aus AI Overviews und AI Mode; fehlt beim manuellen Export. */
+  totalClicks?: number;
+  clicksChange?: number;
+  /** Klickrate als Anteil (0–1). */
+  ctr?: number;
+  /** Erster Tag mit Daten, wenn der Zeitraum vor dem Datenbeginn von Google lag (YYYY-MM-DD). */
+  availableFrom?: string;
   trend: GoogleGenAiTrendPoint[];
   topPages: GoogleGenAiBreakdownItem[];
   countries: GoogleGenAiBreakdownItem[];
   devices: GoogleGenAiBreakdownItem[];
-  detectedAppearances: string[];
-  source: 'gsc-search-appearance' | 'gsc-report-rollout' | 'gsc-manual-export';
+  /** Nur noch beim manuellen Export gesetzt. */
+  detectedAppearances?: string[];
+  /** `gsc-api-scope`: Search Analytics API mit `scope: generativeAi`. */
+  source: 'gsc-api-scope' | 'gsc-manual-export';
   dataVersion?: number;
   manualSource?: {
     importedAt?: string;
