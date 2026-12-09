@@ -216,8 +216,11 @@ export default function DatenschutzPage() {
               kommen (z.B. Suchmaschine, Land, Gerätetyp). Es werden keine
               Cookies gesetzt und keine IP-Adressen gespeichert; Besuche werden
               nur über einen täglich wechselnden Hashwert gezählt und nicht
-              websiteübergreifend verfolgt. Im Dashboard selbst ist Web Analytics
-              nicht aktiv (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO).
+              websiteübergreifend verfolgt. Außerdem zählen wir, wie oft das
+              Formular „Zugang anfragen“ geöffnet und abgeschickt wird; dabei
+              wird nichts von dem übertragen, was Sie ins Formular eintragen.
+              Im Dashboard selbst ist Web Analytics nicht aktiv
+              (Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO).
             </li>
             <li>
               <strong>Chatbot Charlotte (nur www.datapeak.at):</strong> Auf der
@@ -422,7 +425,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 8. Dezember 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 9. Dezember 2026</p>
       </div>
     </div>
   );

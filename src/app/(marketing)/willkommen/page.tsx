@@ -327,7 +327,7 @@ export default async function LandingPage() {
             >
               Live Demo
             </a>
-            <AccessRequestButton openOnHash={ACCESS_REQUEST_HASH} className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+            <AccessRequestButton source="hero" openOnHash={ACCESS_REQUEST_HASH} className="inline-flex h-11 items-center rounded-full border border-border px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
           {/* Handy und Tablet: Datenquellen unter den Knöpfen, am Desktop unter dem Laptop */}
           <SourceBadges className="mt-10 flex lg:hidden" />

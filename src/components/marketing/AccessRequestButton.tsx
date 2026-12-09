@@ -1,10 +1,13 @@
 // src/components/marketing/AccessRequestButton.tsx
 // Knopf „Zugang anfragen“ mit zweistufigem Formular in einer Lightbox:
 // Schritt 1 Kontakt (Name, E-Mail, Telefon), Schritt 2 Projekt (Website, Sonstiges, Einwilligung).
+// Zählt in Vercel Web Analytics: Formular geöffnet, Anfrage gesendet, Senden fehlgeschlagen.
+// Nur Herkunft und Fehlerart, nie Eingaben aus dem Formular.
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { track } from '@vercel/analytics';
 import { CheckCircleFill, X } from 'react-bootstrap-icons';
 import { Spinner } from '@/components/ui/Spinner';
 import { useFocusTrap } from '@/components/ui/useFocusTrap';
@@ -15,6 +18,21 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 
 const EMPTY = { name: '', email: '', phone: '', website: '', message: '', consent: false, fax: '' };
 const STEP_ONE: FieldName[] = ['name', 'email', 'phone'];
+
+/** Wo auf der Seite der Knopf sitzt; „direktlink“ = über den Anker geöffnet (Link auf der Login-Seite). */
+export type AccessRequestSource = 'hero' | 'abschluss' | 'direktlink';
+type SendFailure = 'eingabe' | 'zu_viele' | 'server' | 'verbindung';
+
+/** Eventnamen in Vercel Web Analytics. Nicht umbenennen, sonst reißt die Auswertung ab. */
+const EVENT_OPENED = 'Zugangsanfrage Formular';
+const EVENT_SENT = 'Zugangsanfrage gesendet';
+const EVENT_FAILED = 'Zugangsanfrage Fehler';
+
+function failureFor(status: number): SendFailure {
+  if (status === 400) return 'eingabe';
+  if (status === 429) return 'zu_viele';
+  return 'server';
+}
 
 const fieldClasses =
   'dp-field rounded-[10px] border-border px-3.5 text-15 focus:border-accent focus-visible:border-accent aria-[invalid=true]:border-danger';
@@ -27,9 +45,12 @@ export default function AccessRequestButton({
   className = '',
   children = 'Zugang anfragen',
   openOnHash,
+  source,
 }: {
   className?: string;
   children?: React.ReactNode;
+  /** Herkunft für die Auswertung in Vercel Web Analytics */
+  source: Exclude<AccessRequestSource, 'direktlink'>;
   /** Öffnet das Formular, wenn die Adresse auf diesen Anker endet (etwa /#zugang-anfragen). Nur bei einem Knopf je Seite setzen. */
   openOnHash?: string;
 }) {
@@ -42,6 +63,8 @@ export default function AccessRequestButton({
   const [isSending, setIsSending] = useState(false);
   const [sent, setSent] = useState(false);
   const openedAt = useRef(0);
+  /** Herkunft des aktuell offenen Formulars, für das Event beim Absenden */
+  const openedFrom = useRef<AccessRequestSource>(source);
   const panelRef = useRef<HTMLDivElement>(null);
   const stepRef = useRef<HTMLDivElement>(null);
 
@@ -80,6 +103,8 @@ export default function AccessRequestButton({
 
   const openDialog = () => {
     openedAt.current = Date.now();
+    openedFrom.current = source;
+    track(EVENT_OPENED, { quelle: source });
     setOpen(true);
   };
 
@@ -89,6 +114,8 @@ export default function AccessRequestButton({
     const openFromHash = () => {
       if (window.location.hash !== `#${openOnHash}`) return;
       openedAt.current = Date.now();
+      openedFrom.current = 'direktlink';
+      track(EVENT_OPENED, { quelle: 'direktlink' });
       setOpen(true);
     };
     const timer = window.setTimeout(openFromHash, 0);
@@ -147,6 +174,7 @@ export default function AccessRequestButton({
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        track(EVENT_FAILED, { quelle: openedFrom.current, grund: failureFor(response.status) });
         if (data.fieldErrors) {
           setErrors(data.fieldErrors);
           if (STEP_ONE.some((key) => data.fieldErrors[key])) setStep(1);
@@ -154,8 +182,11 @@ export default function AccessRequestButton({
         setFormError(data.message || 'Die Anfrage konnte nicht gesendet werden.');
         return;
       }
+      // Erst nach der Antwort des Servers zählen, nicht schon beim Klick
+      track(EVENT_SENT, { quelle: openedFrom.current });
       setSent(true);
     } catch {
+      track(EVENT_FAILED, { quelle: openedFrom.current, grund: 'verbindung' });
       setFormError('Keine Verbindung. Bitte versuchen Sie es noch einmal.');
     } finally {
       setIsSending(false);

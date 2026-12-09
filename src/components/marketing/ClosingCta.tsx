@@ -84,7 +84,7 @@ export default function ClosingCta({ demoHref }: { demoHref: string }) {
             >
               Live Demo
             </a>
-            <AccessRequestButton className="inline-flex h-11 items-center rounded-full border border-border-strong px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
+            <AccessRequestButton source="abschluss" className="inline-flex h-11 items-center rounded-full border border-border-strong px-6 text-15 font-semibold text-heading transition-colors duration-150 hover:bg-fill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" />
           </div>
           <a
             href={HANDBOOK_PATH}
