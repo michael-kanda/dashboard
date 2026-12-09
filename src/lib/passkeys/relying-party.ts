@@ -26,6 +26,16 @@ export function relyingPartyFor(rawHost: string | null | undefined): RelyingPart
   return { rpID, origin: `${isLocal ? 'http' : 'https'}://${host}` };
 }
 
+/**
+ * Kennung des Kontos im Passkey (user.id in WebAuthn), base64url. Beim Einrichten
+ * steckt die Konto-ID als UTF-8 im Passkey; Browser erwarten sie in dieser Form zurück.
+ */
+export function userHandleFor(userId: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(userId)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
 /** Kurzer Gerätename für die Liste im Konto, aus dem User-Agent beim Einrichten. */
 export function deviceNameFromUserAgent(userAgent: string | null | undefined): string {
   const ua = userAgent ?? '';

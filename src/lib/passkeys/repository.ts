@@ -75,6 +75,23 @@ export async function listPasskeys(userId: string): Promise<PasskeyListItem[]> {
   });
 }
 
+/**
+ * Aktuelle Adresse und Zahl der Passkeys eines Kontos, frisch aus der Datenbank.
+ * Die Sitzung behält die Adresse vom Login; nach einer Änderung wäre sie veraltet.
+ */
+export async function passkeyOwner(userId: string): Promise<{ email: string; passkeyCount: number } | null> {
+  return guard(async () => {
+    const { rows } = await sql<{ email: string; passkey_count: string | number }>`
+      SELECT u.email, COUNT(p.id) AS passkey_count
+      FROM users u LEFT JOIN user_passkeys p ON p.user_id = u.id
+      WHERE u.id = ${userId}::uuid
+      GROUP BY u.email
+    `;
+    const row = rows[0];
+    return row ? { email: row.email, passkeyCount: Number(row.passkey_count) } : null;
+  });
+}
+
 /** Credential-IDs des Kontos, damit dasselbe Gerät nicht doppelt eingerichtet wird. */
 export async function listCredentialIds(userId: string): Promise<{ id: string; transports?: string[] }[]> {
   return guard(async () => {

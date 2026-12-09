@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { logger } from '@/lib/logger';
 import { relyingPartyFor } from '@/lib/passkeys/relying-party';
-import { PasskeysUnavailableError, TooManyChallengesError, deletePasskey, listPasskeys } from '@/lib/passkeys/repository';
+import { PasskeysUnavailableError, TooManyChallengesError, deletePasskey, listPasskeys, passkeyOwner } from '@/lib/passkeys/repository';
 import { createRegistrationOptions, finishRegistration } from '@/lib/passkeys/webauthn';
 
 export const dynamic = 'force-dynamic';
@@ -49,7 +49,9 @@ export async function POST(request: NextRequest) {
 
   try {
     if (action === 'options') {
-      const options = await createRegistrationOptions({ id: account.id, email: account.email }, rp);
+      // Adresse aus der Datenbank: die Sitzung kennt nur die vom Login, auch nach einer Änderung.
+      const email = (await passkeyOwner(account.id))?.email ?? account.email;
+      const options = await createRegistrationOptions({ id: account.id, email }, rp);
       if ('error' in options) return NextResponse.json({ message: options.error }, { status: 409 });
       return NextResponse.json(options);
     }

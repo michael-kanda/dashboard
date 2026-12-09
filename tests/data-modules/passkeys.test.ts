@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deviceNameFromUserAgent, relyingPartyFor } from '../../src/lib/passkeys/relying-party.ts';
+import { deviceNameFromUserAgent, relyingPartyFor, userHandleFor } from '../../src/lib/passkeys/relying-party.ts';
 import { passkeyErrorMessage } from '../../src/lib/passkeys/client-messages.ts';
 
 test('relying party follows the dashboard host', () => {
@@ -32,4 +32,10 @@ test('browser errors become plain messages', () => {
   assert.match(passkeyErrorMessage(duplicate, 'register'), /bereits ein Passkey/);
   assert.equal(passkeyErrorMessage(new Error('Höchstens 10 Passkeys pro Konto.'), 'register'), 'Höchstens 10 Passkeys pro Konto.');
   assert.match(passkeyErrorMessage({}, 'login'), /mit Passwort anmelden/);
+});
+
+test('user handle matches the id stored in the passkey', () => {
+  for (const id of ['28e35d3b-78bf-4caf-a73d-2dddce9ff44c', 'a', 'äöü-ß']) {
+    assert.equal(userHandleFor(id), Buffer.from(new TextEncoder().encode(id)).toString('base64url'), id);
+  }
 });

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import ThemeProvider from '@/components/ThemeProvider';
 import Sidebar from '@/components/layout/Sidebar';
 import Footer from '@/components/layout/Footer';
+import PasskeyNameSync from '@/components/PasskeyNameSync';
 import type { ThemeBrand } from '@/lib/theme';
 
 export default function MainLayout({ children, brand }: { children: React.ReactNode; brand?: ThemeBrand }) {
@@ -32,6 +33,7 @@ export default function MainLayout({ children, brand }: { children: React.ReactN
     <ThemeProvider>
       <div className="flex min-h-screen flex-col bg-page md:flex-row">
         <Sidebar brand={brand} />
+        <PasskeyNameSync />
         <div className="app-content flex flex-col flex-1 min-w-0">
           <main className="flex-grow">{children}</main>
           <Footer />
