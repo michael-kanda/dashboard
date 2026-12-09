@@ -12,8 +12,8 @@ import {
   EnvelopeCheckFill,
   EnvelopePaperFill,
   FileEarmarkBarGraphFill,
-  FlagFill,
   GeoAltFill,
+  Google,
   Grid1x2Fill,
   Link45deg,
   LightbulbFill,
@@ -32,7 +32,7 @@ import { getRatingSummary, type RatingSummary } from '@/lib/site-rating';
 
 const PAGE_TITLE = 'DataPeak – SEO- und KI-Sichtbarkeit in einem Dashboard';
 const PAGE_DESCRIPTION =
-  'DataPeak bündelt Search Console, Analytics, Google Ads und KI-Traffic aus ChatGPT & Co. in einem Dashboard. DataMax erklärt die Zahlen in Klartext.';
+  'DataPeak bündelt Search Console, Analytics, Google Ads, Googles KI-Antworten und KI-Traffic aus ChatGPT & Co. in einem Dashboard. DataMax erklärt die Zahlen in Klartext.';
 const OG_IMAGE = `${MARKETING_ORIGIN}/og-datapeak.png`;
 
 export const metadata: Metadata = {
@@ -76,7 +76,7 @@ const PILLARS = [
   },
   {
     title: 'KI-Suche messbar',
-    text: 'DataPeak zeigt, wie viele Besucher über ChatGPT, Perplexity, Gemini und Claude kommen und welche Seiten sie aufrufen. Lange, fragenartige Google-Suchen zeigt das Fragen-Radar.',
+    text: 'DataPeak zeigt, wie oft Google Ihre Seiten in AI Overviews und im AI Mode einblendet und wie viele Besucher über ChatGPT, Perplexity, Gemini und Claude kommen. Lange, fragenartige Google-Suchen zeigt das Fragen-Radar.',
   },
   {
     title: 'In Klartext erklärt',
@@ -102,6 +102,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Search, title: 'Top 100 Suchanfragen.', text: 'Mit der Seite, die jeweils dafür rankt.' },
   { icon: EnvelopeCheckFill, title: 'Abschlüsse & Anfragen.', text: 'Anfragen, Buchungen und Käufe, getrennt von Klicks auf Telefon oder E-Mail.' },
+  { icon: Google, title: 'Google-KI-Antworten.', text: 'Wie oft Google Ihre Seiten in AI Overviews und im AI Mode zeigt und wie oft darauf geklickt wird.' },
   { icon: Stars, title: 'KI-Traffic pro Modell.', text: 'Sitzungen, Conversions und Verlauf für jede KI-Quelle.' },
   { icon: BellFill, title: 'Frühwarnung.', text: 'Auffälligkeiten markiert das Dashboard; bricht der Traffic deutlich ein, wird Ihre Betreuung automatisch gewarnt.' },
   { icon: GeoAltFill, title: 'Lokale Sichtbarkeit.', text: 'Standorte auf der Karte, mit Unternehmensprofil und Vergleich.' },
@@ -110,8 +111,7 @@ const FEATURES = [
   { icon: FileEarmarkBarGraphFill, title: 'PDF-Bericht.', text: 'Eine saubere Zusammenfassung auf Knopfdruck.' },
   { icon: EnvelopePaperFill, title: 'Monatsbericht per E-Mail.', text: 'Am 1. jedes Monats die wichtigsten Zahlen, kurz eingeordnet von DataMax.' },
   { icon: Bullseye, title: 'Ziele mit Fortschritt.', text: 'Etwa +15 % Klicks bis Juni, mit Balken und Status im Dashboard.' },
-  { icon: FlagFill, title: 'Markierungen im Verlauf.', text: 'Relaunch, Kampagne, Wetter und Feiertage als Hinweis im Diagramm.' },
-  { icon: CalendarRange, title: 'Vergleich mit dem Vorjahr.', text: 'Dieselben Kalendertage ein Jahr zuvor, mit Vorjahreslinie im Verlauf.' },
+  { icon: CalendarRange, title: 'Verlauf mit Vorjahr.', text: 'Vorjahreslinie, Wetter, Feiertage und eigene Markierungen wie ein Relaunch im Diagramm.' },
 ];
 
 const TRUST = [
@@ -133,6 +133,10 @@ const FAQ = [
       {
         q: 'Wie aktuell sind die Zahlen?',
         a: 'Die Zahlen der letzten 30 Tage aktualisiert DataPeak einmal täglich im Hintergrund, längere Zeiträume alle zwei bis sieben Tage. Alle Zeiträume reichen bis gestern; die Werte der letzten zwei bis drei Tage ergänzt Google oft noch. Beim Öffnen sehen Sie sofort den zuletzt gespeicherten Stand.',
+      },
+      {
+        q: 'Sehe ich, ob Google meine Website in KI-Antworten zeigt?',
+        a: 'Ja. Der Bereich „Google GenAI Sichtbarkeit“ zeigt, wie oft Google Ihre Seiten in AI Overviews und im AI Mode eingeblendet hat, wie oft darauf geklickt wurde und welche Seiten das waren. Die Zahlen kommen direkt aus der Search Console, ab dem 18. Mai 2026. Eine Position oder die Suchbegriffe gibt Google dafür nicht heraus.',
       },
       {
         q: 'Woher weiß DataPeak, wie viele Besucher von ChatGPT kommen?',
@@ -315,7 +319,7 @@ export default async function LandingPage() {
             Ihre Daten. Endlich verständlich<span className="text-accent">.</span>
           </h1>
           <p className="mt-6 max-w-[520px] text-18 leading-[1.55] text-body">
-            DataPeak bündelt Search Console, Analytics, Google Ads und KI-Traffic in einem Dashboard. Der KI-Assistent
+            DataPeak bündelt Search Console, Analytics, Google Ads, Googles KI-Antworten und KI-Traffic in einem Dashboard. Der KI-Assistent
             DataMax erklärt, was die Zahlen bedeuten und was als Nächstes zu tun ist.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -405,7 +409,7 @@ export default async function LandingPage() {
           <SectionHeading
             eyebrow="Dashboard"
             title="Alles im Blick."
-            lead="Vom ersten Klick in Google bis zur Anfrage über ChatGPT: DataPeak zeigt, woher Ihre Besucher kommen und was sie suchen."
+            lead="Von der Google-Suche über Googles KI-Antworten bis zur Anfrage über ChatGPT: DataPeak zeigt, wo Ihre Website auftaucht, woher Ihre Besucher kommen und was sie suchen."
           />
           <div className="dp-reveal mt-12">
             <DashboardTour />

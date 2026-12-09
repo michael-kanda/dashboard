@@ -89,7 +89,7 @@
       <ul class="dots">
         <li>Führt Search Console, Analytics 4, Google Ads und Google-Unternehmensprofile in einem Dashboard zusammen, optional auch die Fragen an Ihren Chatbot Charlotte.</li>
         <li>Vergleicht jeden Zeitraum mit dem gleich langen Zeitraum davor oder mit dem Vorjahr.</li>
-        <li>Zeigt, wie viele Besucher über KI-Dienste wie ChatGPT oder Perplexity kommen.</li>
+        <li>Zeigt, wie oft Google Ihre Seiten in seinen KI-Antworten einblendet und wie viele Besucher über KI-Dienste wie ChatGPT oder Perplexity kommen.</li>
         <li>Erklärt mit DataMax Veränderungen in Klartext und schlägt nächste Schritte vor.</li>
         <li>Erstellt einen Bericht zum Drucken, einen Gastlink zum Teilen und auf Wunsch einen Monatsbericht per E-Mail.</li>
         <li>Zeigt vereinbarte Ziele mit Fortschritt und warnt Ihre Betreuung, wenn die Zahlen deutlich einbrechen.</li>
@@ -197,7 +197,7 @@
     <tr><td>Kennzahlen, Ziele</td><td>Die acht wichtigsten Zahlen (Kapitel 4, 5), Abschlüsse &amp; Anfragen (5) und Ihre Ziele (13).</td></tr>
     <tr><td>Verlauf &amp; Analyse</td><td>Tagesverlauf mit Wetter, Feiertagen und Ihren Markierungen.</td></tr>
     <tr><td>Lokale Sichtbarkeit</td><td>Ihre Standorte auf der Karte (Kapitel 9).</td></tr>
-    <tr><td>Google GenAI Sichtbarkeit</td><td>Vorbereitet für Googles KI-Suche, vorerst ein Platzhalter (Kapitel 7).</td></tr>
+    <tr><td>Google GenAI Sichtbarkeit</td><td>Googles KI-Antworten: Einblendungen und Klicks (Kapitel 7).</td></tr>
     <tr><td>KI-Traffic</td><td>Besuche aus ChatGPT &amp; Co. und das Fragen-Radar (Kapitel 6 und 7).</td></tr>
     <tr><td>Suchanfragen, Landingpages, Indexierung</td><td>Wonach gesucht wird, welche Seiten wirken, was Google kennt (Kapitel 8).</td></tr>
     <tr><td>Zugriffe nach Channel, Land, Endgerät</td><td>Woher die Besucher kommen.</td></tr>
@@ -386,9 +386,9 @@
   <div class="box honest">
     <div class="lbl">Gut zu wissen</div>
     <ul class="dots" style="margin:2px 0 0">
-      <li>DataPeak sieht nur Besuche, also Klicks aus einer KI-Antwort. Wie oft eine KI Ihre Firma <b>erwähnt</b>, ohne dass jemand klickt, misst DataPeak nicht.</li>
+      <li>Bei ChatGPT &amp; Co. sieht DataPeak nur Besuche, also Klicks aus einer KI-Antwort. Wie oft diese Dienste Ihre Firma <b>erwähnen</b>, ohne dass jemand klickt, misst DataPeak nicht.</li>
       <li>Manche KI-Apps übergeben keine Herkunft. Solche Besuche landen in Analytics bei „Direkt“ und fehlen hier. Die echte Zahl ist also eher höher.</li>
-      <li>Googles eigene KI-Antworten (AI Overviews, AI Mode) zählt Analytics zur normalen Google-Suche. Getrennte Zahlen dazu liefert Google noch nicht (Kapitel 7).</li>
+      <li>Besuche aus Googles eigenen KI-Antworten (AI Overviews, AI Mode) zählt Analytics zur normalen Google-Suche. Wie oft Google Sie dort zeigt und wie oft daraus geklickt wird, steht in Kapitel 7.</li>
       <li>Bei kleinen Zahlen sind Prozentangaben wenig aussagekräftig: Von 2 auf 4 Besuche sind schon +100 %.</li>
     </ul>
   </div>
@@ -401,7 +401,14 @@
   <p class="lead">Zwei Auswertungen zeigen, wie Ihre Website in der KI-Suche von Google vorkommt und wie Menschen ihre Fragen formulieren.</p>
 
   <h3>Google GenAI Sichtbarkeit</h3>
-  <p>Dieser Bereich ist für Googles KI-Suche (AI Overviews und AI Mode) vorbereitet: wie oft Ihre Seiten dort eingeblendet werden und welche. Google zeigt den AI Mode bisher nur teilweise in der Search Console und bietet dafür noch keine Schnittstelle. Bis dahin steht hier „Noch keine offiziellen Google-GenAI-Daten sichtbar“. Sobald Google die Daten freigibt, füllt sich der Bereich von selbst.</p>
+  <div class="figure" style="padding:12px 16px">
+    <div class="ui" style="padding:10px 12px">
+      <div class="small" style="margin-bottom:4px">Quelle: Search Console · AI Overviews &amp; AI Mode</div>
+      <div class="qrow">Einblendungen <span>3.267 · +31 %</span></div>
+      <div class="qrow">Klicks <span>99 · Klickrate 3 %</span></div>
+    </div>
+  </div>
+  <p>Hier sehen Sie, wie oft Google Ihre Seiten in seinen KI-Antworten eingeblendet hat (AI Overviews über den Suchergebnissen und AI Mode) und wie oft jemand von dort auf Ihre Website geklickt hat. Dazu der Verlauf und die Seiten, die Google nennt, als <span class="kbd">CSV</span> ladbar. Die Zahlen kommen direkt aus der Search Console, ab dem <b>18. Mai 2026</b> und ohne Position oder Suchbegriffe; frühere Tage fehlen.</p>
 
   <h3>Fragen-Radar</h3>
   <div class="figure" style="padding:12px 16px">
@@ -441,7 +448,7 @@
 
   <h3>Als CSV herunterladen</h3>
   <ol class="steps">
-    <li>Beim gewünschten Bereich auf <span class="kbd">CSV</span> klicken. Möglich bei Top Suchanfragen, Top Landingpages, Fragen-Radar und Indexierungsstatus.</li>
+    <li>Beim gewünschten Bereich auf <span class="kbd">CSV</span> klicken. Möglich bei Top Suchanfragen, Top Landingpages, Google GenAI Sichtbarkeit, Fragen-Radar und Indexierungsstatus.</li>
     <li>Die Datei öffnet sich in Excel oder Numbers direkt richtig (Trennzeichen Semikolon, Umlaute korrekt).</li>
   </ol>
 
@@ -766,9 +773,9 @@
     <tr><td>Daten bis gestern</td><td>Heute ist nie enthalten, und die letzten zwei bis drei Tage ergänzt Google noch.</td></tr>
     <tr><td>Vorjahr nur 16 Monate zurück</td><td>So lange speichert die Search Console. Ab 6 Monaten Zeitraum gibt es für Klicks und Impressionen keinen Vorjahreswert.</td></tr>
     <tr><td>Analytics zählt nicht alle</td><td>Wer Cookies ablehnt, fehlt ganz oder wird geschätzt. Besucherzahlen sind Untergrenzen.</td></tr>
-    <tr><td>KI-Erwähnungen ohne Klick</td><td>Wie oft ChatGPT &amp; Co. Sie nennen, ohne dass jemand klickt, kann DataPeak nicht messen.</td></tr>
+    <tr><td>KI-Erwähnungen ohne Klick</td><td>Wie oft ChatGPT &amp; Co. Sie nennen, ohne dass jemand klickt, kann DataPeak nicht messen. Nur für Googles eigene KI-Antworten gibt es Einblendungen (Kapitel 7).</td></tr>
     <tr><td>Fragen-Radar ist ein Hinweis</td><td>Es zeigt lange Google-Suchen, keine Fragen aus KI-Assistenten.</td></tr>
-    <tr><td>Noch keine Zahlen zu Googles KI-Suche</td><td>Für AI Overviews und AI Mode gibt es noch keine Schnittstelle. „Google GenAI Sichtbarkeit“ bleibt bis dahin ein Platzhalter.</td></tr>
+    <tr><td>Googles KI-Suche nur in Summen</td><td>Für AI Overviews und AI Mode liefert Google Einblendungen und Klicks erst ab dem 18. Mai 2026, ohne Position und ohne Suchbegriffe.</td></tr>
     <tr><td>DataMax kann sich irren</td><td>Wichtige Aussagen im Dashboard nachprüfen. DataMax merkt sich nur die letzten Nachrichten des Gesprächs.</td></tr>
     <tr><td>Keine Rankings auf Knopfdruck</td><td>Positionen sind Durchschnittswerte aus der Search Console, keine tagesaktuelle Platzierung.</td></tr>
     <tr><td>Keine Konkurrenzdaten</td><td>DataPeak sieht nur Ihre eigenen Konten, nicht die Ihrer Mitbewerber.</td></tr>

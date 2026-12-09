@@ -56,8 +56,8 @@
     ],
     "label": "Google-KI",
     "title": "Google GenAI Sichtbarkeit",
-    "text": "Vorbereitet für Googles KI-Suche (AI Overviews und AI Mode): wie oft Ihre Seiten dort eingeblendet werden. Bis Google dafür eine Schnittstelle anbietet, steht hier ein Platzhalter, auch in der Demo.",
-    "honest": "Lange, fragenartige Google-Suchen, wie sie typisch für die KI-Suche sind, zeigt bis dahin das Fragen-Radar im Bereich KI-Traffic."
+    "text": "Wie oft Google Ihre Seiten in seinen KI-Antworten (AI Overviews und AI Mode) zeigt und wie oft darauf geklickt wird, mit Verlauf und den Seiten, die Google dort nennt. Die Zahlen kommen direkt aus der Search Console.",
+    "honest": "Google liefert diese Zahlen erst ab dem 18. Mai 2026 und ohne Position oder Suchbegriffe. Besuche aus ChatGPT und Co. zeigt der Bereich KI-Traffic."
   },
   {
     "id": "ki-traffic",
@@ -67,7 +67,7 @@
     "label": "KI-Traffic",
     "title": "KI-Traffic",
     "text": "Besuche aus ChatGPT, Perplexity, Gemini, Claude und anderen KI-Diensten, nach Quelle getrennt und mit Verlauf. Dazu das Fragen-Radar mit langen, fragenartigen Google-Suchen.",
-    "honest": "DataPeak sieht nur Klicks aus einer KI-Antwort. Wie oft eine KI Ihre Firma erwähnt, ohne dass jemand klickt, misst es nicht."
+    "honest": "Bei ChatGPT und Co. sieht DataPeak nur Klicks aus einer KI-Antwort. Wie oft diese Dienste Ihre Firma erwähnen, ohne dass jemand klickt, misst es nicht."
   },
   {
     "id": "suche",

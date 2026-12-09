@@ -9,13 +9,14 @@ export const dynamic = 'force-dynamic';
 
 const BODY = `# DataPeak
 
-> DataPeak ist ein Dashboard für SEO- und KI-Sichtbarkeit aus Österreich. Es bündelt Google Search Console, Google Analytics 4, Google Ads und Google-Unternehmensprofile an einem Ort und zeigt, wie viele Besucher über KI-Assistenten wie ChatGPT, Perplexity, Gemini und Claude kommen. Der KI-Assistent DataMax erklärt die Zahlen in Klartext und schlägt nächste Schritte vor.
+> DataPeak ist ein Dashboard für SEO- und KI-Sichtbarkeit aus Österreich. Es bündelt Google Search Console, Google Analytics 4, Google Ads und Google-Unternehmensprofile an einem Ort. Es zeigt, wie oft Google die Seiten in seinen KI-Antworten (AI Overviews, AI Mode) einblendet und wie viele Besucher über KI-Assistenten wie ChatGPT, Perplexity, Gemini und Claude kommen. Der KI-Assistent DataMax erklärt die Zahlen in Klartext und schlägt nächste Schritte vor.
 
 DataPeak ist nicht frei registrierbar: Zugänge werden auf Anfrage eingerichtet, das Projekt wird von uns betreut. Anbieter: Michael Kanda, Wien. Sprache: Deutsch.
 
 ## Funktionen
 
 - Top 100 Suchanfragen aus der Search Console, jeweils mit der Seite, die dafür rankt
+- Google GenAI Sichtbarkeit: Einblendungen und Klicks in AI Overviews und AI Mode aus der Search Console (ab 18.05.2026), mit Verlauf und den genannten Seiten
 - KI-Traffic pro Quelle (ChatGPT, Perplexity, Gemini, Claude u. a.) aus Google Analytics 4, mit Sitzungen, Conversions und Folgeseiten
 - Fragen-Radar: lange, fragenartige Suchanfragen ab sechs Wörtern
 - Frühwarnung: wöchentliche Prüfung auf Einbrüche bei Klicks oder Besuchern, Indexverluste und hängende Datenaktualisierung
