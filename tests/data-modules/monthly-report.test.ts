@@ -24,6 +24,20 @@ const data = {
   aiTraffic: { totalSessions: 312, totalSessionsChange: 41 },
 } as unknown as ProjectDashboardData;
 
+test('Kennzahlen: Googles KI-Antworten nur mit echten Zahlen', () => {
+  const withGenAi = {
+    ...data,
+    googleGenAi: { status: 'available', totalImpressions: 3267, impressionsChange: 31.4, totalClicks: 99, clicksChange: 26.8 },
+  } as unknown as ProjectDashboardData;
+  const rows = buildReportMetrics(withGenAi).filter((m) => m.label.includes('KI-Antworten'));
+  assert.deepEqual(rows.map((m) => [m.label, m.value, m.change, m.source]), [
+    ['Einblendungen in Googles KI-Antworten', '3.267', 31.4, 'GSC'],
+    ['Klicks aus Googles KI-Antworten', '99', 26.8, 'GSC'],
+  ]);
+  const failed = { ...data, googleGenAi: { status: 'api_unsupported', totalImpressions: 0 } } as unknown as ProjectDashboardData;
+  assert.ok(!buildReportMetrics(failed).some((m) => m.label.includes('KI-Antworten')));
+});
+
 test('Berichtsmonat ist der Vormonat, auch über den Jahreswechsel', () => {
   assert.deepEqual(reportPeriod(new Date('2026-12-01T07:15:00Z')), { key: '2026-11', label: 'November 2026', lastDay: '2026-11-30' });
   assert.deepEqual(reportPeriod(new Date('2027-01-01T07:15:00Z')), { key: '2026-12', label: 'Dezember 2026', lastDay: '2026-12-31' });

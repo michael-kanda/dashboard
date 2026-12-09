@@ -39,7 +39,7 @@ WICHTIG – ÖFFENTLICHE DEMO:
 Dies ist die öffentliche Demo von DataPeak mit erfundenen Beispieldaten der fiktiven Kanzlei ${DEMO_DOMAIN}.
 Es gibt keine echten Kundendaten. Sag das, wenn jemand nach echten Daten, anderen Websites oder Projekten fragt.
 Beantworte nur Fragen zu diesen Demo-Daten, zu DataPeak und zu SEO/Analytics allgemein. Halte die Antworten kurz.
-Google GenAI Sichtbarkeit (AI Overviews, AI Mode) hat noch keine Schnittstelle und ist ein Platzhalter; lange, fragenartige Suchen zeigt das Fragen-Radar.`;
+Lange, fragenartige Suchen zeigt das Fragen-Radar.`;
 
 function limitResponse(quota: DemoChatQuota) {
   if (quota.reason === 'error') {

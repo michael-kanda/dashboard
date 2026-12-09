@@ -36,6 +36,7 @@ export function buildReportMetrics(data: ProjectDashboardData): ReportMetric[] {
   const visitorsSource = data.analyticsSource === 'vercel' ? 'Vercel' : 'GA4';
   // Mit zugeordneten Abschlüssen zählen nur echte Abschlüsse, keine Klicks auf Telefon oder E-Mail.
   const goals = data.conversionGoals && data.analyticsSource !== 'vercel' && data.conversionGoals.total.current > 0 ? data.conversionGoals : null;
+  const genAi = data.googleGenAi?.status === 'available' && data.googleGenAi.totalImpressions > 0 ? data.googleGenAi : null;
   const rows: Array<ReportMetric | null> = [
     kpis.clicks ? { label: 'Klicks aus der Google-Suche', value: number.format(kpis.clicks.value), change: finiteOrNull(kpis.clicks.change), source: 'GSC' } : null,
     kpis.impressions ? { label: 'Impressionen in der Google-Suche', value: number.format(kpis.impressions.value), change: finiteOrNull(kpis.impressions.change), source: 'GSC' } : null,
@@ -45,6 +46,13 @@ export function buildReportMetrics(data: ProjectDashboardData): ReportMetric[] {
       : kpis.conversions && kpis.conversions.value > 0 ? { label: 'Conversions', value: number.format(kpis.conversions.value), change: finiteOrNull(kpis.conversions.change), source: 'GA4' } : null,
     data.aiTraffic && data.aiTraffic.totalSessions > 0
       ? { label: 'Besuche über KI-Assistenten', value: number.format(data.aiTraffic.totalSessions), change: finiteOrNull(data.aiTraffic.totalSessionsChange), source: 'GA4' }
+      : null,
+    // Googles eigene KI-Antworten (AI Overviews, AI Mode), offizielle Zahlen aus der Search Console.
+    genAi
+      ? { label: 'Einblendungen in Googles KI-Antworten', value: number.format(genAi.totalImpressions), change: finiteOrNull(genAi.impressionsChange), source: 'GSC' }
+      : null,
+    genAi && typeof genAi.totalClicks === 'number'
+      ? { label: 'Klicks aus Googles KI-Antworten', value: number.format(genAi.totalClicks), change: finiteOrNull(genAi.clicksChange), source: 'GSC' }
       : null,
   ];
   return rows.filter((row): row is ReportMetric => row !== null);

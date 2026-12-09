@@ -129,3 +129,44 @@ export function buildGoogleGenAiPerformance(input: {
     ...(input.availableFrom ? { availableFrom: input.availableFrom } : {}),
   };
 }
+
+/** Nur echte Zahlen aus der Search Console, ohne Fehler- oder Leerzustand. */
+export function hasGenAiFigures(genAi: GoogleGenAiPerformanceData | null | undefined): genAi is GoogleGenAiPerformanceData {
+  return Boolean(genAi && genAi.status === 'available' && genAi.totalImpressions > 0);
+}
+
+/**
+ * Kurzfassung der GenAI-Zahlen für KI-Prompts (DataMax-Chat, Monatsbericht).
+ * `null`, wenn es nichts zu sagen gibt. Der Vergleich bezieht sich immer auf die Vorperiode.
+ */
+export function genAiPromptSummary(
+  genAi: GoogleGenAiPerformanceData | null | undefined,
+  options: { topPages?: number } = {},
+): string | null {
+  if (!hasGenAiFigures(genAi)) return null;
+  const de = (value: number) => value.toLocaleString('de-DE');
+  const change = (value?: number) =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? ` (${value > 0 ? '+' : ''}${value.toFixed(1).replace('.', ',')} % zur Vorperiode)`
+      : '';
+  const lines = [
+    `Einblendungen in AI Overviews und AI Mode: ${de(genAi.totalImpressions)}${change(genAi.impressionsChange)}`,
+  ];
+  if (typeof genAi.totalClicks === 'number') {
+    const ctr = typeof genAi.ctr === 'number' ? `, Klickrate ${(genAi.ctr * 100).toFixed(1).replace('.', ',')} %` : '';
+    lines.push(`Klicks aus diesen KI-Antworten: ${de(genAi.totalClicks)}${change(genAi.clicksChange)}${ctr}`);
+  }
+  const topCount = options.topPages ?? 5;
+  if (topCount > 0 && genAi.topPages.length > 0) {
+    const pages = genAi.topPages
+      .slice(0, topCount)
+      .map((page) => `${page.key} (${de(page.impressions)}${typeof page.clicks === 'number' ? `, ${de(page.clicks)} Klicks` : ''})`)
+      .join('; ');
+    lines.push(`Meistgenannte Seiten: ${pages}`);
+  }
+  if (genAi.availableFrom) {
+    lines.push(`Hinweis: Google liefert diese Zahlen erst ab dem ${DATA_START_LABEL}, frühere Tage des Zeitraums fehlen.`);
+  }
+  lines.push('Quelle: Search Console. Keine Position und keine Suchbegriffe; Einblendung heißt nicht Besuch.');
+  return lines.join('\n');
+}

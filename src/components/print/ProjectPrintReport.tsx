@@ -12,6 +12,7 @@ import { buildDashboardViewModel } from '@/components/dashboard/view-model';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import { applyComparisonMode, type ComparisonMode } from '@/lib/comparison';
 import { Button } from '@/components/ui/Button';
+import { hasGenAiFigures } from '@/lib/google/gsc-genai';
 import ConversionGoalsPrintSection from './ConversionGoalsPrintSection';
 
 const TOP_QUERIES = 15;
@@ -158,6 +159,7 @@ export default function ProjectPrintReport({
   const breakdowns = model.modules.ga4.data.breakdowns;
   const showBreakdowns = model.render.trafficBreakdownCount > 0;
   const aiTraffic = model.modules.ga4.data.aiTraffic;
+  const genAi = hasGenAiFigures(data.googleGenAi) ? data.googleGenAi : null;
 
   return (
     <div className="print-report min-h-screen bg-white text-[#1d1d1f]">
@@ -321,6 +323,20 @@ export default function ProjectPrintReport({
                 ))}
               </tbody>
             </table>
+          </Section>
+        )}
+
+        {model.canShow('googleGenAi') && genAi && (
+          <Section title="Google-KI-Antworten">
+            <p className="text-12 text-[#3a3a3c]">
+              Google hat Ihre Seiten {number.format(genAi.totalImpressions)}-mal in AI Overviews und im AI Mode eingeblendet
+              {typeof genAi.impressionsChange === 'number' ? ` (${formatChange(genAi.impressionsChange)} zur Vorperiode)` : ''}
+              {typeof genAi.totalClicks === 'number'
+                ? `, ${number.format(genAi.totalClicks)}-mal wurde von dort auf Ihre Website geklickt${typeof genAi.clicksChange === 'number' ? ` (${formatChange(genAi.clicksChange)})` : ''}`
+                : ''}
+              .
+              {genAi.availableFrom ? ' Google liefert diese Zahlen erst ab dem 18. Mai 2026.' : ''}
+            </p>
           </Section>
         )}
 

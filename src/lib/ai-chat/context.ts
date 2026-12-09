@@ -14,6 +14,7 @@ import { analyticsSourceNote } from '@/lib/vercel-analytics/ai-note';
 import { conversionGoalsChatContext } from '@/lib/conversion-goals';
 import { brandSplitChatContext } from '@/lib/brand-split';
 import { visitorBreakdownChatContext } from '@/lib/visitor-breakdown';
+import { genAiPromptSummary } from '@/lib/google/gsc-genai';
 
 // ============================================================================
 // HELPER: Wetter- & Feiertags-Kontext
@@ -445,6 +446,11 @@ HINWEIS: Conversions sind nur auf Kampagnen- und Anzeigengruppen-Ebene zuverlaes
   const visitorBreakdownText = data.visitorBreakdown ? visitorBreakdownChatContext(data.visitorBreakdown) : '';
   const visitorBreakdownSection = visitorBreakdownText ? `\n${visitorBreakdownText}\n` : '';
 
+  const genAiSummary = genAiPromptSummary(data.googleGenAi);
+  const genAiSection = genAiSummary
+    ? `\n=== GOOGLE-KI-ANTWORTEN (AI Overviews, AI Mode) ===\n${genAiSummary}\nNicht mit KI-Traffic verwechseln: Das hier sind Einblendungen und Klicks in Googles eigenen KI-Antworten, KI-Traffic sind Besuche aus ChatGPT & Co. laut Analytics.\n`
+    : '';
+
   // Wetter- und Feiertagskontext
   const weatherSection = buildWeatherContext(data.weatherData);
   const holidaySection = buildHolidayContext(dateRange, country || 'AT');
@@ -462,7 +468,7 @@ ${kpiLine('Impressionen', kpis.impressions)}
 ${kpiLine('Conversions', kpis.conversions)}
 ${kpiLine('Interaktionsrate', kpis.engagementRate, rate)}
 ${kpiLine('Bounce Rate', kpis.bounceRate, rate)}
-${conversionGoalsSection}${brandSplitSection}${visitorBreakdownSection}${aiTrafficSection}
+${conversionGoalsSection}${brandSplitSection}${visitorBreakdownSection}${aiTrafficSection}${genAiSection}
 === TOP KEYWORDS ===
 ${topKeywords}
 

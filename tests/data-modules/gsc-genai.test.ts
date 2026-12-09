@@ -4,6 +4,7 @@ import {
   GOOGLE_GENAI_DATA_START,
   buildGoogleGenAiPerformance,
   clampGenAiDateRange,
+  genAiPromptSummary,
   isGenAiRangeFullyCovered,
   toGenAiBreakdown,
 } from '../../src/lib/google/gsc-genai.ts';
@@ -71,4 +72,23 @@ test('GenAI performance without rows reports no impressions instead of an error'
   assert.equal(result.totalImpressions, 0);
   assert.equal(result.totalClicks, 0);
   assert.equal(result.availableFrom, GOOGLE_GENAI_DATA_START);
+});
+
+test('GenAI prompt summary only with real figures, change labelled as Vorperiode', () => {
+  assert.equal(genAiPromptSummary(undefined), null);
+  assert.equal(genAiPromptSummary({ status: 'unavailable', totalImpressions: 0 } as never), null);
+  const text = genAiPromptSummary({
+    status: 'available',
+    totalImpressions: 3267,
+    impressionsChange: 31.4,
+    totalClicks: 99,
+    clicksChange: 26.8,
+    ctr: 0.0303,
+    topPages: [{ key: '/a/', impressions: 842, clicks: 31 }],
+    availableFrom: '2026-05-18',
+  } as never);
+  assert.ok(text?.includes('Einblendungen in AI Overviews und AI Mode: 3.267 (+31,4 % zur Vorperiode)'));
+  assert.ok(text?.includes('Klicks aus diesen KI-Antworten: 99 (+26,8 % zur Vorperiode), Klickrate 3,0 %'));
+  assert.ok(text?.includes('/a/ (842, 31 Klicks)'));
+  assert.ok(text?.includes('erst ab dem 18. Mai 2026'));
 });

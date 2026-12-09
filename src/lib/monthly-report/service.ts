@@ -35,7 +35,8 @@ const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
 const SUMMARY_INSTRUCTIONS = `Du bist DataMax, der KI-Assistent von DataPeak. Schreibe für die Inhaberin oder den Inhaber
 der Website eine kurze Einordnung des Monats in 3 bis 4 Sätzen auf Deutsch, in der Sie-Form, ohne Fachjargon.
 Nenne, was gut lief, und worauf man achten sollte; gibt es vereinbarte Ziele, ordne kurz ein, wie es um sie steht.
-Nutze nur die angegebenen Zahlen, erfinde nichts und
+Einblendungen in Googles KI-Antworten (AI Overviews, AI Mode) zeigen Sichtbarkeit, keine Besuche; verwechsle sie nicht
+mit den Besuchen über KI-Assistenten wie ChatGPT. Nutze nur die angegebenen Zahlen, erfinde nichts und
 nenne keine Ursachen als Tatsache. Keine Aufzählung, keine Überschrift, kein Markdown.`;
 
 /** Basis-URL für Links: Produktion app.datapeak.at, Previews ihre eigene Adresse. */
