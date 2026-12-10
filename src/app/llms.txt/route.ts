@@ -13,6 +13,8 @@ const BODY = `# DataPeak
 
 DataPeak ist nicht frei registrierbar: Zugänge werden auf Anfrage eingerichtet, das Projekt wird von uns betreut. Anbieter: Michael Kanda, Wien. Sprache: Deutsch.
 
+Kosten: ab 39 € pro Monat (zzgl. USt.), je nach Website (Firmenwebsite oder Webshop). Den genauen Preis gibt es nach der Anfrage.
+
 ## Funktionen
 
 - Top 100 Suchanfragen aus der Search Console, jeweils mit der Seite, die dafür rankt

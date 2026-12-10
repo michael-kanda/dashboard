@@ -127,6 +127,10 @@ const FAQ = [
     group: 'Daten und Funktionen',
     items: [
       {
+        q: 'Was kostet DataPeak?',
+        a: 'Ab 39 € pro Monat (zzgl. USt.). Der Preis richtet sich nach Ihrer Website: Eine Firmenwebsite eines kleinen Unternehmens braucht weniger als ein Webshop mit vielen Produkten und Datenquellen. Den genauen Preis nennen wir Ihnen gerne nach Ihrer Anfrage.',
+      },
+      {
         q: 'Welche Datenquellen bindet DataPeak an?',
         a: 'Google Search Console, Google Analytics 4, Google Ads und Google-Unternehmensprofile. Optional lässt sich der KI-Chatbot Charlotte (fragcharlotte.at) anbinden; dann zeigt das Dashboard auch, was Besucher den Chatbot fragen und welche Fragen offen blieben. Welche Bereiche im Dashboard erscheinen, lässt sich pro Projekt einstellen.',
       },
@@ -246,6 +250,22 @@ const buildStructuredData = (rating: RatingSummary | null) => ({
       inLanguage: 'de-AT',
       publisher: { '@id': `${MARKETING_ORIGIN}/#organization` },
       featureList: FEATURES.map((feature) => feature.title.replace(/\.$/, '')),
+      // Preis wie sichtbar in den FAQ („Was kostet DataPeak?“)
+      offers: {
+        '@type': 'Offer',
+        price: 39,
+        priceCurrency: 'EUR',
+        description: 'Ab 39 € pro Monat (zzgl. USt.), je nach Website',
+        availability: 'https://schema.org/InStock',
+        url: `${MARKETING_ORIGIN}/#faq`,
+        priceSpecification: {
+          '@type': 'UnitPriceSpecification',
+          price: 39,
+          priceCurrency: 'EUR',
+          valueAddedTaxIncluded: false,
+          referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode: 'MON' },
+        },
+      },
       ...(rating && {
         aggregateRating: {
           '@type': 'AggregateRating',
