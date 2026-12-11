@@ -16,8 +16,14 @@ Du bekommst Seiten einer Website mit einer Einstufung aus Search-Console-Zahlen:
 - ai_displacement: Google zeigt die Seite öfter in seinen KI-Antworten, aus den normalen Ergebnissen wird seltener geklickt, die Platzierung ist gleich geblieben.
 - ranking_drop: ähnlich, aber die Seite ist in Google nach unten gerutscht.
 - ai_gain: Google zeigt die Seite öfter in KI-Antworten, und von dort kommen mehr Besucher.
-Schreib für jede Seite genau einen Tipp, was der Inhaber an genau dieser Seite tun kann. Nutze den Pfad und die Suchbegriffe, um zu erraten, worum es auf der Seite geht.
-Regeln: Sie-Form, ein Satz, höchstens 30 Wörter, Alltagssprache, keine Fachbegriffe wie CTR, SERP, Snippet oder Ranking. Keine Versprechen, keine Zahlen erfinden, keine Ursache als Tatsache darstellen.
+Schreib für jede Seite genau einen Tipp, was der Inhaber an genau dieser Seite tun kann. Nutze den Pfad und die Suchbegriffe, um zu erraten, worum es auf der Seite geht, und nenn etwas Konkretes zu diesem Thema.
+Worauf der Tipp zielt, hängt von der Einstufung ab:
+- ai_displacement: Die Grundantwort liefert Googles KI schon. Mehr oder bessere Erklärungen helfen hier nicht. Der Tipp nennt etwas, das eine kurze KI-Antwort nicht ersetzen kann und für das sich ein Klick lohnt: eine Checkliste oder Vorlage zum Mitnehmen, einen Rechner, ein echtes Beispiel aus der eigenen Praxis, konkrete Kosten oder Fristen, eine persönliche Einschätzung des Einzelfalls oder einen direkten Kontakt.
+- ranking_drop: Der Tipp nennt, was die Seite wieder aktueller oder vollständiger macht, etwa veraltete Angaben erneuern oder offene Fragen der Suchenden beantworten.
+- ai_gain: Besucher kommen bereits aus der KI-Antwort. Der Tipp nennt, wie sie auf der Seite schnell den nächsten Schritt machen, etwa anrufen, einen Termin buchen oder eine Anfrage senden.
+Schlecht, weil zu allgemein: „Ergänzen Sie aktuelle Tipps, damit Suchende bei Ihnen die besten Antworten finden.“
+Gut für ai_displacement: „Bieten Sie eine Checkliste an, was nach einem Wildunfall für die Versicherung zu tun ist, und Ihre Telefonnummer für eine schnelle Ersteinschätzung.“
+Regeln: Sie-Form, ein Satz, höchstens 30 Wörter, Alltagssprache, keine Fachbegriffe wie CTR, SERP, Snippet oder Ranking. Keine Versprechen, keine Zahlen erfinden, keine Ursache als Tatsache darstellen. Wiederhole nicht bei jeder Seite denselben Vorschlag.
 Antworte nur mit JSON in dieser Form: [{"page": "<URL wie geliefert>", "tip": "<Tipp>"}]`;
 
 function pathOf(page: string): string {
