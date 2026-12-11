@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowLeftRight, InfoCircle, Lightbulb } from 'react-bootstrap-icons';
+import { useId, useState } from 'react';
+import { ArrowLeftRight, ChevronDown, InfoCircle, Lightbulb } from 'react-bootstrap-icons';
 import type { GenAiDisplacementData, GenAiDisplacementItem, GenAiDisplacementKind } from '@/lib/dashboard-shared';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +11,15 @@ const KIND_LABEL: Record<GenAiDisplacementKind, { text: string; className: strin
   ai_displacement: { text: 'Wahrscheinlich KI', className: 'bg-warning-bg text-warning' },
   ranking_drop: { text: 'Eher Platzierung', className: 'bg-surface-tertiary text-muted' },
   ai_gain: { text: 'KI bringt Besucher', className: 'bg-success-bg text-success' },
+};
+
+const KIND_ORDER: GenAiDisplacementKind[] = ['ai_displacement', 'ranking_drop', 'ai_gain'];
+
+/** Kurztext für die Zähler im zugeklappten Kopf, z. B. „3 wahrscheinlich KI“. */
+const KIND_COUNT_LABEL: Record<GenAiDisplacementKind, string> = {
+  ai_displacement: 'wahrscheinlich KI',
+  ranking_drop: 'eher Platzierung',
+  ai_gain: 'KI bringt Besucher',
 };
 
 const KIND_EXPLANATION: Record<GenAiDisplacementKind, string> = {
@@ -100,55 +109,87 @@ function DisplacementRow({ item }: { item: GenAiDisplacementItem }) {
 }
 
 export default function GenAiDisplacementSection({ data }: { data?: GenAiDisplacementData }) {
+  const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const bodyId = useId();
   if (!data) return null;
   const items = showAll ? data.items : data.items.slice(0, VISIBLE_ITEMS);
   const hiddenCount = data.items.length - VISIBLE_ITEMS;
+  const counts = KIND_ORDER
+    .map((kind) => ({ kind, count: data.items.filter((item) => item.kind === kind).length }))
+    .filter((entry) => entry.count > 0);
 
   return (
-    <section id="section-genai-displacement" className="mt-6 border-t border-border-subtle pt-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h4 className="widget-section-title flex items-center gap-2 text-heading">
-          <ArrowLeftRight size={15} className="text-muted" aria-hidden="true" />
-          Nimmt Googles KI Ihnen Klicks weg?
-        </h4>
-        <span className="text-xs text-muted">gegenüber dem gleich langen Zeitraum davor</span>
-      </div>
-      <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted">
-        Wir vergleichen pro Seite die Nennungen in Googles KI-Antworten mit den Klicks aus den normalen Suchergebnissen.
-      </p>
-
-      {data.items.length ? (
-        <>
-          <ul className="mt-3 divide-y divide-border-subtle rounded-lg border border-border-subtle">
-            {items.map((item) => <DisplacementRow key={item.page} item={item} />)}
-          </ul>
-          {hiddenCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => setShowAll((value) => !value)}
-              className="mt-2 rounded-md px-2 py-1 text-sm font-semibold text-accent transition hover:bg-surface-secondary print:hidden"
-              aria-expanded={showAll}
-            >
-              {showAll ? 'Weniger anzeigen' : `Alle anzeigen (${hiddenCount} weitere)`}
-            </button>
-          ) : null}
-        </>
-      ) : (
-        <p className="mt-3 rounded-lg bg-surface-secondary px-4 py-3 text-sm text-body">
-          {data.checkedPages > 0
-            ? 'Bei keiner Ihrer Seiten sehen wir gerade, dass Googles KI Ihnen spürbar Klicks wegnimmt.'
-            : 'Noch zu wenig Daten: Für eine Aussage braucht eine Seite mehr Einblendungen in beiden Zeiträumen.'}
-        </p>
-      )}
-
-      <p className="mt-3 flex gap-1.5 text-xs leading-relaxed text-muted">
-        <InfoCircle className="mt-0.5 shrink-0" size={12} aria-hidden="true" />
-        <span>
-          Ein Hinweis, kein Beweis. Wir zeigen nur Seiten mit genug Daten. Die Tipps formuliert DataMax pro Seite.
-          Google liefert diese Zahlen erst ab dem 18. Mai 2026, ein Vergleich mit dem Vorjahr ist daher noch nicht möglich.
+    <section id="section-genai-displacement" className="mt-6 border-t border-border-subtle pt-3">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        data-tour-open
+        className="-mx-2 flex w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-surface-secondary"
+      >
+        <span className="flex min-w-[14rem] flex-1 items-center gap-2">
+          <ArrowLeftRight size={15} className="shrink-0 text-muted" aria-hidden="true" />
+          <span className="widget-section-title text-heading">Nimmt Googles KI Ihnen Klicks weg?</span>
         </span>
-      </p>
+        <span className="flex flex-wrap items-center gap-1.5">
+          {counts.length ? counts.map(({ kind, count }) => (
+            <span key={kind} className={cn('rounded-md px-2 py-0.5 text-12 font-semibold', KIND_LABEL[kind].className)}>
+              {count} {KIND_COUNT_LABEL[kind]}
+            </span>
+          )) : (
+            <span className="text-xs text-muted">Keine auffälligen Seiten</span>
+          )}
+        </span>
+        <ChevronDown
+          size={16}
+          className={cn('shrink-0 text-muted transition-transform duration-200 print:hidden', open && 'rotate-180')}
+          aria-hidden="true"
+        />
+      </button>
+
+      {/* Zugeklappt nur am Bildschirm: Beim Drucken steht der Abschnitt immer offen da. */}
+      <div id={bodyId} className={cn('pt-1', !open && 'hidden print:block')}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="max-w-2xl text-sm leading-relaxed text-muted">
+            Wir vergleichen pro Seite die Nennungen in Googles KI-Antworten mit den Klicks aus den normalen Suchergebnissen.
+          </p>
+          <span className="text-xs text-muted">gegenüber dem gleich langen Zeitraum davor</span>
+        </div>
+
+        {data.items.length ? (
+          <>
+            <ul className="mt-3 divide-y divide-border-subtle rounded-lg border border-border-subtle">
+              {items.map((item) => <DisplacementRow key={item.page} item={item} />)}
+            </ul>
+            {hiddenCount > 0 ? (
+              <button
+                type="button"
+                onClick={() => setShowAll((value) => !value)}
+                className="mt-2 rounded-md px-2 py-1 text-sm font-semibold text-accent transition hover:bg-surface-secondary print:hidden"
+                aria-expanded={showAll}
+              >
+                {showAll ? 'Weniger anzeigen' : `Alle anzeigen (${hiddenCount} weitere)`}
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <p className="mt-3 rounded-lg bg-surface-secondary px-4 py-3 text-sm text-body">
+            {data.checkedPages > 0
+              ? 'Bei keiner Ihrer Seiten sehen wir gerade, dass Googles KI Ihnen spürbar Klicks wegnimmt.'
+              : 'Noch zu wenig Daten: Für eine Aussage braucht eine Seite mehr Einblendungen in beiden Zeiträumen.'}
+          </p>
+        )}
+
+        <p className="mt-3 flex gap-1.5 text-xs leading-relaxed text-muted">
+          <InfoCircle className="mt-0.5 shrink-0" size={12} aria-hidden="true" />
+          <span>
+            Ein Hinweis, kein Beweis. Wir zeigen nur Seiten mit genug Daten. Die Tipps formuliert DataMax pro Seite.
+            Google liefert diese Zahlen erst ab dem 18. Mai 2026, ein Vergleich mit dem Vorjahr ist daher noch nicht möglich.
+          </span>
+        </p>
+      </div>
     </section>
   );
 }

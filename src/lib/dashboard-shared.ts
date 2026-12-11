@@ -17,6 +17,7 @@ import type { CharlotteDashboardData } from '@/lib/charlotte/types';
 import type { BrandSplitData } from '@/lib/brand-split';
 import type { VisitorBreakdownData } from '@/lib/visitor-breakdown';
 import type { ConversionGoalsData } from '@/lib/conversion-goals';
+import type { DailyActivityData } from '@/lib/daily-activity';
 
 export type { KpiDatum, KpiComparison, ChartPoint, TopQueryData, AiTrafficData };
 
@@ -308,6 +309,8 @@ export interface ProjectDashboardData {
   visitorBreakdown?: VisitorBreakdownData;
   /** Abschlüsse & Anfragen; nur mit Zuordnung der Ereignisse im Admin-Bereich */
   conversionGoals?: ConversionGoalsData;
+  /** Besucher und Abschlüsse pro Tag, immer die letzten 26 Wochen (nur GA4); fehlt bei älteren Snapshots */
+  dailyActivity?: DailyActivityData;
   localSeo?: LocalSeoData;
   countryData?: ChartEntry[];
   channelData?: ChartEntry[];

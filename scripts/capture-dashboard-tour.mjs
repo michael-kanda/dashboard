@@ -119,6 +119,12 @@ async function openDemo(send, theme) {
       s.textContent = '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}nextjs-portal{display:none!important}';
       document.head.appendChild(s); return true; })()`,
   );
+  // Zugeklappte Abschnitte, die in der Tour offen gezeigt werden sollen (data-tour-open)
+  await evaluate(
+    send,
+    `(() => { document.querySelectorAll('[data-tour-open][aria-expanded="false"]').forEach((b) => b.click()); return true; })()`,
+  );
+  await waitForStableLayout(send);
 }
 
 // Umschließendes Rechteck aller Abschnitte eines Schritts (z. B. zwei Listen nebeneinander)

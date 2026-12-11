@@ -12,7 +12,7 @@ import {
   BoxArrowRight, BoxArrowInRight, HddNetwork, Magic, Palette,
   LayoutSidebarInset,
   ChevronDown, ChevronUp,
-  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint, Bullseye
+  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint, Bullseye, CalendarWeek
 } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
 import { roleLabel } from '@/lib/ui-labels';
@@ -38,6 +38,7 @@ const DASHBOARD_SECTIONS = [
   { id: 'section-kpis',         label: 'Traffic & Reichweite',  icon: <BarChartFill size={14} /> },
   { id: 'section-abschluesse',  label: 'Abschlüsse & Anfragen', icon: <Bullseye size={14} /> },
   { id: 'section-verlauf',      label: 'Verlauf & Analyse',     icon: <GraphUpArrow size={14} /> },
+  { id: 'section-tagesmuster',  label: 'Wann kommen Besucher?', icon: <CalendarWeek size={14} /> },
   { id: 'section-local-seo',    label: 'Lokale Sichtbarkeit',   icon: <GeoAlt size={14} /> },
   { id: 'section-google-genai', label: 'Google GenAI Sichtbarkeit', icon: <Google size={14} /> },
   { id: 'section-ki-traffic',   label: 'KI-Traffic',            icon: <Robot size={14} /> },

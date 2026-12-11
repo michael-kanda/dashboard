@@ -10,6 +10,7 @@ import LocalSeoMapWidget from '@/components/LocalSeoMapWidget';
 import ChartEventsPanel from './ChartEventsPanel';
 import ProjectGoalsWidget from './ProjectGoalsWidget';
 import ConversionGoalsWidget from '@/components/ConversionGoalsWidget';
+import DailyActivityCard from '@/components/DailyActivityCard';
 import type { ProjectEvent } from '@/lib/project-events';
 import type { GoalView } from '@/lib/project-goals';
 import {
@@ -124,6 +125,12 @@ export default function DashboardOverviewWidgets({
             events={events}
           />
           <ChartEventsPanel projectId={projectId} events={events} canEdit={canEditEvents} />
+        </div>
+      )}
+
+      {model.canShow('dailyActivity') && data.dailyActivity?.days.some((day) => day.visitors > 0) && (
+        <div id="section-tagesmuster" className="mt-8 scroll-mt-20">
+          <DailyActivityCard data={data.dailyActivity} />
         </div>
       )}
 

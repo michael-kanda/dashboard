@@ -30,6 +30,12 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
     description: 'Zeitlicher Verlauf der ausgewählten Kennzahl.',
   },
   {
+    key: 'dailyActivity',
+    group: 'Performance',
+    label: 'Wann kommen Ihre Besucher?',
+    description: 'Kalender der letzten 26 Wochen: Besucher und Abschlüsse pro Tag (nur GA4).',
+  },
+  {
     key: 'localSeo',
     group: 'Sichtbarkeit',
     label: 'Lokale Sichtbarkeit',

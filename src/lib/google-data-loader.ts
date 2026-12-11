@@ -35,6 +35,8 @@ import { getVisitorBreakdown } from './google/ga4-visitor-breakdown';
 import { splitBrandBy, type BrandSplitData } from './brand-split';
 import type { VisitorBreakdownData } from './visitor-breakdown';
 import { getConversionGoalsData } from './google/ga4-conversion-goals';
+import { getDailyActivityData } from './google/ga4-daily-activity';
+import type { DailyActivityData } from './daily-activity';
 import { normalizeConversionSetup, type ConversionGoalsData } from './conversion-goals';
 import { getYearOverYearPeriod } from './comparison';
 import { toPercent, calculateChange, createEmptyGoogleAdsSheetData, normalizePath, addLandingPageConversions, buildLocalSeoData, getBrandKeywordsForUser } from './google-data-helpers';
@@ -132,6 +134,7 @@ async function loadGoogleData(
   let brandSplit: BrandSplitData | undefined;
   let visitorBreakdown: VisitorBreakdownData | undefined;
   let conversionGoals: ConversionGoalsData | undefined;
+  let dailyActivity: DailyActivityData | undefined;
   let currentPaidSearchLoaded = false;
 
   if (user.gsc_site_url) {
@@ -462,6 +465,13 @@ async function loadGoogleData(
         } catch (e) { console.warn('[Abschlüsse] Fehler (ignoriert):', getShortErrorMessage(e)); }
       }
 
+      // „Wann kommen Ihre Besucher?“: immer 26 Wochen, unabhängig vom gewählten Zeitraum.
+      try {
+        dailyActivity = await getDailyActivityData(propertyId, endDateStr, conversionSetup, {
+          excludeGoogleAds: user.settings_show_google_ads === true,
+        });
+      } catch (e) { console.warn('[Tageswerte] Fehler (ignoriert):', getShortErrorMessage(e)); }
+
       if (!user.google_ads_sheet_id) {
         try { googleAdsData = await getGoogleAdsReport(propertyId, startDateStr, endDateStr); }
         catch (e) { apiErrors.googleAds = getShortErrorMessage(e); }
@@ -580,6 +590,7 @@ async function loadGoogleData(
     ...(brandSplit ? { brandSplit } : {}),
     ...(visitorBreakdown ? { visitorBreakdown } : {}),
     ...(conversionGoals ? { conversionGoals } : {}),
+    ...(dailyActivity ? { dailyActivity } : {}),
     ...(charlotte ? { charlotte } : {}),
     analyticsSource: analytics.source,
     ...(vercelData ? { vercelAnalytics: { pageviews: { value: vercelData.current.pageviews.total, change: calculateChange(vercelData.current.pageviews.total, vercelData.previous.pageviews) }, pageviewsDaily: vercelData.current.pageviews.daily, conversionsConfigured: vercelData.conversionsConfigured } } : {}),

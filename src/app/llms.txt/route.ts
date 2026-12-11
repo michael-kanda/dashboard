@@ -26,6 +26,7 @@ Kosten: ab 39 € pro Monat (zzgl. USt.), je nach Website (Firmenwebsite oder We
 - Lokale Sichtbarkeit: Standorte auf der Karte mit Unternehmensprofil
 - Indexierungsstatus der Sitemap-Seiten
 - Vergleich mit Vorperiode oder Vorjahr, Wetter und Feiertage im Verlauf
+- Kalender „Wann kommen Ihre Besucher?“: ein Punkt pro Tag über 26 Wochen, umschaltbar zwischen Besuchern und Abschlüssen & Anfragen, mit bestem Wochentag
 - Ziele mit Fortschrittsbalken und eigene Markierungen (z. B. Relaunch) im Verlauf
 - PDF-Bericht, Gastlinks, CSV-Export und Monatsbericht per E-Mail
 - Tägliche Aktualisierung der letzten 30 Tage im Hintergrund

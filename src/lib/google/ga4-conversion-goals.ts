@@ -45,7 +45,7 @@ function propertyName(propertyId: string) {
 /** Medium, mit dem Google Ads Besuche kennzeichnet (automatisch „cpc“, von Hand oft „ppc“). */
 const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
 
-function eventFilter(names: string[], excludeGoogleAds = false): analyticsdata_v1beta.Schema$FilterExpression {
+export function eventFilter(names: string[], excludeGoogleAds = false): analyticsdata_v1beta.Schema$FilterExpression {
   const events: analyticsdata_v1beta.Schema$FilterExpression = { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
   if (!excludeGoogleAds) return events;
   return {

@@ -13,6 +13,7 @@ import { DEMO_PREVIOUS_YEAR, demoData, demoSnapshot } from './demo-dashboard-dat
 import { DEMO_START, demoAiTrafficExtended } from './demo-extras';
 import { buildDemoPromptTracking } from './demo-prompt-tracking';
 import { buildDemoCharlotte } from './demo-charlotte';
+import { getDemoDailyActivity } from './demo-daily-activity';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -525,6 +526,10 @@ export function getDemoData(range: DateRangeOption): ProjectDashboardData {
       ...getRange(range).data,
       charlotte: buildDemoCharlotte(DEMO_RANGE_DAYS[range]),
       conversionGoals: getDemoConversionGoals(range),
+      dailyActivity: getDemoDailyActivity(
+        demoData.charts?.totalUsers ?? [],
+        getDemoConversionGoals('30d').daily.reduce((sum, point) => sum + point.value, 0),
+      ),
     };
     withCharlotte.set(range, data);
   }

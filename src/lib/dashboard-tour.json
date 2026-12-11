@@ -40,6 +40,16 @@
     "honest": "Das Wetter stammt für .at-Adressen aus Wien, sonst aus Berlin, nicht von Ihrem Standort."
   },
   {
+    "id": "tagesmuster",
+    "sectionIds": [
+      "section-tagesmuster"
+    ],
+    "label": "Wann kommen Besucher?",
+    "title": "Wann kommen Ihre Besucher?",
+    "text": "Ein Punkt pro Tag über die letzten 26 Wochen, Montag oben. Je dunkler, desto mehr Besucher. Mit einem Klick zeigt der Kalender stattdessen Abschlüsse & Anfragen. Daneben stehen der beste Wochentag, der stärkste Tag und ein Satz zum Wochenende.",
+    "honest": "Der Kalender zeigt immer 26 Wochen, egal welcher Zeitraum oben gewählt ist. Wer an mehreren Tagen kommt, zählt an jedem Tag, deshalb gibt es bei Besuchern keine Summe. Nur mit Google Analytics."
+  },
+  {
     "id": "lokal",
     "sectionIds": [
       "section-local-seo"
