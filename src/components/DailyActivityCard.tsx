@@ -6,6 +6,7 @@
 
 import { useMemo, useState } from 'react';
 import { CalendarWeek, InfoCircle } from 'react-bootstrap-icons';
+import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import {
   WEEKDAY_NAMES,
@@ -92,6 +93,7 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
             <CalendarWeek size={16} className="text-muted" aria-hidden="true" />
             Wann kommen Ihre Besucher?
           </h3>
+          <GoogleCleanUnderline id="google-clean-gradient-daily-activity" />
           <p className="widget-meta mt-2 text-muted">Letzte 26 Wochen, bis {endLabel}</p>
         </div>
         {data.hasConversions ? (
