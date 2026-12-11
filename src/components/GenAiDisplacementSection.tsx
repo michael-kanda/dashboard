@@ -106,7 +106,7 @@ export default function GenAiDisplacementSection({ data }: { data?: GenAiDisplac
   const hiddenCount = data.items.length - VISIBLE_ITEMS;
 
   return (
-    <section className="mt-6 border-t border-border-subtle pt-5">
+    <section id="section-genai-displacement" className="mt-6 border-t border-border-subtle pt-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h4 className="widget-section-title flex items-center gap-2 text-heading">
           <ArrowLeftRight size={15} className="text-muted" aria-hidden="true" />

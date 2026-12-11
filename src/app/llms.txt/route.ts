@@ -19,6 +19,7 @@ Kosten: ab 39 € pro Monat (zzgl. USt.), je nach Website (Firmenwebsite oder We
 
 - Top 100 Suchanfragen aus der Search Console, jeweils mit der Seite, die dafür rankt
 - Google GenAI Sichtbarkeit: Einblendungen und Klicks in AI Overviews und AI Mode aus der Search Console (ab 18.05.2026), mit Verlauf und den genannten Seiten
+- KI-Verdrängungs-Check: pro Seite der Vergleich von KI-Einblendungen mit Klicks und Position in den normalen Suchergebnissen; Einstufung „Wahrscheinlich KI“, „Eher Platzierung“ oder „KI bringt Besucher“, mit einem Tipp von DataMax je Seite
 - KI-Traffic pro Quelle (ChatGPT, Perplexity, Gemini, Claude u. a.) aus Google Analytics 4, mit Sitzungen, Conversions und Folgeseiten
 - Fragen-Radar: lange, fragenartige Suchanfragen ab sechs Wörtern
 - Frühwarnung: wöchentliche Prüfung auf Einbrüche bei Klicks oder Besuchern, Indexverluste und hängende Datenaktualisierung

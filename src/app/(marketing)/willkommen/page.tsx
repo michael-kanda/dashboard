@@ -76,7 +76,7 @@ const PILLARS = [
   },
   {
     title: 'KI-Suche messbar',
-    text: 'DataPeak zeigt, wie oft Google Ihre Seiten in AI Overviews und im AI Mode einblendet und wie viele Besucher über ChatGPT, Perplexity, Gemini und Claude kommen. Lange, fragenartige Google-Suchen zeigt das Fragen-Radar.',
+    text: 'DataPeak zeigt, wie oft Google Ihre Seiten in AI Overviews und im AI Mode einblendet, ob Ihnen das auf einzelnen Seiten Klicks kostet und wie viele Besucher über ChatGPT, Perplexity, Gemini und Claude kommen. Lange, fragenartige Google-Suchen zeigt das Fragen-Radar.',
   },
   {
     title: 'In Klartext erklärt',
@@ -102,7 +102,7 @@ const STEPS = [
 const FEATURES = [
   { icon: Search, title: 'Top 100 Suchanfragen.', text: 'Mit der Seite, die jeweils dafür rankt.' },
   { icon: EnvelopeCheckFill, title: 'Abschlüsse & Anfragen.', text: 'Anfragen, Buchungen und Käufe, getrennt von Klicks auf Telefon oder E-Mail.' },
-  { icon: Google, title: 'Google-KI-Antworten.', text: 'Wie oft Google Ihre Seiten in AI Overviews und im AI Mode zeigt und wie oft darauf geklickt wird.' },
+  { icon: Google, title: 'Google-KI-Antworten.', text: 'Wie oft Google Ihre Seiten in AI Overviews und im AI Mode zeigt, wie oft darauf geklickt wird und welche Seiten dadurch Klicks verlieren.' },
   { icon: Stars, title: 'KI-Traffic pro Modell.', text: 'Sitzungen, Conversions und Verlauf für jede KI-Quelle.' },
   { icon: BellFill, title: 'Frühwarnung.', text: 'Auffälligkeiten markiert das Dashboard; bricht der Traffic deutlich ein, wird Ihre Betreuung automatisch gewarnt.' },
   { icon: GeoAltFill, title: 'Lokale Sichtbarkeit.', text: 'Standorte auf der Karte, mit Unternehmensprofil und Vergleich.' },
@@ -141,6 +141,10 @@ const FAQ = [
       {
         q: 'Sehe ich, ob Google meine Website in KI-Antworten zeigt?',
         a: 'Ja. Der Bereich „Google GenAI Sichtbarkeit“ zeigt, wie oft Google Ihre Seiten in AI Overviews und im AI Mode eingeblendet hat, wie oft darauf geklickt wurde und welche Seiten das waren. Die Zahlen kommen direkt aus der Search Console, ab dem 18. Mai 2026. Eine Position oder die Suchbegriffe gibt Google dafür nicht heraus.',
+      },
+      {
+        q: 'Nimmt mir Googles KI Besucher weg?',
+        a: 'Das zeigt DataPeak für jede Seite einzeln. Es vergleicht, wie oft Google eine Seite in KI-Antworten zeigt, mit den Klicks aus den normalen Suchergebnissen und ihrer Platzierung. Zeigt Google die Seite öfter in der KI-Übersicht, während seltener geklickt wird, obwohl sie gleich gut platziert ist, steht dort „Wahrscheinlich KI“, mit einem Tipp von DataMax für genau diese Seite. Ist die Seite dagegen in Google abgerutscht, sagt DataPeak auch das. Die Einstufung beruht auf Ihren eigenen Search-Console-Daten und ist ein Hinweis, kein Beweis.',
       },
       {
         q: 'Woher weiß DataPeak, wie viele Besucher von ChatGPT kommen?',

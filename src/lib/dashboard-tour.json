@@ -60,6 +60,16 @@
     "honest": "Google liefert diese Zahlen erst ab dem 18. Mai 2026 und ohne Position oder Suchbegriffe. Besuche aus ChatGPT und Co. zeigt der Bereich KI-Traffic."
   },
   {
+    "id": "ki-verdraengung",
+    "sectionIds": [
+      "section-genai-displacement"
+    ],
+    "label": "KI-Verdrängung",
+    "title": "Nimmt Googles KI Ihnen Klicks weg?",
+    "text": "Für jede Seite vergleicht DataPeak, wie oft Google sie in KI-Antworten zeigt, mit den Klicks aus den normalen Suchergebnissen und ihrer Platzierung. Auffällige Seiten sind eingestuft: „Wahrscheinlich KI“, „Eher Platzierung“ oder „KI bringt Besucher“, jeweils mit einem Tipp von DataMax für genau diese Seite.",
+    "honest": "Die Einstufung ist ein Hinweis, kein Beweis. Sie erscheint nur für Seiten mit genug Daten und erst, wenn der Zeitraum davor ganz nach dem 18. Mai 2026 liegt."
+  },
+  {
     "id": "ki-traffic",
     "sectionIds": [
       "section-ki-traffic"
