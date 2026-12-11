@@ -298,6 +298,37 @@ async function fetchGscBatch(
   return dataMap;
 }
 
+/**
+ * Gesamtzahlen (scope overall, also inklusive KI-Antworten) für genau diese Seiten.
+ * Seiten ohne Daten fehlen in der Map.
+ */
+export async function getGscPageTotals(
+  siteUrl: string,
+  pageUrls: string[],
+  startDate: string,
+  endDate: string,
+): Promise<Map<string, { clicks: number; impressions: number; position: number }>> {
+  const result = new Map<string, { clicks: number; impressions: number; position: number }>();
+  if (pageUrls.length === 0) return result;
+  const auth = createAuth();
+  const searchconsole = google.searchconsole({ version: 'v1', auth, ...requestBudgetOptions() });
+  const batches: string[][] = [];
+  for (let i = 0; i < pageUrls.length; i += GSC_BATCH_SIZE) {
+    batches.push(pageUrls.slice(i, i + GSC_BATCH_SIZE));
+  }
+  const maps = await Promise.all(
+    batches.map((batch) => fetchGscBatch(searchconsole, siteUrl, batch, startDate, endDate)),
+  );
+  const wanted = new Set(pageUrls);
+  for (const map of maps) {
+    for (const [page, value] of map.entries()) {
+      // Der Regex-Filter trifft auch Unterseiten; nur die angefragten URLs behalten.
+      if (wanted.has(page)) result.set(page, value);
+    }
+  }
+  return result;
+}
+
 export async function getGscDataForPagesWithComparison(
   siteUrl: string,
   pageUrls: string[],

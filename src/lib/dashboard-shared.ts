@@ -128,6 +128,41 @@ export interface GoogleGenAiBreakdownItem {
   clicks?: number;
 }
 
+/**
+ * Einstufung einer Seite im KI-Verdrängungs-Check:
+ * - `ai_displacement`: öfter in KI-Antworten, normale Klickrate sinkt, Position stabil
+ * - `ranking_drop`: dasselbe Muster, aber die Seite ist in Google abgerutscht
+ * - `ai_gain`: öfter in KI-Antworten und mehr Klicks von dort
+ */
+export type GenAiDisplacementKind = 'ai_displacement' | 'ranking_drop' | 'ai_gain';
+
+export interface GenAiDisplacementItem {
+  /** Vollständige URL, wie die Search Console sie liefert. */
+  page: string;
+  kind: GenAiDisplacementKind;
+  genAiImpressions: number;
+  genAiImpressionsPrevious: number;
+  genAiClicks: number;
+  genAiClicksPrevious: number;
+  /** Normale Suchergebnisse: Gesamt (scope overall) minus KI-Antworten. */
+  classicImpressions: number;
+  classicImpressionsPrevious: number;
+  /** Klickrate der normalen Ergebnisse als Anteil (0–1). */
+  classicCtr: number;
+  classicCtrPrevious: number;
+  /** Durchschnittliche Position (scope overall). */
+  position: number;
+  positionPrevious: number;
+  /** Von DataMax formulierter Tipp für genau diese Seite. */
+  tip?: string;
+}
+
+export interface GenAiDisplacementData {
+  items: GenAiDisplacementItem[];
+  /** Zahl der Seiten, die genug Daten für den Vergleich hatten. */
+  checkedPages: number;
+}
+
 export interface GoogleGenAiPerformanceData {
   status: 'available' | 'unavailable' | 'api_unsupported';
   message: string;
@@ -144,6 +179,8 @@ export interface GoogleGenAiPerformanceData {
   topPages: GoogleGenAiBreakdownItem[];
   countries: GoogleGenAiBreakdownItem[];
   devices: GoogleGenAiBreakdownItem[];
+  /** KI-Verdrängungs-Check pro Seite; nur mit vollständigem Vorzeitraum. */
+  displacement?: GenAiDisplacementData;
   /** Nur noch beim manuellen Export gesetzt. */
   detectedAppearances?: string[];
   /** `gsc-api-scope`: Search Analytics API mit `scope: generativeAi`. */

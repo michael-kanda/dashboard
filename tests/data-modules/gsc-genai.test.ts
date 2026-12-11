@@ -92,3 +92,33 @@ test('GenAI prompt summary only with real figures, change labelled as Vorperiode
   assert.ok(text?.includes('/a/ (842, 31 Klicks)'));
   assert.ok(text?.includes('erst ab dem 18. Mai 2026'));
 });
+
+test('GenAI prompt summary lists the displacement check when present', () => {
+  const summary = genAiPromptSummary({
+    ...buildGoogleGenAiPerformance({
+      dateRows: [{ keys: ['2026-11-01'], clicks: 2, impressions: 100 }],
+      pageRows: [{ keys: ['https://example.com/a'], clicks: 2, impressions: 100 }],
+      countryRows: [],
+      deviceRows: [],
+    }),
+    displacement: {
+      checkedPages: 1,
+      items: [{
+        page: 'https://example.com/a',
+        kind: 'ranking_drop',
+        genAiImpressions: 100,
+        genAiImpressionsPrevious: 40,
+        genAiClicks: 2,
+        genAiClicksPrevious: 1,
+        classicImpressions: 1000,
+        classicImpressionsPrevious: 1000,
+        classicCtr: 0.02,
+        classicCtrPrevious: 0.04,
+        position: 7,
+        positionPrevious: 3,
+      }],
+    },
+  });
+  assert.match(summary ?? '', /KI-Verdrängungs-Check pro Seite/);
+  assert.match(summary ?? '', /https:\/\/example\.com\/a: eher Platzierung gesunken/);
+});

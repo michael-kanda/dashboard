@@ -1,3 +1,4 @@
+import { displacementPromptLines } from './genai-displacement.ts';
 import type {
   GoogleGenAiBreakdownItem,
   GoogleGenAiPerformanceData,
@@ -8,7 +9,7 @@ import type {
 // damit sie sich ohne Netz testen lassen. Der Abruf selbst steht in gsc.ts.
 
 /** Bei Änderungen an Form oder Berechnung der GenAI-Daten erhöhen. */
-export const GOOGLE_GENAI_DATA_VERSION = 4;
+export const GOOGLE_GENAI_DATA_VERSION = 5;
 
 /** `scope` der Search Analytics API: nur Leistung in AI Overviews und AI Mode. */
 export const GOOGLE_GENAI_SCOPE = 'generativeAi';
@@ -163,6 +164,10 @@ export function genAiPromptSummary(
       .map((page) => `${page.key} (${de(page.impressions)}${typeof page.clicks === 'number' ? `, ${de(page.clicks)} Klicks` : ''})`)
       .join('; ');
     lines.push(`Meistgenannte Seiten: ${pages}`);
+  }
+  const displacement = displacementPromptLines(genAi.displacement);
+  if (displacement.length > 0) {
+    lines.push(`KI-Verdrängungs-Check pro Seite (Hinweis, kein Beweis):\n- ${displacement.join('\n- ')}`);
   }
   if (genAi.availableFrom) {
     lines.push(`Hinweis: Google liefert diese Zahlen erst ab dem ${DATA_START_LABEL}, frühere Tage des Zeitraums fehlen.`);

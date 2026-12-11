@@ -3,7 +3,7 @@ import { GOOGLE_ADS_SHEET_DATA_VERSION } from '../google-ads-sheet.ts';
 
 // One shared version for both snapshot writes and reads. Bump this whenever
 // persisted dashboard data needs to be rebuilt from its source APIs.
-export const DASHBOARD_SNAPSHOT_VERSION = 6;
+export const DASHBOARD_SNAPSHOT_VERSION = 7;
 
 export function isDashboardSnapshotCompatible(
   data: ProjectDashboardData | null | undefined,

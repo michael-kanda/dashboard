@@ -14,7 +14,7 @@ export type { ConvertingPageData } from './google/ga4';
 export { getTopConvertingPages } from './google/ga4';
 export { getLandingPageMetricsForPaths } from './google/ga4';
 export type { GscPageData } from './google/gsc';
-export { getGscDataForPagesWithComparison } from './google/gsc';
+export { getGscDataForPagesWithComparison, getGscPageTotals } from './google/gsc';
 export { getGscPageCtr } from './google/gsc';
 export type { LandingPageQueries } from './google/gsc';
 export { getQueriesByLandingPageObject } from './google/gsc';

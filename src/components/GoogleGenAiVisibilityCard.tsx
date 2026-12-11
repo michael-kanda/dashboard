@@ -17,6 +17,7 @@ import type { GoogleGenAiPerformanceData } from '@/lib/dashboard-shared';
 import { cn } from '@/lib/utils';
 import { errorFields } from '@/lib/errors';
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
+import GenAiDisplacementSection from '@/components/GenAiDisplacementSection';
 
 interface GoogleGenAiVisibilityCardProps {
   data?: GoogleGenAiPerformanceData;
@@ -393,6 +394,8 @@ export default function GoogleGenAiVisibilityCard({ data, className, projectId, 
           </div>
         </div>
       )}
+
+      {hasData && !isManualExport ? <GenAiDisplacementSection data={data?.displacement} /> : null}
 
       {data?.availableFrom ? (
         <p className="mt-5 text-xs leading-relaxed text-muted">
