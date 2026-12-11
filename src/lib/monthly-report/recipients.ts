@@ -1,8 +1,10 @@
 // src/lib/monthly-report/recipients.ts
-// Weitere Empfänger des Monatsberichts: Eingabe aus dem Admin-Bereich (getrennt durch Komma,
-// Strichpunkt, Leerzeichen oder Zeilenumbruch) prüfen und als saubere Liste speichern.
+// Empfänger des Monatsberichts: Eingabe aus dem Admin-Bereich (getrennt durch Komma, Strichpunkt,
+// Leerzeichen oder Zeilenumbruch) prüfen und als saubere Liste speichern. Solange die Liste nie
+// angepasst wurde, gelten Login-Adresse, Betreuer und die früher eingetragenen weiteren Adressen.
 import { normalizeEmail } from './token.ts';
 
+/** Höchstzahl gespeicherter Empfänger (Monatsbericht und Google Ads Bericht). */
 export const MAX_EXTRA_RECIPIENTS = 10;
 
 // Bewusst einfach: etwas@etwas.tld, ohne Leerzeichen. Ob die Adresse existiert, zeigt erst der Versand.
@@ -35,4 +37,17 @@ export function storedRecipients(value: unknown): string[] {
 export function allRecipients(projectEmail: string, assignedAdmins: string | null | undefined, extra: string[]): string[] {
   const admins = String(assignedAdmins ?? '').split(',').map((email) => email.trim()).filter(Boolean);
   return Array.from(new Set([projectEmail, ...admins, ...extra].map(normalizeEmail).filter(Boolean)));
+}
+
+/**
+ * Empfänger, an die der Monatsbericht geht. custom: Liste wurde im Admin-Bereich gespeichert und gilt
+ * genau so (auch leer). Sonst wie bisher: Login-Adresse, Betreuer und weitere Adressen.
+ */
+export function effectiveRecipients(
+  custom: boolean,
+  stored: string[],
+  projectEmail: string,
+  assignedAdmins: string | null | undefined,
+): string[] {
+  return custom ? stored : allRecipients(projectEmail, assignedAdmins, stored);
 }

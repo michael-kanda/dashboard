@@ -9,7 +9,7 @@ import {
   reportWindowLabel,
   sentNowLabel,
 } from '../../src/lib/monthly-report/content.ts';
-import { allRecipients, parseRecipientList, storedRecipients } from '../../src/lib/monthly-report/recipients.ts';
+import { allRecipients, effectiveRecipients, parseRecipientList, storedRecipients } from '../../src/lib/monthly-report/recipients.ts';
 import { hashRecipient, optOutUrl, verifyOptOut } from '../../src/lib/monthly-report/token.ts';
 import type { ProjectDashboardData } from '../../src/lib/dashboard-shared.ts';
 
@@ -133,6 +133,15 @@ test('Empfänger: Login-Adresse, Betreuer und weitere ohne Doppelte', () => {
     allRecipients('kunde@firma.at', 'betreuer@agentur.at, Kunde@firma.at', ['chefin@firma.at', 'betreuer@agentur.at']),
     ['kunde@firma.at', 'betreuer@agentur.at', 'chefin@firma.at'],
   );
+});
+
+test('Empfängerliste: nie angepasst wie bisher, gespeichert gilt genau so (auch leer)', () => {
+  assert.deepEqual(
+    effectiveRecipients(false, ['chefin@firma.at'], 'kunde@firma.at', 'betreuer@agentur.at'),
+    ['kunde@firma.at', 'betreuer@agentur.at', 'chefin@firma.at'],
+  );
+  assert.deepEqual(effectiveRecipients(true, ['chefin@firma.at'], 'kunde@firma.at', 'betreuer@agentur.at'), ['chefin@firma.at']);
+  assert.deepEqual(effectiveRecipients(true, [], 'kunde@firma.at', 'betreuer@agentur.at'), []);
 });
 
 test('Sofortversand: Datum statt Monat im Betreff', () => {

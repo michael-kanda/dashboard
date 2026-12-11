@@ -257,9 +257,10 @@ export default function DatenschutzPage() {
             <li>
               <strong>Monatsbericht per E-Mail:</strong> Ist er für ein Projekt
               eingeschaltet, senden wir am 1. jedes Monats die wichtigsten
-              Kennzahlen der letzten 30 Tage an die Login-Adresse des Projekts,
-              als Kopie an die zugewiesenen Betreuer und an weitere Adressen,
-              die Sie uns dafür nennen. Auf Wunsch senden wir denselben Bericht
+              Kennzahlen der letzten 30 Tage an die Adressen, die für das Projekt
+              hinterlegt sind. Anfangs sind das die Login-Adresse des Projekts und
+              die zugewiesenen Betreuer; auf Ihren Wunsch ändern wir die Liste oder
+              ergänzen weitere Adressen. Auf Wunsch senden wir denselben Bericht
               auch zwischendurch sofort. Eine kurze
               Einordnung schreibt DataMax; dafür gehen nur die
               zusammengefassten Kennzahlen, vereinbarte Ziele und die Domain an

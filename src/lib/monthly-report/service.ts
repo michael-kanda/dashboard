@@ -24,7 +24,7 @@ import {
   type ReportGoal,
 } from './content';
 import { hashRecipient, normalizeEmail, optOutUrl } from './token';
-import { allRecipients, storedRecipients } from './recipients';
+import { effectiveRecipients, storedRecipients } from './recipients';
 import { deliverToRecipients, RUN_IN_PROGRESS_NOTE, RUN_RETRY_AFTER_MINUTES } from './delivery';
 
 const SUMMARY_TIMEOUT_MS = 20_000;
@@ -80,16 +80,29 @@ interface PreparedReport {
   projectEmail: string;
 }
 
-/** Weitere Empfänger aus dem Admin-Bereich; fehlt die Spalte (Migration 027), gibt es keine. */
-async function extraRecipients(projectId: string): Promise<string[]> {
+interface RecipientSettings { custom: boolean; stored: string[] }
+
+/**
+ * Gespeicherte Empfängerliste. custom = FALSE (oder Migration 029 fehlt): noch nie angepasst, dann
+ * gelten Login-Adresse und Betreuer zusätzlich. Fehlt auch Migration 027, gibt es nur die festen.
+ */
+async function recipientSettings(projectId: string): Promise<RecipientSettings> {
   try {
-    const { rows } = await sql<{ recipients: unknown }>`
-      SELECT monthly_report_recipients AS recipients FROM users WHERE id = ${projectId}::uuid
+    const { rows } = await sql<{ recipients: unknown; custom: boolean | null }>`
+      SELECT monthly_report_recipients AS recipients, monthly_report_recipients_custom AS custom
+      FROM users WHERE id = ${projectId}::uuid
     `;
-    return storedRecipients(rows[0]?.recipients);
-  } catch (error) {
-    console.warn('[Monatsbericht] Weitere Empfänger nicht lesbar (ignoriert):', error instanceof Error ? error.message : error);
-    return [];
+    return { custom: rows[0]?.custom === true, stored: storedRecipients(rows[0]?.recipients) };
+  } catch {
+    try {
+      const { rows } = await sql<{ recipients: unknown }>`
+        SELECT monthly_report_recipients AS recipients FROM users WHERE id = ${projectId}::uuid
+      `;
+      return { custom: false, stored: storedRecipients(rows[0]?.recipients) };
+    } catch (error) {
+      console.warn('[Monatsbericht] Empfängerliste nicht lesbar (ignoriert):', error instanceof Error ? error.message : error);
+      return { custom: false, stored: [] };
+    }
   }
 }
 
@@ -99,7 +112,8 @@ async function prepare(projectId: string): Promise<PreparedReport | null> {
   const { projectUser } = loaded;
   const projectEmail = normalizeEmail(projectUser.email);
   const assignedAdmins = (projectUser as { assigned_admins?: string | null }).assigned_admins;
-  const recipients = allRecipients(projectEmail, assignedAdmins, await extraRecipients(projectId));
+  const { custom, stored } = await recipientSettings(projectId);
+  const recipients = effectiveRecipients(custom, stored, projectEmail, assignedAdmins);
   return { domain: projectUser.domain || projectEmail, data: loaded.dashboardData, recipients, projectEmail };
 }
 
@@ -148,6 +162,7 @@ export async function sendTestReport(projectId: string, toEmail: string, now = n
 export async function sendReportNow(projectId: string, now = new Date()) {
   const report = await prepare(projectId);
   if (!report) return { ok: false as const, message: 'Für dieses Projekt liegt noch kein 30-Tage-Snapshot vor.' };
+  if (report.recipients.length === 0) return { ok: false as const, message: 'Es sind keine Empfänger eingetragen.' };
   const blocked = await optedOut(projectId);
   const recipients = report.recipients.filter((email) => !blocked.has(hashRecipient(email)));
   if (recipients.length === 0) return { ok: false as const, message: 'Alle Empfänger haben sich abgemeldet.' };
@@ -156,7 +171,10 @@ export async function sendReportNow(projectId: string, now = new Date()) {
   return { ok: true as const, sent, failed: errors.length };
 }
 
-/** Empfänger für die Anzeige im Admin-Bereich, mit Kennzeichnung, wer sich abgemeldet hat. */
+/**
+ * Empfänger für die Anzeige im Admin-Bereich, mit Kennzeichnung, wer sich abgemeldet hat. custom:
+ * FALSE heißt, die Liste wurde nie angepasst und ist mit Login-Adresse und Betreuern vorausgefüllt.
+ */
 export async function recipientOverview(projectId: string) {
   const { rows } = await sql<{ email: string; assigned_admins: string | null }>`
     SELECT u.email, (
@@ -165,13 +183,13 @@ export async function recipientOverview(projectId: string) {
     FROM users u WHERE u.id = ${projectId}::uuid
   `;
   if (rows.length === 0) return null;
-  const extra = await extraRecipients(projectId);
+  const { custom, stored } = await recipientSettings(projectId);
   const blocked = await optedOut(projectId);
-  const all = allRecipients(normalizeEmail(rows[0].email), rows[0].assigned_admins, extra);
+  const recipients = effectiveRecipients(custom, stored, normalizeEmail(rows[0].email), rows[0].assigned_admins);
   return {
-    fixed: all.filter((email) => !extra.includes(email)),
-    extra,
-    optedOut: all.filter((email) => blocked.has(hashRecipient(email))),
+    recipients,
+    custom,
+    optedOut: recipients.filter((email) => blocked.has(hashRecipient(email))),
   };
 }
 

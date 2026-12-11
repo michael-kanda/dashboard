@@ -1,6 +1,6 @@
 // src/app/api/projects/[id]/monthly-report/route.ts
-// Monatsbericht eines Projekts: Status und Empfänger lesen (GET), ein-/ausschalten und weitere
-// Empfänger speichern (PATCH), Testbericht an die eigene Adresse oder den Bericht sofort an alle
+// Monatsbericht eines Projekts: Status und Empfänger lesen (GET), ein-/ausschalten und die
+// Empfängerliste speichern (PATCH), Testbericht an die eigene Adresse oder den Bericht sofort an alle
 // Empfänger senden (POST, mode „test“ oder „now“). Nur Admins mit Zugriff auf das Projekt.
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@vercel/postgres';
@@ -70,7 +70,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ message: `Keine gültige E-Mail-Adresse: ${invalid.slice(0, 3).join(', ')}` }, { status: 400 });
     }
     if (valid.length > MAX_EXTRA_RECIPIENTS) {
-      return NextResponse.json({ message: `Höchstens ${MAX_EXTRA_RECIPIENTS} weitere Empfänger.` }, { status: 400 });
+      return NextResponse.json({ message: `Höchstens ${MAX_EXTRA_RECIPIENTS} Empfänger.` }, { status: 400 });
     }
     recipients = valid;
   }
@@ -78,7 +78,9 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   try {
     if (recipients) {
       const { rowCount } = await sql`
-        UPDATE users SET monthly_report_recipients = ${JSON.stringify(recipients)}::jsonb, updated_at = CURRENT_TIMESTAMP
+        UPDATE users
+        SET monthly_report_recipients = ${JSON.stringify(recipients)}::jsonb, monthly_report_recipients_custom = TRUE,
+          updated_at = CURRENT_TIMESTAMP
         WHERE id = ${result.projectId}::uuid AND role = 'BENUTZER'
       `;
       if (rowCount === 0) return NextResponse.json({ message: 'Projekt nicht gefunden.' }, { status: 404 });
@@ -94,7 +96,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
     return NextResponse.json({ enabled: rows[0]?.monthly_report_enabled === true, recipients: await recipientOverview(result.projectId) });
   } catch (error) {
     console.error('[Monatsbericht] Speichern fehlgeschlagen:', error);
-    return NextResponse.json({ message: hasRecipients ? 'Speichern fehlgeschlagen. Ist Migration 027 ausgeführt?' : 'Speichern fehlgeschlagen' }, { status: 500 });
+    return NextResponse.json({ message: hasRecipients ? 'Speichern fehlgeschlagen. Ist Migration 029 ausgeführt?' : 'Speichern fehlgeschlagen' }, { status: 500 });
   }
 }
 
