@@ -3,6 +3,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { snapshotIgnoreProps } from '@/components/snapshot/ShareSnapshotButton';
 import type { AiTrafficExtendedData } from '@/lib/ai-traffic-extended-v2';
 import {
   ExclamationTriangle,
@@ -179,6 +180,7 @@ export default function AiTrafficAnomalyBanner({
               onClick={() => setDismissed((prev) => new Set(prev).add(a.source))}
               className="flex-shrink-0 text-muted hover:text-body transition-colors p-0.5 -m-0.5 rounded"
               aria-label="Hinweis schließen"
+              {...snapshotIgnoreProps}
             >
               <X className="w-3.5 h-3.5" />
             </button>

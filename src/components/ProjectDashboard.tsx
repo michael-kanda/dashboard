@@ -1,7 +1,7 @@
 // src/components/ProjectDashboard.tsx
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ActiveKpi } from '@/lib/dashboard-shared';
 import GlobalHeader from '@/components/GlobalHeader';
@@ -16,7 +16,11 @@ import DashboardViewSwitch, { type DashboardViewMode } from '@/components/dashbo
 import { buildDashboardViewModel } from '@/components/dashboard/view-model';
 import type { ProjectDashboardProps } from '@/components/dashboard/types';
 import { formatReportingPeriod } from '@/lib/reporting-period';
+import { getRangeLabel } from '@/components/DateRangeSelector';
 import { applyComparisonMode, parseComparisonMode, type ComparisonMode } from '@/lib/comparison';
+import { useShareToken } from '@/components/ShareTokenContext';
+import { SnapshotProvider } from '@/components/snapshot/ShareSnapshotButton';
+import type { SnapshotContext } from '@/lib/snapshot-image';
 
 export type { ProjectDashboardProps } from '@/components/dashboard/types';
 
@@ -58,6 +62,16 @@ export default function ProjectDashboard({
   const data = useMemo(() => applyComparisonMode(snapshotData, comparisonMode), [snapshotData, comparisonMode]);
   const reportingPeriodLabel = formatReportingPeriod(data.reportingPeriod);
   const comparisonPeriodLabel = formatReportingPeriod(data.comparison?.period);
+  const shareToken = useShareToken();
+  // Rahmen für „Als Bild teilen“; in der Gastansicht gibt es den Knopf nicht.
+  const snapshotContext = useMemo(() => ({
+    domain,
+    // Ohne gespeicherten Berichtszeitraum (z. B. Demo) wenigstens „Letzte 30 Tage“
+    periodLabel: reportingPeriodLabel || getRangeLabel(dateRange),
+    comparisonLabel: data.comparison
+      ? `${data.comparison.label}${comparisonPeriodLabel ? ` (${comparisonPeriodLabel})` : ''}`
+      : undefined,
+  }), [domain, reportingPeriodLabel, dateRange, comparisonPeriodLabel, data.comparison]);
 
   const model = useMemo(() => buildDashboardViewModel({
     data,
@@ -121,6 +135,7 @@ export default function ProjectDashboard({
   };
 
   return (
+    <SnapshotContextBoundary enabled={!shareToken} value={snapshotContext}>
     <div className="relative flex min-h-screen flex-col bg-page">
       {isUpdating && !isLoading && <DashboardLoadingOverlay />}
 
@@ -215,5 +230,18 @@ export default function ProjectDashboard({
         <DataMaxChat projectId={projectId} dateRange={dateRange} comparisonMode={comparisonMode} ansprache={isDemo ? null : userAnsprache} demo={isDemo} />
       )}
     </div>
+    </SnapshotContextBoundary>
   );
+}
+
+function SnapshotContextBoundary({
+  enabled,
+  value,
+  children,
+}: {
+  enabled: boolean;
+  value: SnapshotContext;
+  children: ReactNode;
+}) {
+  return enabled ? <SnapshotProvider value={value}>{children}</SnapshotProvider> : <>{children}</>;
 }

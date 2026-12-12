@@ -18,6 +18,7 @@ import {
   type DailyActivityMetric,
 } from '@/lib/daily-activity';
 import { cn } from '@/lib/utils';
+import ShareSnapshotButton, { snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 
 const numberFormat = new Intl.NumberFormat('de-DE');
 const decimalFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
@@ -86,7 +87,7 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
   const endLabel = utc(data.endDate).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
   return (
-    <section className="dashboard-widget-surface relative rounded-lg p-4 sm:p-6" aria-label="Wann kommen Ihre Besucher?">
+    <section className="dashboard-widget-surface relative rounded-lg p-4 sm:p-6" aria-label="Wann kommen Ihre Besucher?" {...snapshotRootProps}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="widget-title flex items-center gap-2 text-heading">
@@ -96,17 +97,20 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
           <GoogleCleanUnderline id="google-clean-gradient-daily-activity" />
           <p className="widget-meta mt-2 text-muted">Letzte 26 Wochen, bis {endLabel}</p>
         </div>
-        {data.hasConversions ? (
-          <SegmentedControl
-            label="Kennzahl im Kalender"
-            value={activeMetric}
-            onChange={setMetric}
-            options={[
-              { value: 'visitors', label: 'Besucher' },
-              { value: 'conversions', label: 'Abschlüsse & Anfragen' },
-            ]}
-          />
-        ) : null}
+        <div className="flex items-center gap-2">
+          {data.hasConversions ? (
+            <SegmentedControl
+              label="Kennzahl im Kalender"
+              value={activeMetric}
+              onChange={setMetric}
+              options={[
+                { value: 'visitors', label: 'Besucher' },
+                { value: 'conversions', label: 'Abschlüsse & Anfragen' },
+              ]}
+            />
+          ) : null}
+          <ShareSnapshotButton title="Wann kommen Ihre Besucher?" periodLabel={`Letzte 26 Wochen, bis ${endLabel}`} hideComparison />
+        </div>
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">

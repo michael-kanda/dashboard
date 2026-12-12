@@ -15,6 +15,7 @@ import {
   ExclamationTriangle,
   Plus,
 } from 'react-bootstrap-icons';
+import ShareSnapshotButton, { snapshotIgnoreProps, snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 
 const AiTrafficModelTrendChart = dynamic(
   () => import('@/components/AiTrafficModelTrendChart'),
@@ -167,7 +168,7 @@ export default function AiTrafficCard({
   }
 
   return (
-    <div className={cn('dashboard-widget-surface rounded-lg p-6 flex flex-col', className)}>
+    <div className={cn('dashboard-widget-surface rounded-lg p-6 flex flex-col', className)} {...snapshotRootProps}>
 
       {/* Header (volle Breite) */}
       <div className="flex items-center justify-between gap-3 flex-wrap mb-5">
@@ -191,12 +192,15 @@ export default function AiTrafficCard({
             </svg>
           </div>
         </div>
-        {!error && (
-          <span className="tone-pill tone-pill--soft tone--purple text-xs px-2.5 py-1 whitespace-nowrap flex-shrink-0">
-            {safePercentage.toFixed(1)}%
-            <span className="hidden sm:inline ml-1">Anteil</span>
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {!error && (
+            <span className="tone-pill tone-pill--soft tone--purple text-xs px-2.5 py-1 whitespace-nowrap flex-shrink-0">
+              {safePercentage.toFixed(1)}%
+              <span className="hidden sm:inline ml-1">Anteil</span>
+            </span>
+          )}
+          {!error && <ShareSnapshotButton title="KI-Traffic" />}
+        </div>
       </div>
 
       {/* Fehler-Zustand */}
@@ -385,7 +389,7 @@ export default function AiTrafficCard({
               </p>
 
               {/* Action-Buttons — an den unteren Rand gezogen für die Balance */}
-              <div className="mt-auto pt-4 grid grid-cols-2 gap-2">
+              <div className="mt-auto pt-4 grid grid-cols-2 gap-2" {...snapshotIgnoreProps}>
                 <button
                   type="button"
                   onClick={onDetailClick}

@@ -14,6 +14,7 @@ import type { BrandSplitData } from '@/lib/brand-split';
 import type { VisitorBreakdownData } from '@/lib/visitor-breakdown';
 import BrandSplitBreakdown from './kpi/BrandSplitBreakdown';
 import VisitorBreakdown from './kpi/VisitorBreakdown';
+import ShareSnapshotButton, { snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 
 export interface ExtendedKpis {
   clicks: KpiDatum;
@@ -134,7 +135,7 @@ export default function TableauKpiGrid({
   };
 
   return (
-    <section className="dashboard-widget-surface kpi-quiet-grid rounded-lg">
+    <section className="dashboard-widget-surface kpi-quiet-grid rounded-lg" {...snapshotRootProps}>
       <div className="flex flex-col gap-3 px-4 pb-[18px] pt-[22px] sm:flex-row sm:items-start sm:justify-between sm:px-6">
         <div>
           <p className="widget-eyebrow text-faint">Performance Dashboard</p>
@@ -146,13 +147,16 @@ export default function TableauKpiGrid({
             <span className="w-1/4 bg-success-bar" />
           </div>
         </div>
-        <div className="widget-meta text-muted sm:pt-1 sm:text-right">
-          <p className="whitespace-nowrap">
-            Quelle: GSC + {analyticsSource === 'vercel' ? 'Vercel Analytics' : 'GA4'}{dateSubtitle ? ` · ${dateSubtitle}` : ''}
-          </p>
-          {comparison && comparisonPeriod && (
-            <p className="whitespace-nowrap">Vergleich: {comparison.label} · {comparisonPeriod}</p>
-          )}
+        <div className="flex items-start gap-2">
+          <div className="widget-meta text-muted sm:pt-1 sm:text-right">
+            <p className="whitespace-nowrap">
+              Quelle: GSC + {analyticsSource === 'vercel' ? 'Vercel Analytics' : 'GA4'}{dateSubtitle ? ` · ${dateSubtitle}` : ''}
+            </p>
+            {comparison && comparisonPeriod && (
+              <p className="whitespace-nowrap">Vergleich: {comparison.label} · {comparisonPeriod}</p>
+            )}
+          </div>
+          <ShareSnapshotButton title="Kennzahlen im Überblick" />
         </div>
       </div>
 

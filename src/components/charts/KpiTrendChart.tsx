@@ -23,6 +23,7 @@ import type { DailyWeather, WeatherIcon } from '@/lib/weather';
 import { formatReportingPeriod, type ReportingPeriod } from '@/lib/reporting-period';
 import type { DashboardComparison } from '@/lib/comparison';
 import type { ProjectEvent } from '@/lib/project-events';
+import ShareSnapshotButton, { snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 
 /** Auswahl im Vergleichsfeld für die Vorjahreslinie derselben Kennzahl. */
 const YEAR_OVER_YEAR = '__vorjahr';
@@ -373,7 +374,7 @@ export default function KpiTrendChart({
   }
 
   return (
-    <div className={cn("dashboard-widget-surface rounded-lg p-6 transition-all", className)}>
+    <div className={cn("dashboard-widget-surface rounded-lg p-6 transition-all", className)} {...snapshotRootProps}>
       
       {/* HEADER & CONTROLS */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -455,6 +456,7 @@ export default function KpiTrendChart({
                 ))}
             </select>
           </div>
+          <ShareSnapshotButton title="Verlauf & Analyse" className="self-end sm:self-auto" />
         </div>
       </div>
 
