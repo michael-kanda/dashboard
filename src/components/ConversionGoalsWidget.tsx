@@ -111,6 +111,48 @@ function WeeklyTrend({ current, previous, days, previousLabel }: { current: numb
 }
 
 /** Dezente Zeile unter einer Art: über welche Seiten die Abschlüsse kamen und wonach dort gesucht wurde. */
+/** Lange Texte im Fließtext kürzen; der volle Text steht im Tooltip. */
+function shorten(text: string, max: number) {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** Produktadressen sind oft sehr lang („/produkt/amano-stempelkarte-form-f-9501-…“). */
+function EntryPathLabel({ path }: { path: string }) {
+  if (path === '/') return <>Startseite</>;
+  const short = shorten(path, 36);
+  return short === path ? <>{path}</> : <span title={path}>{short}</span>;
+}
+
+/**
+ * Artikelnamen kürzen, wo der Shop selbst trennt („Produkt - Variante - Größe“), sonst am letzten
+ * Leerzeichen; nie mitten im Wort.
+ */
+function shortenItemName(name: string, max = 40) {
+  if (name.length <= max) return name;
+  const head = name.slice(0, max);
+  const separator = Math.max(head.lastIndexOf(' - '), head.lastIndexOf(' | '));
+  if (separator >= 12) return `${head.slice(0, separator).trimEnd()} …`;
+  const space = head.lastIndexOf(' ');
+  return `${(space >= 12 ? head.slice(0, space) : head.slice(0, max - 1)).trimEnd()}…`;
+}
+
+/** Meistgekaufte Artikel; Stück, nicht Bestellungen. */
+function PurchasedItems({ items }: { items?: ConversionGoalItem['items'] }) {
+  if (!items?.length) return null;
+  return (
+    <p className="mt-1 text-12 leading-[1.5] text-muted">
+      Gekauft u. a.:{' '}
+      {items.map((item, index) => (
+        <span key={item.name}>
+          {index > 0 && ' · '}
+          <span className="text-body" title={item.name.length > 40 ? item.name : undefined}>{shortenItemName(item.name)}</span>
+          {' '}({formatNumber(item.count)} Stück)
+        </span>
+      ))}
+    </p>
+  );
+}
+
 function EntryPages({ pages, searchTermsByPath }: { pages?: ConversionGoalItem['pages']; searchTermsByPath?: ConversionGoalsWidgetProps['searchTermsByPath'] }) {
   if (!pages?.length) return null;
   const terms = entrySearchTerms(pages, searchTermsByPath);
@@ -120,7 +162,7 @@ function EntryPages({ pages, searchTermsByPath }: { pages?: ConversionGoalItem['
       {pages.map((page, index) => (
         <span key={page.path}>
           {index > 0 && ' · '}
-          <span className="text-body">{page.path === '/' ? 'Startseite' : page.path}</span> ({formatNumber(page.count)})
+          <span className="text-body"><EntryPathLabel path={page.path} /></span> ({formatNumber(page.count)})
         </span>
       ))}
       {terms.length > 0 && (
@@ -137,8 +179,22 @@ function EntryPages({ pages, searchTermsByPath }: { pages?: ConversionGoalItem['
   );
 }
 
-function periodDays(period?: { from: string; to: string }) {
-  if (!period) return 28;
+/** Erster Tag des Zeitraums in ms; undefined, wenn unbekannt. */
+function periodStart(period?: { from: string; to: string }) {
+  const start = period ? Date.parse(period.from) : Number.NaN;
+  return Number.isFinite(start) ? start : undefined;
+}
+
+/** Tage zwischen erstem und letztem Wert, beide eingeschlossen. */
+function seriesDays(daily: { date: number }[]) {
+  if (daily.length === 0) return 0;
+  const dates = daily.map((point) => point.date);
+  return Math.round((Math.max(...dates) - Math.min(...dates)) / 86_400_000) + 1;
+}
+
+/** Länge des Zeitraums; ohne Zeitraum (Demo, ältere Daten) so lang wie die Tageswerte, mindestens 28 Tage. */
+function periodDays(period?: { from: string; to: string }, daily: { date: number }[] = []) {
+  if (!period) return Math.max(28, seriesDays(daily));
   const days = Math.round((Date.parse(period.to) - Date.parse(period.from)) / 86_400_000) + 1;
   return Number.isFinite(days) && days > 0 ? days : 28;
 }
@@ -155,16 +211,18 @@ export default function ConversionGoalsWidget({
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
   const total = data.total.current;
   const totalChange = compareTo(data.total);
-  const days = periodDays(reportingPeriod);
+  const days = periodDays(reportingPeriod, data.daily);
   const period = formatReportingPeriod(reportingPeriod);
   const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
   const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
   const channels = data.channels.slice(0, SHOWN_CHANNELS);
   const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
   const shownChannels = otherChannels > 0 ? [...channels, { name: 'Sonstige', value: otherChannels }] : channels;
-  const weeksCurrent = weeklyTotals(data.daily, days);
+  // Wochen ab dem ersten Tag des Zeitraums; die Vorperiode ist gleich lang und endet direkt davor.
+  const start = periodStart(reportingPeriod);
+  const weeksCurrent = weeklyTotals(data.daily, days, start);
   // Vorperiode im Verlauf nur beim Vergleich mit der Vorperiode; Vorjahres-Tageswerte gibt es nicht.
-  const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days);
+  const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days, start === undefined ? undefined : start - days * 86_400_000);
   const revenue = data.revenue;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
@@ -213,6 +271,7 @@ export default function ConversionGoalsWidget({
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
                   <div className="h-full rounded-full bg-[var(--dp-chart-1)]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
                 </div>
+                <PurchasedItems items={goal.items} />
                 <EntryPages pages={goal.pages} searchTermsByPath={searchTermsByPath} />
               </li>
             ))}

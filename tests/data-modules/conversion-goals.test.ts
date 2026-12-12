@@ -5,12 +5,14 @@ import {
   confirmationPaths,
   contactItemLabel,
   contactKindsLabel,
+  conversionGoalsChatContext,
   conversionChange,
   entrySearchTerms,
   hasConversionGoals,
   normalizeConversionSetup,
   normalizeEntryPath,
   suggestEventMapping,
+  topPurchasedItems,
   weeklyTotals,
   type ConversionSetup,
 } from '../../src/lib/conversion-goals.ts';
@@ -110,6 +112,51 @@ test('Umsatz nur, wenn purchase als Abschluss zählt', () => {
   assert.equal(data?.contacts, undefined);
 });
 
+test('Gekaufte Artikel: je Name zusammengefasst, nach Stück, nur bei der Art mit purchase', () => {
+  // Zeilen wie aus GA4 (je Herkunft eine), mit „(not set)“ und Artikeln ohne Kauf
+  const rows = [
+    { name: 'VERBOTSAUFKLEBER - KEIN HUNDEKLO - DESIGN 01', count: 1, revenue: 6.5 },
+    { name: 'TYPENSCHILD (TYPENAUFKLEBER) N02 - 120x65 MM - MIT MM-ANGABE', count: 2, revenue: 57 },
+    { name: 'VERBOTSAUFKLEBER  - KEIN HUNDEKLO - DESIGN 01 ', count: 1, revenue: 6.5 },
+    { name: 'TRODAT PRINTY 4924 - STEMPEL FÜR SACHVERSTÄNDIGE', count: 1, revenue: 51.6 },
+    { name: 'AMANO Stempelkarte F9501 - Paket', count: 1, revenue: 19.8 },
+    { name: '(not set)', count: 5, revenue: 0 },
+    { name: 'AUFKLEBER - ERSTE HILFE', count: 0, revenue: 0 },
+  ];
+  assert.deepEqual(topPurchasedItems(rows), [
+    { name: 'TYPENSCHILD (TYPENAUFKLEBER) N02 - 120x65 MM - MIT MM-ANGABE', count: 2, revenue: 57 },
+    { name: 'VERBOTSAUFKLEBER - KEIN HUNDEKLO - DESIGN 01', count: 2, revenue: 13 },
+    { name: 'TRODAT PRINTY 4924 - STEMPEL FÜR SACHVERSTÄNDIGE', count: 1, revenue: 51.6 },
+  ]);
+
+  const shop: ConversionSetup = {
+    projectType: 'both',
+    events: [
+      { name: 'purchase', group: 'goal', label: 'Online-Kauf' },
+      { name: 'generate_lead', group: 'goal', label: 'Anfrage' },
+    ],
+  };
+  const data = buildConversionGoals(shop, {
+    totals: [
+      { eventName: 'purchase', period: 'current', count: 9 },
+      { eventName: 'generate_lead', period: 'current', count: 4 },
+    ],
+    daily: [],
+    channels: [],
+    withPreviousYear: false,
+    items: rows,
+  });
+  assert.equal(data?.goals.find((goal) => goal.label === 'Online-Kauf')?.items?.length, 3);
+  assert.equal(data?.goals.find((goal) => goal.label === 'Anfrage')?.items, undefined);
+  assert.match(conversionGoalsChatContext(data!), /meistgekaufte Artikel: TYPENSCHILD \(TYPENAUFKLEBER\) N02 - 120x65 MM - MIT MM-ANGABE \(2 Stueck\)/);
+
+  // Ohne purchase in der Zuordnung keine Artikel, auch wenn GA4 welche liefert
+  const service = buildConversionGoals(setup, {
+    totals: [{ eventName: 'generate_lead', period: 'current', count: 4 }], daily: [], channels: [], withPreviousYear: false, items: rows,
+  });
+  assert.ok(service?.goals.every((goal) => goal.items === undefined));
+});
+
 test('conversionChange und weeklyTotals', () => {
   assert.equal(conversionChange(53, 45)?.toFixed(1), '17.8');
   assert.equal(conversionChange(5, 0), null);
@@ -118,6 +165,38 @@ test('conversionChange und weeklyTotals', () => {
   const daily = Array.from({ length: 28 }, (_, i) => ({ date: start + i * 86_400_000, value: 1 }));
   assert.deepEqual(weeklyTotals(daily, 28), [7, 7, 7, 7]);
   assert.deepEqual(weeklyTotals([], 28), []);
+  // Wochen ab dem ersten Tag des Zeitraums, auch wenn der erste Abschluss später kam
+  const late = [{ date: start + 9 * 86_400_000, value: 2 }, { date: start + 20 * 86_400_000, value: 1 }];
+  assert.deepEqual(weeklyTotals(late, 28, start), [0, 2, 1, 0]);
+  // Tage außerhalb des Zeitraums zählen nicht, statt sich in der letzten Woche zu sammeln
+  const outside = [{ date: start - 5 * 86_400_000, value: 4 }, { date: start + 3 * 86_400_000, value: 1 }, { date: start + 40 * 86_400_000, value: 6 }];
+  assert.deepEqual(weeklyTotals(outside, 28, start), [1, 0, 0, 0]);
+  // Mitternacht in einer anderen Zeitzone (eine Stunde früher) bleibt derselbe Tag
+  assert.deepEqual(weeklyTotals([{ date: start - 3_600_000, value: 1 }], 28, start), [1, 0, 0, 0]);
+  // 30 Tage: vier ganze Wochen bis zum letzten Tag, keine angebrochene fünfte Woche
+  const thirty = Array.from({ length: 30 }, (_, i) => ({ date: start + i * 86_400_000, value: 1 }));
+  assert.deepEqual(weeklyTotals(thirty, 30, start), [7, 7, 7, 7]);
+  // Unter einer Woche: alles in einem Wert
+  assert.deepEqual(weeklyTotals(thirty.slice(0, 5), 5, start), [5]);
+});
+
+test('Verlauf: Nullzeilen aus GA4 (anderer Zeitraum) gehören nicht in die Tagesreihe', () => {
+  // GA4 liefert bei zwei Zeiträumen jedes Datum in beiden, im fremden mit 0.
+  const day = (offset: number) => Date.UTC(2026, 10, 12) + offset * 86_400_000;
+  const data = buildConversionGoals(setup, {
+    totals: [{ eventName: 'generate_lead', period: 'current', count: 3 }],
+    daily: [
+      { eventName: 'generate_lead', period: 'current', date: day(-25), count: 0 },
+      { eventName: 'generate_lead', period: 'previous', date: day(-25), count: 4 },
+      { eventName: 'generate_lead', period: 'current', date: day(2), count: 3 },
+      { eventName: 'generate_lead', period: 'previous', date: day(2), count: 0 },
+    ],
+    channels: [],
+    withPreviousYear: false,
+  });
+  assert.deepEqual(data?.daily, [{ date: day(2), value: 3 }]);
+  assert.deepEqual(data?.previousDaily, [{ date: day(-25), value: 4 }]);
+  assert.deepEqual(weeklyTotals(data!.daily, 30, day(0)), [3, 0, 0, 0]);
 });
 
 test('Einstiegsseiten je Art: zusammengefasst, Pfade wie in der Search Console, höchstens drei', () => {
@@ -166,6 +245,14 @@ test('Danke-Seiten zählen nicht als Einstiegsseite: am Namen oder an Abschlüss
     { eventName: 'click_tel', path: '/telefon', count: 50 },
   ], ['generate_lead']);
   assert.deepEqual(confirmation, ['/anfrage-gesendet', '/vielen-dank']);
+
+  // Shop-Bestätigungen: jede Bestellnummer eine eigene Seite mit einem Aufruf, nur am Namen erkennbar
+  assert.deepEqual(confirmationPaths([
+    { eventName: 'purchase', path: '/kasse/order-received/19489/', count: 1 },
+    { eventName: 'purchase', path: '/kasse/bestellung-erhalten/19490', count: 1 },
+    { eventName: 'purchase', path: '/checkouts/c/abc123/thank_you', count: 1 },
+    { eventName: 'purchase', path: '/produkt/amano-stempelkarte', count: 1 },
+  ], ['purchase']), ['/checkouts/c/abc123/thank_you', '/kasse/bestellung-erhalten/19490', '/kasse/order-received/19489']);
 
   const data = buildConversionGoals(setup, {
     totals: [{ eventName: 'generate_lead', period: 'current', count: 16 }],

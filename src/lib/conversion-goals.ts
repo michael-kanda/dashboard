@@ -34,10 +34,20 @@ export interface ConversionEntryPage {
   count: number;
 }
 
+export interface ConversionPurchasedItem {
+  /** Artikelname, wie ihn der Shop an GA4 meldet */
+  name: string;
+  /** Gekaufte Stück, nicht Bestellungen */
+  count: number;
+  revenue: number;
+}
+
 export interface ConversionGoalItem extends ConversionPeriodCounts {
   label: string;
   /** Häufigste Einstiegsseiten der Besuche mit diesem Abschluss im Zeitraum, größte zuerst */
   pages?: ConversionEntryPage[];
+  /** Nur bei Online-Käufen: meistgekaufte Artikel im Zeitraum, größte zuerst */
+  items?: ConversionPurchasedItem[];
 }
 
 export interface ConversionGoalsData {
@@ -195,7 +205,32 @@ export interface ConversionGoalsInput {
   pages?: ConversionPageRow[];
   /** Danke-Seiten (siehe confirmationPaths); zählen nicht als Einstiegsseite */
   confirmationPaths?: string[];
+  /** Gekaufte Artikel im aktuellen Zeitraum (GA4 itemName × itemsPurchased) */
+  items?: ConversionPurchasedItem[];
   excludesGoogleAds?: boolean;
+}
+
+/** Artikelname, den GA4 ohne Angabe des Shops einsetzt */
+const ITEM_NOT_SET = /^\(not set\)$|^\(not provided\)$/i;
+
+/**
+ * Meistgekaufte Artikel: gleiche Namen zusammengefasst (GA4 liefert je Herkunft eine Zeile), nach
+ * Stück, bei Gleichstand nach Umsatz. Ohne Namen „(not set)“ und ohne Artikel ohne Kauf.
+ */
+export function topPurchasedItems(rows: ConversionPurchasedItem[], limit = 3): ConversionPurchasedItem[] {
+  const byName = new Map<string, ConversionPurchasedItem>();
+  for (const row of rows) {
+    const name = row.name.replace(/\s+/g, ' ').trim();
+    if (!name || ITEM_NOT_SET.test(name) || !(row.count > 0)) continue;
+    const item = byName.get(name) ?? { name, count: 0, revenue: 0 };
+    item.count += row.count;
+    item.revenue += Number.isFinite(row.revenue) ? row.revenue : 0;
+    byName.set(name, item);
+  }
+  return Array.from(byName.values())
+    .sort((a, b) => b.count - a.count || b.revenue - a.revenue || a.name.localeCompare(b.name, 'de'))
+    .slice(0, limit)
+    .map((item) => ({ ...item, revenue: Math.round(item.revenue * 100) / 100 }));
 }
 
 export interface ConversionPageRow {
@@ -219,7 +254,9 @@ export function normalizeEntryPath(value: string): string {
 }
 
 // Typische Namen von Seiten, die nach dem Absenden erscheinen.
-const CONFIRMATION_NAME = /(^|\/)(danke|dankeschoen|dankeschön|vielen-?dank|thank-?you|thanks|bestaetigung|bestätigung)([/._-]|$)/i;
+// Shops: WooCommerce „/kasse/order-received/19489“ (deutsch „bestellung-erhalten“), Shopify „…/thank_you“.
+// Jede Bestellnummer ist eine eigene Seite mit einem Aufruf; erkennbar ist sie daher nur am Namen.
+const CONFIRMATION_NAME = /(^|\/)(danke|dankeschoen|dankeschön|vielen-?dank|thank[-_]?you|thanks|bestaetigung|bestätigung|bestellbestaetigung|bestellbestätigung|order-received|bestellung-erhalten|order[-_]?confirmation)([/._-]|$)/i;
 /** Ab so vielen Aufrufen gilt eine Seite mit Abschluss bei jedem zweiten Aufruf als Danke-Seite. */
 const CONFIRMATION_MIN_VIEWS = 5;
 
@@ -316,14 +353,20 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
   const goalEvents = setup.events.filter((event) => event.group === 'goal');
   const contactEvents = setup.events.filter((event) => event.group === 'contact');
   const pages = input.pages ? pagesByLabel(input.pages, goalEvents, input.confirmationPaths) : new Map<string, ConversionEntryPage[]>();
+  // Artikel gehören zur Art, der purchase zugeordnet ist (meist „Online-Kauf“).
+  const purchaseLabel = goalEvents.find((event) => event.name === 'purchase')?.label;
+  const items = purchaseLabel && input.items ? topPurchasedItems(input.items) : [];
   const goals = sumByLabel(input.totals, goalEvents, input.withPreviousYear)
-    .map((goal) => (pages.get(goal.label)?.length ? { ...goal, pages: pages.get(goal.label) } : goal));
+    .map((goal) => (pages.get(goal.label)?.length ? { ...goal, pages: pages.get(goal.label) } : goal))
+    .map((goal) => (goal.label === purchaseLabel && items.length ? { ...goal, items } : goal));
   const contactItems = sumByLabel(input.totals, contactEvents, input.withPreviousYear);
   const goalNames = new Set(goalEvents.map((event) => event.name));
 
   const dailyMaps = { current: new Map<number, number>(), previous: new Map<number, number>() };
   for (const row of input.daily) {
-    if (!goalNames.has(row.eventName)) continue;
+    // Bei zwei Zeiträumen in einer Abfrage liefert GA4 jedes Datum auch im anderen Zeitraum, mit 0.
+    // Solche Zeilen gehören nicht in die Reihe: sie lägen vor oder nach dem Zeitraum.
+    if (!goalNames.has(row.eventName) || !(row.count > 0)) continue;
     const map = dailyMaps[row.period];
     map.set(row.date, (map.get(row.date) ?? 0) + Math.max(0, row.count));
   }
@@ -406,14 +449,25 @@ export function conversionChange(current: number, previous: number | undefined):
 }
 
 /** Fasst Tageswerte zu Wochen zusammen (7-Tage-Blöcke ab dem ersten Tag), für den Verlauf. */
-export function weeklyTotals(daily: { date: number; value: number }[], days: number): number[] {
+/**
+ * Summen je ganzer Woche, vom Ende des Zeitraums rückwärts gezählt. start ist der erste Tag des
+ * Zeitraums (ms); ohne start gilt der erste Wert, was die Wochen verschiebt, sobald der erste
+ * Abschluss nicht am ersten Tag liegt. Bei 30 Tagen sind das 4 Wochen: die 2 Tage davor zeigt der
+ * Verlauf nicht, weil eine angebrochene Woche wie ein Einbruch aussähe (die Summe zählt sie).
+ * Tage außerhalb des Zeitraums zählen nicht.
+ */
+export function weeklyTotals(daily: { date: number; value: number }[], days: number, start?: number): number[] {
   if (daily.length === 0 || days <= 0) return [];
-  const start = Math.min(...daily.map((point) => point.date));
-  const weeks = Math.max(1, Math.ceil(days / 7));
+  const from = start ?? Math.min(...daily.map((point) => point.date));
+  const weeks = Math.max(1, Math.floor(days / 7));
+  // Tage vor der ersten ganzen Woche; unter 7 Tagen negativ, dann ist alles eine Woche.
+  const skipped = days - weeks * 7;
   const totals = new Array<number>(weeks).fill(0);
   for (const point of daily) {
-    const index = Math.min(weeks - 1, Math.floor((point.date - start) / (7 * 86_400_000)));
-    totals[index] += point.value;
+    // Gerundet auf ganze Tage: Server und Browser können Mitternacht in anderen Zeitzonen meinen.
+    const day = Math.round((point.date - from) / 86_400_000);
+    if (day < Math.max(0, skipped) || day >= days) continue;
+    totals[Math.floor((day - skipped) / 7)] += point.value;
   }
   return totals;
 }
@@ -454,6 +508,9 @@ export function conversionGoalsChatContext(
       line += `; meist ueber ${goal.pages.map((page) => `${pageLabel(page.path)} (${page.count})`).join(', ')}`;
       const terms = entrySearchTerms(goal.pages, options.searchTermsByPath, 3);
       if (terms.length) line += `; Suchbegriffe dieser Seiten: ${terms.map((term) => `"${term}"`).join(', ')}`;
+    }
+    if (goal.items?.length) {
+      line += `; meistgekaufte Artikel: ${goal.items.map((item) => `${item.name} (${number.format(item.count)} Stueck)`).join(', ')}`;
     }
     lines.push(line);
   }

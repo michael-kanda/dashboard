@@ -1,6 +1,6 @@
 // src/lib/google/ga4-conversion-goals.ts
 // GA4-Abfragen für „Abschlüsse & Anfragen“: Anzahl je zugeordnetem Ereignis (Zeitraum, Vorperiode,
-// Vorjahr), Tageswerte, Herkunft nach Channel und bei Online-Käufen der Umsatz. Gezählt wird
+// Vorjahr), Tageswerte, Herkunft nach Channel und bei Online-Käufen Umsatz und meistgekaufte Artikel. Gezählt wird
 // eventCount des Ereignisses, unabhängig davon, ob es in GA4 als Schlüsselereignis markiert ist.
 // Zeigt das Projekt den Bereich Google Ads, werden Besuche über Google-Anzeigen (google / cpc) herausgerechnet,
 // damit die Zahlen nicht doppelt und widersprüchlich neben Google Ads Performance stehen.
@@ -22,6 +22,7 @@ import {
   type ConversionGoalsData,
   type ConversionPageRow,
   type ConversionPeriod,
+  type ConversionPurchasedItem,
   type ConversionSetup,
 } from '@/lib/conversion-goals';
 
@@ -45,26 +46,22 @@ function propertyName(propertyId: string) {
 /** Medium, mit dem Google Ads Besuche kennzeichnet (automatisch „cpc“, von Hand oft „ppc“). */
 const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
 
+/** Alles außer Besuchen über Google-Anzeigen (google / cpc und Verwandte). */
+export const googleAdsExclusion: analyticsdata_v1beta.Schema$FilterExpression = {
+  notExpression: {
+    andGroup: {
+      expressions: [
+        { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
+        { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
+      ],
+    },
+  },
+};
+
 export function eventFilter(names: string[], excludeGoogleAds = false): analyticsdata_v1beta.Schema$FilterExpression {
   const events: analyticsdata_v1beta.Schema$FilterExpression = { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
   if (!excludeGoogleAds) return events;
-  return {
-    andGroup: {
-      expressions: [
-        events,
-        {
-          notExpression: {
-            andGroup: {
-              expressions: [
-                { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
-                { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
-              ],
-            },
-          },
-        },
-      ],
-    },
-  };
+  return { andGroup: { expressions: [events, googleAdsExclusion] } };
 }
 
 const PERIOD_NAMES: ConversionPeriod[] = ['current', 'previous', 'previousYear'];
@@ -221,8 +218,34 @@ export async function getConversionGoalsData(
     }
   }
 
+  // 7) Meistgekaufte Artikel, nur wenn Online-Käufe als Abschluss zählen. itemsPurchased zählt nur
+  // Käufe, ein Ereignisfilter braucht es nicht; der Ausschluss von Google-Anzeigen gilt wie oben.
+  let items: ConversionPurchasedItem[] = [];
+  if (goalNames.includes('purchase')) {
+    try {
+      const itemResponse = await ga4RunReport(analytics, {
+        property,
+        requestBody: {
+          dateRanges: [windows.current],
+          dimensions: [{ name: 'itemName' }],
+          metrics: [{ name: 'itemsPurchased' }, { name: 'itemRevenue' }],
+          ...(excludeGoogleAds ? { dimensionFilter: googleAdsExclusion } : {}),
+          orderBys: [{ metric: { metricName: 'itemsPurchased' }, desc: true }],
+          limit: '50',
+        },
+      });
+      items = (itemResponse.data.rows ?? []).map((row) => ({
+        name: row.dimensionValues?.[0]?.value ?? '',
+        count: parseGa4Metric(row.metricValues?.[0]?.value),
+        revenue: parseGa4Metric(row.metricValues?.[1]?.value),
+      }));
+    } catch (error) {
+      console.warn('[Abschlüsse] Gekaufte Artikel nicht verfügbar (ignoriert):', error instanceof Error ? error.message : error);
+    }
+  }
+
   return buildConversionGoals(setup, {
-    totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, excludesGoogleAds: excludeGoogleAds,
+    totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, items, excludesGoogleAds: excludeGoogleAds,
   });
 }
 
