@@ -6,6 +6,7 @@
 
 import { InfoCircle, Telephone } from 'react-bootstrap-icons';
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
+import ShareSnapshotButton, { snapshotIgnoreProps, snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 import { channelLabel } from '@/lib/channel-labels';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import {
@@ -170,17 +171,21 @@ export default function ConversionGoalsWidget({
   const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
 
   return (
-    <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label="Abschlüsse und Anfragen">
+    <section className="dashboard-widget-surface rounded-lg p-4 sm:p-6" aria-label="Abschlüsse und Anfragen" {...snapshotRootProps}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="widget-title text-heading">Abschlüsse &amp; Anfragen</h3>
           <GoogleCleanUnderline id="google-clean-gradient-conversion-goals" />
           <p className="widget-meta mt-2 text-muted">{period ? `${period}, ${comparisonText}` : comparisonText}</p>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-12 text-muted" title={COUNTING_HINT}>
-          So wird gezählt <InfoCircle size={12} aria-hidden="true" />
-          <span className="sr-only">: {COUNTING_HINT}</span>
-        </span>
+        <div className="flex items-center gap-2">
+          {/* Der Hinweis öffnet sich nur beim Überfahren, im Bild sagt er nichts. */}
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-12 text-muted" title={COUNTING_HINT} {...snapshotIgnoreProps}>
+            So wird gezählt <InfoCircle size={12} aria-hidden="true" />
+            <span className="sr-only">: {COUNTING_HINT}</span>
+          </span>
+          <ShareSnapshotButton title="Abschlüsse & Anfragen" />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
