@@ -46,6 +46,8 @@ export interface TableauKpiGridProps {
   visitorBreakdown?: VisitorBreakdownData;
   /** Die Kachel „Conversions“ zeigt Abschlüsse & Anfragen (Zuordnung im Admin-Bereich) */
   conversionGoalsActive?: boolean;
+  /** Abschlüsse & Anfragen: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads */
+  conversionGoalsWithAds?: boolean;
 }
 
 function KpiSectionHeader({
@@ -86,6 +88,7 @@ export default function TableauKpiGrid({
   brandSplit,
   visitorBreakdown,
   conversionGoalsActive = false,
+  conversionGoalsWithAds = false,
 }: TableauKpiGridProps) {
   const dateSubtitle = useMemo(() => {
     const storedPeriod = formatReportingPeriod(reportingPeriod);
@@ -264,7 +267,9 @@ export default function TableauKpiGrid({
         {kpis.conversions ? (
           <TableauKpiCard
             title={conversionGoalsActive ? 'Abschlüsse & Anfragen' : 'Conversions'}
-            description={conversionGoalsActive
+            description={conversionGoalsWithAds
+              ? 'Käufe, Anfragen und Buchungen über die Website ohne Anzeigen (GA4) plus Conversions aus Google Ads. Google Ads liefert keinen Vergleichszeitraum; der Verlauf zeigt nur die Website.'
+              : conversionGoalsActive
               ? 'Käufe, Anfragen und Buchungen über die Website. Klicks auf Telefon oder E-Mail zählen nicht mit.'
               : 'Anzahl der erreichten Zielvorhaben, beispielsweise Kontaktanfragen oder Käufe.'}
             value={kpis.conversions.value}
@@ -273,7 +278,7 @@ export default function TableauKpiGrid({
             color="var(--dp-chart-2)"
             error={ga4Error}
             isLoading={isLoading}
-            source={webSource}
+            source={conversionGoalsWithAds ? 'GA4 + Google Ads' : webSource}
           >
             {conversionGoalsActive && (
               <a href="#section-abschluesse" className="mt-3 inline-block text-12 font-medium text-accent hover:underline print:hidden">

@@ -47,17 +47,28 @@ function propertyName(propertyId: string) {
 /** Medium, mit dem Google Ads Besuche kennzeichnet (automatisch „cpc“, von Hand oft „ppc“). */
 const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
 
-/** Nur Besuche über Google-Anzeigen (google / cpc und Verwandte). */
+/**
+ * Nur Besuche über Google-Anzeigen: Such-Anzeigen (google / cpc und Verwandte) und kanalübergreifende
+ * Kampagnen wie Performance Max (Kanal „Cross-network“, Quelle dort „(data not available)“).
+ * Microsoft Ads (bing / cpc) gehören nicht dazu, die zählt Google Ads nicht.
+ */
 const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
-  andGroup: {
+  orGroup: {
     expressions: [
-      { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
-      { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
+      {
+        andGroup: {
+          expressions: [
+            { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
+            { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
+          ],
+        },
+      },
+      { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { matchType: 'EXACT', value: 'Cross-network' } } },
     ],
   },
 };
 
-/** Alles außer Besuchen über Google-Anzeigen. Für „Wann kommen Ihre Besucher?“. */
+/** Alles außer Besuchen über Google-Anzeigen. Für Abschlüsse und „Wann kommen Ihre Besucher?“. */
 export const googleAdsExclusion: analyticsdata_v1beta.Schema$FilterExpression = { notExpression: googleAdsOnly };
 
 export function eventFilter(names: string[], excludeGoogleAds = false): analyticsdata_v1beta.Schema$FilterExpression {
@@ -77,8 +88,12 @@ export async function getConversionGoalsData(
   propertyId: string,
   setup: ConversionSetup,
   windows: ConversionGoalsWindows,
+  options: { excludeGoogleAds?: boolean } = {},
 ): Promise<ConversionGoalsData | null> {
   if (!hasConversionGoals(setup)) return null;
+  // Mit eigenem Bereich Google Ads zählen Anzeigen nach Google Ads, nicht nach GA4: GA4 sieht dort nur
+  // Besucher mit Zustimmung im Cookie-Banner. Das Dashboard rechnet die Zahl aus Google Ads dazu.
+  const excludeGoogleAds = options.excludeGoogleAds === true;
   const analytics = client();
   const property = propertyName(propertyId);
   const counted = countedEvents(setup).map((event) => event.name);
@@ -92,7 +107,7 @@ export async function getConversionGoalsData(
       dateRanges: ranges(['current', 'previous', 'previousYear']),
       dimensions: [{ name: 'eventName' }],
       metrics: [{ name: 'eventCount' }],
-      dimensionFilter: eventFilter(counted),
+      dimensionFilter: eventFilter(counted, excludeGoogleAds),
       limit: '1000',
     },
   });
@@ -110,7 +125,7 @@ export async function getConversionGoalsData(
       dateRanges: ranges(['current', 'previous']),
       dimensions: [{ name: 'date' }, { name: 'eventName' }],
       metrics: [{ name: 'eventCount' }],
-      dimensionFilter: eventFilter(goalNames),
+      dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
       limit: '10000',
     },
   });
@@ -133,7 +148,7 @@ export async function getConversionGoalsData(
         dateRanges: [windows.current],
         dimensions: [{ name: 'sessionDefaultChannelGroup' }],
         metrics: [{ name: 'eventCount' }],
-        dimensionFilter: eventFilter(goalNames),
+        dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
         limit: '20',
       },
     });
@@ -154,7 +169,7 @@ export async function getConversionGoalsData(
         requestBody: {
           dateRanges: ranges(['current', 'previous', 'previousYear']),
           metrics: [{ name: 'purchaseRevenue' }],
-          dimensionFilter: eventFilter(['purchase']),
+          dimensionFilter: eventFilter(['purchase'], excludeGoogleAds),
         },
       });
       revenue = { current: 0, previous: 0, previousYear: 0, currency: revenueResponse.data.metadata?.currencyCode || 'EUR' };
@@ -176,7 +191,7 @@ export async function getConversionGoalsData(
         dateRanges: [windows.current],
         dimensions: [{ name: 'landingPage' }, { name: 'eventName' }],
         metrics: [{ name: 'eventCount' }],
-        dimensionFilter: eventFilter(goalNames),
+        dimensionFilter: eventFilter(goalNames, excludeGoogleAds),
         orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
         limit: '500',
       },
@@ -200,7 +215,7 @@ export async function getConversionGoalsData(
           dateRanges: [windows.current],
           dimensions: [{ name: 'pagePath' }, { name: 'eventName' }],
           metrics: [{ name: 'eventCount' }],
-          dimensionFilter: eventFilter([...goalNames, 'page_view']),
+          dimensionFilter: eventFilter([...goalNames, 'page_view'], excludeGoogleAds),
           orderBys: [{ metric: { metricName: 'eventCount' }, desc: true }],
           limit: '2000',
         },
@@ -229,6 +244,7 @@ export async function getConversionGoalsData(
           dateRanges: [windows.current],
           dimensions: [{ name: 'itemName' }],
           metrics: [{ name: 'itemsPurchased' }, { name: 'itemRevenue' }],
+          ...(excludeGoogleAds ? { dimensionFilter: googleAdsExclusion } : {}),
           orderBys: [{ metric: { metricName: 'itemsPurchased' }, desc: true }],
           limit: '50',
         },

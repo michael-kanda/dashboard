@@ -458,6 +458,10 @@ async function loadGoogleData(
             current: { startDate: startDateStr, endDate: endDateStr },
             previous: { startDate: prevStartStr, endDate: prevEndStr },
             previousYear: { startDate: previousYear.from, endDate: previousYear.to },
+          }, {
+            // Mit eigenem Bereich Google Ads ohne Besuche über Google-Anzeigen: Das Dashboard rechnet die
+            // Conversions aus Google Ads dazu, sonst zählten sie doppelt.
+            excludeGoogleAds: user.settings_show_google_ads === true,
           }) ?? undefined;
         } catch (e) { console.warn('[Abschlüsse] Fehler (ignoriert):', getShortErrorMessage(e)); }
       }

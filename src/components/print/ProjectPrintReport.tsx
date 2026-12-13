@@ -133,7 +133,7 @@ export default function ProjectPrintReport({
     { label: 'Besucher', kpi: kpis.totalUsers, format: formatCount, source: web },
     { label: 'Interaktionsrate', kpi: kpis.engagementRate, format: formatPercent, source: web },
     // Mit zugeordneten Abschlüssen zählt die Kachel nur echte Abschlüsse (siehe Abschnitt unten).
-    { label: model.conversionGoals ? 'Abschlüsse & Anfragen' : 'Conversions', kpi: kpis.conversions, format: formatCount, source: web },
+    { label: model.conversionGoals ? 'Abschlüsse & Anfragen' : 'Conversions', kpi: kpis.conversions, format: formatCount, source: model.conversionGoalsWithAds ? `${web} + Google Ads` : web },
     { label: 'Ø Verweildauer', kpi: kpis.avgEngagementTime, format: formatTime, source: web },
     { label: 'Absprungrate', kpi: kpis.bounceRate, format: formatPercent, source: web, lowerIsBetter: true },
   ].filter((row): row is typeof row & { kpi: NonNullable<typeof row.kpi> } => Boolean(row.kpi)) : [];

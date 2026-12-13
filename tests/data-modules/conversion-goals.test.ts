@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  channelsWithoutGoogleAds,
+  withGoogleAdsConversions,
   buildConversionGoals,
   confirmationPaths,
   contactItemLabel,
@@ -213,15 +213,42 @@ test('Google-Anzeigen: in allen Zahlen enthalten, kein Anteil aus GA4', () => {
   assert.doesNotMatch(text, /Ohne Abschluesse ueber Google-Anzeigen/);
 });
 
-test('Herkunft ohne Google-Anzeigen, wenn das Ergebnis aus Google Ads daneben steht', () => {
-  const channels = [
+test('Mit Google Ads: Website ohne Anzeigen plus Conversions aus Google Ads, alles summiert auf', () => {
+  const kanzlei: ConversionSetup = {
+    projectType: 'service',
+    events: [
+      { name: 'phone_call_click', group: 'goal', label: 'Klick auf Telefon CTA' },
+      { name: 'danke', group: 'goal', label: 'Formular Anfrage' },
+    ],
+  };
+  // GA4 ohne Google-Anzeigen (ohne google / cpc und Cross-network), Zahlen wie bei einer echten Kanzlei
+  const data = buildConversionGoals(kanzlei, {
+    totals: [
+      { eventName: 'phone_call_click', period: 'current', count: 14 },
+      { eventName: 'danke', period: 'current', count: 15 },
+    ],
+    daily: [],
+    channels: [{ name: 'Organic Search', value: 25 }, { name: 'Direct', value: 3 }, { name: 'AI Assistant', value: 1 }],
+    withPreviousYear: false,
+    excludesGoogleAds: true,
+  })!;
+  assert.equal(data.excludesGoogleAds, true);
+  const combined = withGoogleAdsConversions(data, 7.6)!;
+  assert.deepEqual({ total: combined.total, website: combined.website, ads: combined.ads }, { total: 37, website: 29, ads: 8 });
+  assert.deepEqual(combined.channels, [
     { name: 'Organic Search', value: 25 },
-    { name: 'Paid Search', value: 3 },
+    { name: 'Google Ads', value: 8 },
     { name: 'Direct', value: 3 },
-    { name: 'Cross-network', value: 1 },
-    { name: 'Paid Social', value: 2 },
-  ];
-  assert.deepEqual(channelsWithoutGoogleAds(channels).map((channel) => channel.name), ['Organic Search', 'Direct', 'Paid Social']);
+    { name: 'AI Assistant', value: 1 },
+  ]);
+  // Arten (29) plus Google Ads (8) und Herkunft ergeben dieselbe Summe wie die große Zahl
+  assert.equal(data.goals.reduce((sum, goal) => sum + goal.current, 0) + combined.ads, combined.total);
+  assert.equal(combined.channels.reduce((sum, channel) => sum + channel.value, 0), combined.total);
+
+  // Ohne Zahl aus Google Ads oder mit Daten samt Anzeigen: nichts dazurechnen, sonst doppelt
+  assert.equal(withGoogleAdsConversions(data, undefined), null);
+  assert.equal(withGoogleAdsConversions(data, Number.NaN), null);
+  assert.equal(withGoogleAdsConversions({ ...data, excludesGoogleAds: undefined }, 8), null);
 });
 
 test('conversionChange und weeklyTotals', () => {

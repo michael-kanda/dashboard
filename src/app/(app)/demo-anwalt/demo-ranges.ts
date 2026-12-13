@@ -418,7 +418,6 @@ const DEMO_CONTACTS = [
   { label: 'Klick auf E-Mail', share: 0.3 },
 ];
 /** Anteil der Abschlüsse über Google-Anzeigen in der Demo */
-const DEMO_GOOGLE_ADS_SHARE = 0.17;
 
 const DEMO_GOAL_CHANNELS = [
   { name: 'Organic Search', share: 0.45 },
@@ -476,9 +475,9 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
   };
 
   const contactCounts = { current: Math.round(current * 1.2), previous: Math.round(previous * 1.25), previousYear: Math.round(previousYear * 1.3) };
-  // Über Such-Anzeigen, soweit GA4 sie sieht; in der Herkunft als eigener Kanal „Paid Search“.
-  const viaAds = Math.round(current * DEMO_GOOGLE_ADS_SHARE);
-  const channelValues = splitByShare(current - viaAds, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
+  // Die Demo zeigt den Bereich Google Ads: Abschlüsse sind dann ohne Google-Anzeigen, die Conversions
+  // aus Google Ads rechnet das Dashboard dazu.
+  const channelValues = splitByShare(current, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
   const goalItems = items(DEMO_GOALS, { current, previous, previousYear });
 
   return {
@@ -494,8 +493,8 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
     previousDaily,
     channels: [
       ...DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
-      { name: 'Paid Search', value: viaAds },
     ].sort((a, b) => b.value - a.value),
+    excludesGoogleAds: true,
   };
 }
 

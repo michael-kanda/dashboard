@@ -24,7 +24,7 @@ interface TableauKpiCardProps {
   comparisonNote?: string;
   formatValue?: (value: number) => string;
   description?: string;
-  source: 'GSC' | 'GA4' | 'Vercel';
+  source: 'GSC' | 'GA4' | 'Vercel' | 'GA4 + Google Ads';
   /** Zusatz unter der Kachel, etwa die Aufteilung der Klicks nach Marke und Themen */
   children?: ReactNode;
 }

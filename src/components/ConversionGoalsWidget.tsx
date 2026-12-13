@@ -20,8 +20,8 @@ import {
   type ConversionGoalItem,
   type ConversionGoalsData,
   type ConversionPeriodCounts,
-  channelsWithoutGoogleAds,
-  CHANNELS_WITHOUT_ADS_TITLE,
+  GOOGLE_ADS_CHANNEL,
+  withGoogleAdsConversions,
 } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 
@@ -70,23 +70,17 @@ export const GOOGLE_ADS_COLOR = 'var(--dp-chart-3)';
 
 /** Farbe eines Kanals; Such-Anzeigen immer in der Anzeigen-Farbe, die anderen der Reihe nach. */
 export function conversionChannelColor(name: string, index: number) {
-  return name === 'Paid Search' || name === 'Cross-network' ? GOOGLE_ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length];
+  return name === GOOGLE_ADS_CHANNEL || name === 'Paid Search' || name === 'Cross-network' ? GOOGLE_ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length];
 }
 
 /**
  * Was Anzeigen gebracht haben, steht nur aus Google Ads Performance hier: GA4 sieht nur Besucher mit
  * Zustimmung im Cookie-Banner und ohne Verknüpfung keine Kampagnen, ein GA4-Anteil wäre viel zu niedrig.
  */
-export const GOOGLE_ADS_CONVERSIONS_HINT = 'Eigene Zählung von Google Ads: auch Besucher ohne Zustimmung im Cookie-Banner und Abschlüsse Tage oder Wochen nach dem Klick. Deshalb nicht mit der Zahl oben vergleichbar.';
+export const GOOGLE_ADS_CONVERSIONS_HINT = 'Conversions laut Google Ads, wie in Google Ads Performance: Google Ads zählt auch Besucher ohne Zustimmung im Cookie-Banner. Die Website-Zahlen sind ohne Besuche über Google-Anzeigen, damit nichts doppelt zählt. Google Ads liefert keinen Vergleichszeitraum und keine Tageswerte, Vergleich und Verlauf gelten deshalb nur für die Website.';
 
 /** Bei bezahlten Kanälen: die Zahl dort ist nur, was GA4 sieht. */
 export const PAID_CHANNEL_HINT = 'Laut GA4, nur Besucher mit Zustimmung im Cookie-Banner. Was Anzeigen gebracht haben, steht bei den Anzeigen selbst.';
-
-/** „Google Ads meldet 8 Conversions aus Anzeigen“ */
-export function googleAdsConversionsLine(conversions: number) {
-  const count = Math.round(conversions).toLocaleString('de-AT');
-  return `Google Ads meldet ${count} ${Math.round(conversions) === 1 ? 'Conversion' : 'Conversions'} aus Anzeigen`;
-}
 const SHOWN_CHANNELS = 4;
 
 const formatNumber = (value: number) => Math.round(value).toLocaleString('de-AT');
@@ -226,15 +220,16 @@ export default function ConversionGoalsWidget({
 }: ConversionGoalsWidgetProps) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
-  const total = data.total.current;
-  const totalChange = compareTo(data.total);
+  // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads.
+  const withAds = withGoogleAdsConversions(data, googleAdsVisible ? googleAdsConversions : undefined);
+  const total = withAds ? withAds.total : data.total.current;
+  const websiteChange = compareTo(data.total);
+  // Google Ads liefert keinen Vergleichszeitraum, die Summe mit Anzeigen hat deshalb keinen.
+  const totalChange = withAds ? null : websiteChange;
   const days = periodDays(reportingPeriod, data.daily);
   const period = formatReportingPeriod(reportingPeriod);
-  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
-  // Anzeigen nur mit Zahlen aus Google Ads Performance und nur, wenn der Bereich sichtbar ist.
-  const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
-  // Steht das Ergebnis aus Google Ads oben, fehlen die Google-Anzeigen laut GA4 in der Herkunft.
-  const sourceChannels = adsConversions !== undefined ? channelsWithoutGoogleAds(data.channels) : data.channels;
+  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current), withAds?.ads ?? 0);
+  const sourceChannels = withAds ? withAds.channels : data.channels;
   const channelTotal = sourceChannels.reduce((sum, channel) => sum + channel.value, 0);
   const channels = sourceChannels.slice(0, SHOWN_CHANNELS);
   const otherChannels = sourceChannels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
@@ -272,22 +267,26 @@ export default function ConversionGoalsWidget({
         <div>
           <div className="flex items-baseline gap-3">
             <span className="text-[40px] font-semibold leading-none tabular-nums text-heading">{formatNumber(total)}</span>
-            <span className="text-14"><ChangeBadge value={totalChange} /></span>
+            {!withAds && <span className="text-14"><ChangeBadge value={totalChange} /></span>}
           </div>
           <p className="mt-1.5 text-14 text-muted">
             {subject.headline}
-            {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
+            {!withAds && totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
           </p>
-          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>}
-          {adsConversions !== undefined && (
-            <div className="mt-2 rounded-md bg-fill px-2.5 py-1.5 text-12 leading-[1.5] text-muted">
-              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]" style={{ backgroundColor: GOOGLE_ADS_COLOR }} aria-hidden="true" />
-              <span className="text-body">{googleAdsConversionsLine(adsConversions)}</span> · Details bei Google Ads Performance
+          {withAds ? (
+            <p className="mt-1 text-12 leading-[1.5] text-muted">
+              <span className="tabular-nums text-body">{formatNumber(withAds.website)}</span> über die Website ohne Anzeigen{' '}
+              <ChangeBadge value={websiteChange} />
+              {' · '}
+              <span className="mr-1 inline-block h-2 w-2 rounded-full align-[0px]" style={{ backgroundColor: GOOGLE_ADS_COLOR }} aria-hidden="true" />
+              <span className="tabular-nums text-body">{formatNumber(withAds.ads)}</span> über Google-Anzeigen laut Google Ads
               <span className="ml-1 inline-flex cursor-help align-[-1px]" title={GOOGLE_ADS_CONVERSIONS_HINT}>
                 <InfoCircle size={11} aria-hidden="true" />
                 <span className="sr-only">{GOOGLE_ADS_CONVERSIONS_HINT}</span>
               </span>
-            </div>
+            </p>
+          ) : (
+            data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>
           )}
 
           <ul className="mt-5 space-y-3">
@@ -307,6 +306,21 @@ export default function ConversionGoalsWidget({
                 <EntryPages pages={goal.pages} searchTermsByPath={searchTermsByPath} />
               </li>
             ))}
+            {withAds && withAds.ads > 0 && (
+              <li>
+                <div className="flex items-center justify-between gap-3 text-14">
+                  <span className="min-w-0 truncate text-body">Über Google-Anzeigen</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="font-medium tabular-nums text-heading">{formatNumber(withAds.ads)}</span>
+                    <span className="w-12 text-right text-12 text-muted">–</span>
+                  </span>
+                </div>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+                  <div className="h-full rounded-full" style={{ width: `${(withAds.ads / maxGoal) * 100}%`, backgroundColor: GOOGLE_ADS_COLOR }} />
+                </div>
+                <p className="mt-1 text-12 text-muted">Conversions laut Google Ads · Details bei Google Ads Performance</p>
+              </li>
+            )}
           </ul>
 
           {revenue && currency && (
@@ -330,14 +344,14 @@ export default function ConversionGoalsWidget({
         <div>
           {weeksCurrent.length > 1 && (
             <>
-              <p className="mb-1.5 text-12 text-muted">Verlauf</p>
+              <p className="mb-1.5 text-12 text-muted">{withAds ? 'Verlauf der Website ohne Anzeigen' : 'Verlauf'}</p>
               <WeeklyTrend current={weeksCurrent} previous={weeksPrevious} days={days} previousLabel="Zeitraum davor" />
             </>
           )}
 
           {channelTotal > 0 && (
             <div className={weeksCurrent.length > 1 ? 'mt-5' : ''}>
-              <p className="mb-1.5 text-12 text-muted">{adsConversions !== undefined ? CHANNELS_WITHOUT_ADS_TITLE : 'Woher die Abschlüsse kamen'}</p>
+              <p className="mb-1.5 text-12 text-muted">Woher die Abschlüsse kamen</p>
               <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img"
                 aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name, data.excludesGoogleAds)} ${formatNumber(channel.value)}`).join(', ')}>
                 {shownChannels.map((channel, index) => (
@@ -346,7 +360,7 @@ export default function ConversionGoalsWidget({
               </div>
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-12 text-muted" aria-hidden="true">
                 {shownChannels.map((channel, index) => (
-                  <li key={channel.name} className="flex items-center gap-1.5" title={isPaidChannel(channel.name) ? PAID_CHANNEL_HINT : undefined}>
+                  <li key={channel.name} className="flex items-center gap-1.5" title={channel.name === GOOGLE_ADS_CHANNEL ? 'Conversions laut Google Ads' : isPaidChannel(channel.name) ? PAID_CHANNEL_HINT : undefined}>
                     <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: conversionChannelColor(channel.name, index) }} />
                     {conversionChannelLabel(channel.name, data.excludesGoogleAds)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
                   </li>

@@ -13,7 +13,7 @@ import { createDashboardDataModules } from '@/lib/data-modules';
 import { aggregateLandingPages } from '@/lib/utils';
 import { buildDashboardRenderPolicy } from './render-policy';
 import { describeMissingYoy } from '@/lib/comparison';
-import { conversionChange } from '@/lib/conversion-goals';
+import { conversionChange, withGoogleAdsConversions } from '@/lib/conversion-goals';
 
 /** Kennzahl-Namen im Verlauf, wenn Abschlüsse & Anfragen eingerichtet sind (feste Referenz). */
 const CONVERSION_GOALS_TREND_LABELS = { conversions: 'Abschlüsse & Anfragen' };
@@ -88,8 +88,25 @@ export function buildDashboardViewModel({
   // Abschlüsse & Anfragen: Die Kachel „Conversions“ zeigt dann nur echte Abschlüsse.
   const conversionGoals = policy.render.conversionGoals ? data.conversionGoals : undefined;
   const conversionGoalsPreviousYear = data.yearOverYear?.web === 'available';
+  // Mit Bereich Google Ads: GA4 ohne Anzeigen plus Conversions aus Google Ads, wie in der Sektion.
+  const conversionGoalsWithAds = conversionGoals
+    ? withGoogleAdsConversions(conversionGoals, policy.render.googleAds ? modules.googleAds.data.report?.totals.conversions : undefined)
+    : null;
   const conversionGoalsKpi = (): KpiDatum | undefined => {
     if (!conversionGoals) return undefined;
+    if (conversionGoalsWithAds) {
+      // Google Ads liefert nur den Zeitraum selbst, die Summe hat deshalb keinen Vergleichswert.
+      return {
+        value: conversionGoalsWithAds.total,
+        change: 0,
+        comparison: {
+          mode: data.comparison?.mode === 'vorjahr' ? 'vorjahr' : 'vorperiode',
+          previous: null,
+          change: null,
+          note: `Website ${conversionGoalsWithAds.website} + Google Ads ${conversionGoalsWithAds.ads}; Google Ads liefert keinen Vergleichszeitraum`,
+        },
+      };
+    }
     const { current, previous, previousYear } = conversionGoals.total;
     const change = conversionChange(current, previous);
     const kpi: KpiDatum = { value: current, change: change ?? 0, previous };
@@ -189,6 +206,7 @@ export function buildDashboardViewModel({
     render: policy.render,
     charlotte: data.charlotte,
     conversionGoals,
+    conversionGoalsWithAds,
     conversionGoalsPreviousYear,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,
     analyticsSource,

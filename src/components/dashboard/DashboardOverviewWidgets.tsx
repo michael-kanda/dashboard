@@ -90,6 +90,7 @@ export default function DashboardOverviewWidgets({
               brandSplit={data.brandSplit}
               visitorBreakdown={data.visitorBreakdown}
               conversionGoalsActive={Boolean(model.conversionGoals)}
+              conversionGoalsWithAds={Boolean(model.conversionGoalsWithAds)}
             />
           )}
         </div>

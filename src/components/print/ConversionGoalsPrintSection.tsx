@@ -4,7 +4,7 @@
 // Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
 'use client';
 
-import { channelsWithoutGoogleAds, CHANNELS_WITHOUT_ADS_TITLE, conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import { GOOGLE_ADS_CHANNEL, withGoogleAdsConversions, conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 import {
   comparisonValue,
@@ -12,7 +12,6 @@ import {
   conversionChannelLabel,
   CONTACT_SIGNAL_HINT,
   GOOGLE_ADS_CONVERSIONS_HINT,
-  googleAdsConversionsLine,
   googleAdsExclusionNote,
 } from '@/components/ConversionGoalsWidget';
 
@@ -22,7 +21,7 @@ const formatChange = (value: number) => (Math.round(value) === 0 ? '±0 %' : `${
 const CHANNEL_COLORS = ['#0066CC', '#34C759', '#32ADE6', '#FF3B30', '#AF52DE'];
 /** Anzeigen wie im Dashboard in Orange: Zeile aus Google Ads und Such-Anzeigen bei der Herkunft */
 const ADS_COLOR = '#FF9F0A';
-const channelColor = (raw: string, index: number) => (raw === 'Paid Search' || raw === 'Cross-network' ? ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length]);
+const channelColor = (raw: string, index: number) => (raw === GOOGLE_ADS_CHANNEL || raw === 'Paid Search' || raw === 'Cross-network' ? ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length]);
 const SHOWN_CHANNELS = 4;
 
 function Change({ value }: { value: number | null }) {
@@ -51,12 +50,13 @@ export default function ConversionGoalsPrintSection({
   const previousOf = (counts: ConversionPeriodCounts) => comparisonValue(counts, comparisonMode, previousYearAvailable);
   const changeOf = (counts: ConversionPeriodCounts) => conversionChange(counts.current, previousOf(counts));
   const previousTotal = previousOf(data.total);
-  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
+  // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads, wie im Dashboard.
+  const withAds = withGoogleAdsConversions(data, googleAdsVisible ? googleAdsConversions : undefined);
+  const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current), withAds?.ads ?? 0);
   const revenue = data.revenue;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
-  const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
 
-  const sourceChannels = adsConversions !== undefined ? channelsWithoutGoogleAds(data.channels) : data.channels;
+  const sourceChannels = withAds ? withAds.channels : data.channels;
   const channelTotal = sourceChannels.reduce((sum, channel) => sum + channel.value, 0);
   const otherChannels = sourceChannels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
   const channels = [
@@ -74,23 +74,33 @@ export default function ConversionGoalsPrintSection({
       <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-6">
         <div>
           <div className="flex items-baseline gap-2.5">
-            <span className="text-[32px] font-semibold leading-none tabular-nums">{formatCount(data.total.current)}</span>
-            <span className="text-13"><Change value={changeOf(data.total)} /></span>
+            <span className="text-[32px] font-semibold leading-none tabular-nums">{formatCount(withAds ? withAds.total : data.total.current)}</span>
+            {!withAds && <span className="text-13"><Change value={changeOf(data.total)} /></span>}
           </div>
           <p className="mt-1 text-11 text-[#3a3a3c]">
             {conversionSubject(data).headline}
           </p>
-          <p className="text-11 tabular-nums text-[#636366]">
-            {previousTotal !== undefined
-              ? `${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)}`
-              : isYearOverYear ? 'kein Vorjahreswert' : 'kein Vergleichswert'}
-          </p>
-          {data.excludesGoogleAds && <p className="text-11 text-[#636366]">{googleAdsExclusionNote(googleAdsVisible, conversionSubject(data).noun)}</p>}
-          {adsConversions !== undefined && (
-            <p className="mt-1 text-11 text-[#636366]">
-              <span className="mr-1 inline-block h-2 w-2 rounded-full align-[0px]" style={{ backgroundColor: ADS_COLOR }} />
-              <span className="text-[#1d1d1f]">{googleAdsConversionsLine(adsConversions)}</span> (siehe Google Ads Performance). {GOOGLE_ADS_CONVERSIONS_HINT}
-            </p>
+          {withAds ? (
+            <>
+              <p className="text-11 tabular-nums text-[#636366]">
+                {formatCount(withAds.website)} über die Website ohne Anzeigen <Change value={changeOf(data.total)} />
+                {previousTotal !== undefined ? ` (${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)})` : ''}
+              </p>
+              <p className="text-11 tabular-nums text-[#636366]">
+                <span className="mr-1 inline-block h-2 w-2 rounded-full align-[0px]" style={{ backgroundColor: ADS_COLOR }} />
+                {formatCount(withAds.ads)} über Google-Anzeigen laut Google Ads
+              </p>
+              <p className="mt-1 text-11 text-[#636366]">{GOOGLE_ADS_CONVERSIONS_HINT}</p>
+            </>
+          ) : (
+            <>
+              <p className="text-11 tabular-nums text-[#636366]">
+                {previousTotal !== undefined
+                  ? `${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)}`
+                  : isYearOverYear ? 'kein Vorjahreswert' : 'kein Vergleichswert'}
+              </p>
+              {data.excludesGoogleAds && <p className="text-11 text-[#636366]">{googleAdsExclusionNote(googleAdsVisible, conversionSubject(data).noun)}</p>}
+            </>
           )}
           {revenue && currency && (
             <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#d2d2d7] bg-[#d2d2d7]">
@@ -126,12 +136,24 @@ export default function ConversionGoalsPrintSection({
                   </td>
                 </tr>
               ))}
+              {withAds && withAds.ads > 0 && (
+                <tr className="border-b border-[#e5e5ea] last:border-0">
+                  <td className="truncate py-1 pr-2 text-[#1d1d1f]">Über Google-Anzeigen (laut Google Ads)</td>
+                  <td className="py-1 text-right font-semibold tabular-nums">{formatCount(withAds.ads)}</td>
+                  <td className="py-1 text-right text-[#636366]">–</td>
+                  <td className="py-1 pl-3">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-[#f2f2f7]">
+                      <div className="h-full rounded-full" style={{ width: `${(withAds.ads / maxGoal) * 100}%`, backgroundColor: ADS_COLOR }} />
+                    </div>
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
 
           {channelTotal > 0 && channels.length > 0 && (
             <div>
-              <div className="mb-1 text-11 font-semibold text-[#1d1d1f]">{adsConversions !== undefined ? CHANNELS_WITHOUT_ADS_TITLE : 'Woher die Abschlüsse kamen'}</div>
+              <div className="mb-1 text-11 font-semibold text-[#1d1d1f]">Woher die Abschlüsse kamen</div>
               <div className="flex h-2 overflow-hidden rounded-full">
                 {channels.map((channel, index) => (
                   <div key={channel.name} style={{ width: `${(channel.value / channelTotal) * 100}%`, backgroundColor: channelColor(channel.raw, index) }} />

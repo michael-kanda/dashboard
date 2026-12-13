@@ -8,18 +8,8 @@ import { channelLabel, isPaidChannel } from './channel-labels.ts';
 
 export type ConversionProjectType = 'shop' | 'service' | 'both';
 
-/** Kanäle der Google-Anzeigen in GA4 (Such-Anzeigen, Performance Max). */
-const GOOGLE_ADS_CHANNELS = new Set(['Paid Search', 'Cross-network']);
-
-/**
- * Herkunft ohne Google-Anzeigen, wenn deren Ergebnis aus Google Ads daneben steht: GA4 sieht dort nur
- * Besucher mit Zustimmung im Cookie-Banner, die Zahl würde der aus Google Ads widersprechen.
- */
-export function channelsWithoutGoogleAds<T extends { name: string }>(channels: T[]): T[] {
-  return channels.filter((channel) => !GOOGLE_ADS_CHANNELS.has(channel.name));
-}
-
-export const CHANNELS_WITHOUT_ADS_TITLE = 'Woher die übrigen Abschlüsse kamen';
+/** Kanal der Conversions aus Google Ads in der Herkunft */
+export const GOOGLE_ADS_CHANNEL = 'Google Ads';
 export type ConversionEventGroup = 'goal' | 'contact' | 'ignore';
 
 export interface ConversionEventMapping {
@@ -79,8 +69,8 @@ export interface ConversionGoalsData {
   /** Nur bei Online-Käufen (Ereignis purchase) */
   revenue?: ConversionPeriodCounts & { currency: string; purchases: number };
   /**
-   * Nur in älteren Daten: Abschlüsse über Google-Anzeigen sind herausgerechnet. Neue Daten zählen sie
-   * mit; was Anzeigen gebracht haben, steht in Google Ads Performance.
+   * Abschlüsse über Google-Anzeigen sind herausgerechnet (Projekt mit Bereich Google Ads). Das Dashboard
+   * rechnet dann die Conversions aus Google Ads dazu, siehe withGoogleAdsConversions.
    */
   excludesGoogleAds?: boolean;
 }
@@ -224,6 +214,8 @@ export interface ConversionGoalsInput {
   confirmationPaths?: string[];
   /** Gekaufte Artikel im aktuellen Zeitraum (GA4 itemName × itemsPurchased) */
   items?: ConversionPurchasedItem[];
+  /** Alle Abfragen ohne Besuche über Google-Anzeigen */
+  excludesGoogleAds?: boolean;
 }
 
 /** Artikelname, den GA4 ohne Angabe des Shops einsetzt */
@@ -441,7 +433,34 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
     previousDaily: toSeries(dailyMaps.previous),
     channels: input.channels.filter((channel) => channel.value > 0).sort((a, b) => b.value - a.value),
     ...(input.revenue && goalNames.has('purchase') ? { revenue: { ...input.revenue, purchases } } : {}),
+    ...(input.excludesGoogleAds ? { excludesGoogleAds: true } : {}),
   };
+}
+
+export interface GoogleAdsCombined {
+  /** Website ohne Anzeigen (GA4) plus Google Ads */
+  total: number;
+  /** Abschlüsse über die Website ohne Google-Anzeigen, laut GA4 */
+  website: number;
+  /** Conversions laut Google Ads, gerundet */
+  ads: number;
+  /** Herkunft samt „Google Ads“; die Summe ist total */
+  channels: { name: string; value: number }[];
+}
+
+/**
+ * Gesamtzahl mit Google Ads: GA4 ohne Google-Anzeigen plus die Conversions aus Google Ads. Nur, wenn die
+ * Daten Anzeigen herausrechnen, sonst wären sie doppelt. Google Ads liefert nur den Zeitraum selbst, ohne
+ * Vorperiode und Tageswerte; Vergleich und Verlauf gelten deshalb nur für die Website.
+ */
+export function withGoogleAdsConversions(data: ConversionGoalsData, adsConversions?: number): GoogleAdsCombined | null {
+  if (!data.excludesGoogleAds || adsConversions === undefined || !Number.isFinite(adsConversions) || adsConversions < 0) return null;
+  const ads = Math.round(adsConversions);
+  const website = data.total.current;
+  const channels = [...data.channels, { name: GOOGLE_ADS_CHANNEL, value: ads }]
+    .filter((channel) => channel.value > 0)
+    .sort((a, b) => b.value - a.value);
+  return { total: website + ads, website, ads, channels };
 }
 
 /**
