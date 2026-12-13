@@ -4,7 +4,7 @@
 // Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
 'use client';
 
-import { conversionChange, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import { conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 import {
   comparisonValue,
@@ -68,20 +68,21 @@ export default function ConversionGoalsPrintSection({
             <span className="text-13"><Change value={changeOf(data.total)} /></span>
           </div>
           <p className="mt-1 text-11 text-[#3a3a3c]">
-            {revenue ? 'Käufe und Anfragen über die Website' : 'Anfragen und Buchungen über die Website'}
+            {conversionSubject(data).headline}
           </p>
           <p className="text-11 tabular-nums text-[#636366]">
             {previousTotal !== undefined
               ? `${isYearOverYear ? 'Vorjahr' : 'vorher'} ${formatCount(previousTotal)}`
               : isYearOverYear ? 'kein Vorjahreswert' : 'kein Vergleichswert'}
           </p>
-          {data.excludesGoogleAds && <p className="text-11 text-[#636366]">{googleAdsExclusionNote(googleAdsVisible)}</p>}
+          {data.excludesGoogleAds && <p className="text-11 text-[#636366]">{googleAdsExclusionNote(googleAdsVisible, conversionSubject(data).noun)}</p>}
           {revenue && currency && (
             <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#d2d2d7] bg-[#d2d2d7]">
               <div className="bg-white px-2.5 py-2">
                 <div className="text-11 text-[#636366]">Umsatz</div>
                 <div className="text-15 font-semibold tabular-nums">{currency.format(revenue.current)}</div>
                 <div className="text-11"><Change value={changeOf(revenue)} /></div>
+                {data.excludesGoogleAds && <div className="text-11 text-[#636366]">ohne Google-Anzeigen</div>}
               </div>
               <div className="bg-white px-2.5 py-2">
                 <div className="text-11 text-[#636366]">Ø pro Bestellung</div>

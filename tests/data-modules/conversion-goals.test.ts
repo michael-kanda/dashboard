@@ -5,12 +5,15 @@ import {
   confirmationPaths,
   contactItemLabel,
   contactKindsLabel,
+  conversionSubject,
   conversionGoalsChatContext,
   conversionChange,
   entrySearchTerms,
   hasConversionGoals,
   normalizeConversionSetup,
   normalizeEntryPath,
+  purchasedItemLabels,
+  shortenItemName,
   suggestEventMapping,
   topPurchasedItems,
   weeklyTotals,
@@ -155,6 +158,29 @@ test('Gekaufte Artikel: je Name zusammengefasst, nach Stück, nur bei der Art mi
     totals: [{ eventName: 'generate_lead', period: 'current', count: 4 }], daily: [], channels: [], withPreviousYear: false, items: rows,
   });
   assert.ok(service?.goals.every((goal) => goal.items === undefined));
+});
+
+test('Artikelnamen kürzen: am Trennstrich, und nie zwei gleiche kurze Namen', () => {
+  assert.equal(shortenItemName('TYPENSCHILD (TYPENAUFKLEBER) N02 - 120x65 MM - MIT MM-ANGABE'), 'TYPENSCHILD (TYPENAUFKLEBER) N02 …');
+  assert.equal(shortenItemName('AMANO Stempelkarte F9501 - Paket'), 'AMANO Stempelkarte F9501 - Paket');
+  // Zwei Varianten desselben Aufklebers dürfen nicht gleich aussehen
+  assert.deepEqual(purchasedItemLabels([
+    'VERBOTSAUFKLEBER - KEIN HUNDEKLO - DESIGN 01',
+    'VERBOTSAUFKLEBER  - KEIN HUNDEKLO - DESIGN 02A'.replace(/\s+/g, ' '),
+    'HAUSNUMMERNSCHILD - EMAIL - 250x200 mm - HAUSNUMMER UND STRASSENNAMEN',
+  ]), [
+    'VERBOTSAUFKLEBER - KEIN HUNDEKLO - DESIGN 01',
+    'VERBOTSAUFKLEBER - KEIN HUNDEKLO - DESIGN 02A',
+    'HAUSNUMMERNSCHILD - EMAIL …',
+  ]);
+});
+
+test('Wortwahl: Käufe, Käufe und Anfragen oder Anfragen', () => {
+  const revenue = { current: 461, previous: 400, currency: 'EUR', purchases: 9 };
+  const goal = (label: string) => ({ label, current: 1, previous: 1 });
+  assert.equal(conversionSubject({ revenue, goals: [goal('Online-Kauf')] }).noun, 'Käufe');
+  assert.equal(conversionSubject({ revenue, goals: [goal('Online-Kauf'), goal('Anfrage')] }).noun, 'Käufe und Anfragen');
+  assert.equal(conversionSubject({ goals: [goal('Anfrage')] }).noun, 'Anfragen');
 });
 
 test('conversionChange und weeklyTotals', () => {

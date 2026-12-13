@@ -15,6 +15,8 @@ import {
   conversionChange,
   entrySearchTerms,
   weeklyTotals,
+  conversionSubject,
+  purchasedItemLabels,
   type ConversionGoalItem,
   type ConversionGoalsData,
   type ConversionPeriodCounts,
@@ -36,9 +38,9 @@ interface ConversionGoalsWidgetProps {
 export const ENTRY_PAGES_HINT =
   'Die Seiten zeigen, wo der Besuch mit der Anfrage begann. Danke-Seiten nach dem Absenden zählen nicht als Einstieg. Die Suchbegriffe stammen aus der Search Console und gehören zur Seite, nicht zur einzelnen Anfrage: Google gibt die Suchbegriffe einzelner Besucher nicht weiter.';
 
-/** „ohne Anfragen über Google-Anzeigen“, mit Verweis, wenn der Bereich sichtbar ist */
-export function googleAdsExclusionNote(googleAdsVisible: boolean) {
-  return googleAdsVisible ? 'ohne Anfragen über Google-Anzeigen, siehe Google Ads Performance' : 'ohne Anfragen über Google-Anzeigen';
+/** „ohne Käufe über Google-Anzeigen“, mit Verweis, wenn der Bereich sichtbar ist */
+export function googleAdsExclusionNote(googleAdsVisible: boolean, noun = 'Anfragen') {
+  return `ohne ${noun} über Google-Anzeigen${googleAdsVisible ? ', siehe Google Ads Performance' : ''}`;
 }
 
 /** „Telefon oder E-Mail“ und die Aufteilung dahinter („Telefon 61 · E-Mail 12“) */
@@ -123,29 +125,17 @@ function EntryPathLabel({ path }: { path: string }) {
   return short === path ? <>{path}</> : <span title={path}>{short}</span>;
 }
 
-/**
- * Artikelnamen kürzen, wo der Shop selbst trennt („Produkt - Variante - Größe“), sonst am letzten
- * Leerzeichen; nie mitten im Wort.
- */
-function shortenItemName(name: string, max = 40) {
-  if (name.length <= max) return name;
-  const head = name.slice(0, max);
-  const separator = Math.max(head.lastIndexOf(' - '), head.lastIndexOf(' | '));
-  if (separator >= 12) return `${head.slice(0, separator).trimEnd()} …`;
-  const space = head.lastIndexOf(' ');
-  return `${(space >= 12 ? head.slice(0, space) : head.slice(0, max - 1)).trimEnd()}…`;
-}
-
 /** Meistgekaufte Artikel; Stück, nicht Bestellungen. */
 function PurchasedItems({ items }: { items?: ConversionGoalItem['items'] }) {
   if (!items?.length) return null;
+  const labels = purchasedItemLabels(items.map((item) => item.name));
   return (
     <p className="mt-1 text-12 leading-[1.5] text-muted">
       Gekauft u. a.:{' '}
       {items.map((item, index) => (
         <span key={item.name}>
           {index > 0 && ' · '}
-          <span className="text-body" title={item.name.length > 40 ? item.name : undefined}>{shortenItemName(item.name)}</span>
+          <span className="text-body" title={labels[index] !== item.name ? item.name : undefined}>{labels[index]}</span>
           {' '}({formatNumber(item.count)} Stück)
         </span>
       ))}
@@ -224,6 +214,7 @@ export default function ConversionGoalsWidget({
   // Vorperiode im Verlauf nur beim Vergleich mit der Vorperiode; Vorjahres-Tageswerte gibt es nicht.
   const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days, start === undefined ? undefined : start - days * 86_400_000);
   const revenue = data.revenue;
+  const subject = conversionSubject(data);
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
   const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
@@ -253,10 +244,10 @@ export default function ConversionGoalsWidget({
             <span className="text-14"><ChangeBadge value={totalChange} /></span>
           </div>
           <p className="mt-1.5 text-14 text-muted">
-            {revenue ? 'Käufe und Anfragen über die Website' : 'Anfragen und Buchungen über die Website'}
+            {subject.headline}
             {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
           </p>
-          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible)}</p>}
+          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>}
 
           <ul className="mt-5 space-y-3">
             {data.goals.map((goal) => (
@@ -283,6 +274,7 @@ export default function ConversionGoalsWidget({
                 <p className="text-12 text-muted">Umsatz</p>
                 <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenue.current)}</p>
                 <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
+                {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
               </div>
               <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
                 <p className="text-12 text-muted">Ø pro Bestellung</p>

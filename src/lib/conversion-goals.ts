@@ -347,6 +347,44 @@ function sumItems(items: ConversionGoalItem[], withPreviousYear: boolean): Conve
   return total;
 }
 
+/**
+ * Was gezählt wird, in Worten: reine Shops „Käufe“, Shops mit Anfragen „Käufe und Anfragen“,
+ * sonst „Anfragen“. Online-Käufe erkennt man am Umsatz, den es nur mit purchase gibt.
+ */
+export function conversionSubject(data: Pick<ConversionGoalsData, 'revenue' | 'goals'>) {
+  if (!data.revenue) return { headline: 'Anfragen und Buchungen über die Website', noun: 'Anfragen' };
+  if (data.goals.length <= 1) return { headline: 'Käufe über die Website', noun: 'Käufe' };
+  return { headline: 'Käufe und Anfragen über die Website', noun: 'Käufe und Anfragen' };
+}
+
+/**
+ * Artikelnamen kürzen, wo der Shop selbst trennt („Produkt - Variante - Größe“), sonst am letzten
+ * Leerzeichen; nie mitten im Wort.
+ */
+export function shortenItemName(name: string, max = 40) {
+  if (name.length <= max) return name;
+  const head = name.slice(0, max);
+  const separator = Math.max(head.lastIndexOf(' - '), head.lastIndexOf(' | '));
+  if (separator >= 12) return `${head.slice(0, separator).trimEnd()} …`;
+  const space = head.lastIndexOf(' ');
+  return `${(space >= 12 ? head.slice(0, space) : head.slice(0, max - 1)).trimEnd()}…`;
+}
+
+/**
+ * Kurze Namen für die Liste. Ergeben zwei Artikel denselben kurzen Namen (Design 01 und Design 02A
+ * eines Aufklebers), bekommen beide mehr Platz, notfalls den vollen Namen.
+ */
+export function purchasedItemLabels(names: string[]): string[] {
+  let labels = names.map((name) => shortenItemName(name));
+  for (const max of [64, Infinity]) {
+    const seen = new Map<string, number>();
+    for (const label of labels) seen.set(label, (seen.get(label) ?? 0) + 1);
+    if (labels.every((label) => seen.get(label) === 1)) break;
+    labels = labels.map((label, index) => (seen.get(label)! > 1 ? (max === Infinity ? names[index] : shortenItemName(names[index], max)) : label));
+  }
+  return labels;
+}
+
 /** Baut den Snapshot-Teil aus den GA4-Zeilen. Null, wenn kein Abschluss zugeordnet ist. */
 export function buildConversionGoals(setup: ConversionSetup | null | undefined, input: ConversionGoalsInput): ConversionGoalsData | null {
   if (!setup || !hasConversionGoals(setup)) return null;
