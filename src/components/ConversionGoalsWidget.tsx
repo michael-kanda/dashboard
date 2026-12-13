@@ -20,6 +20,8 @@ import {
   type ConversionGoalItem,
   type ConversionGoalsData,
   type ConversionPeriodCounts,
+  channelsWithoutGoogleAds,
+  CHANNELS_WITHOUT_ADS_TITLE,
 } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 
@@ -229,9 +231,13 @@ export default function ConversionGoalsWidget({
   const days = periodDays(reportingPeriod, data.daily);
   const period = formatReportingPeriod(reportingPeriod);
   const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current));
-  const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
-  const channels = data.channels.slice(0, SHOWN_CHANNELS);
-  const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
+  // Anzeigen nur mit Zahlen aus Google Ads Performance und nur, wenn der Bereich sichtbar ist.
+  const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
+  // Steht das Ergebnis aus Google Ads oben, fehlen die Google-Anzeigen laut GA4 in der Herkunft.
+  const sourceChannels = adsConversions !== undefined ? channelsWithoutGoogleAds(data.channels) : data.channels;
+  const channelTotal = sourceChannels.reduce((sum, channel) => sum + channel.value, 0);
+  const channels = sourceChannels.slice(0, SHOWN_CHANNELS);
+  const otherChannels = sourceChannels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
   const shownChannels = otherChannels > 0 ? [...channels, { name: 'Sonstige', value: otherChannels }] : channels;
   // Wochen ab dem ersten Tag des Zeitraums; die Vorperiode ist gleich lang und endet direkt davor.
   const start = periodStart(reportingPeriod);
@@ -240,8 +246,6 @@ export default function ConversionGoalsWidget({
   const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days, start === undefined ? undefined : start - days * 86_400_000);
   const revenue = data.revenue;
   const subject = conversionSubject(data);
-  // Anzeigen nur mit Zahlen aus Google Ads Performance und nur, wenn der Bereich sichtbar ist.
-  const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
   const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
@@ -333,7 +337,7 @@ export default function ConversionGoalsWidget({
 
           {channelTotal > 0 && (
             <div className={weeksCurrent.length > 1 ? 'mt-5' : ''}>
-              <p className="mb-1.5 text-12 text-muted">Woher die Abschlüsse kamen</p>
+              <p className="mb-1.5 text-12 text-muted">{adsConversions !== undefined ? CHANNELS_WITHOUT_ADS_TITLE : 'Woher die Abschlüsse kamen'}</p>
               <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img"
                 aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name, data.excludesGoogleAds)} ${formatNumber(channel.value)}`).join(', ')}>
                 {shownChannels.map((channel, index) => (

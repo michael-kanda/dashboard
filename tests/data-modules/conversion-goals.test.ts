@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  channelsWithoutGoogleAds,
   buildConversionGoals,
   confirmationPaths,
   contactItemLabel,
@@ -210,6 +211,17 @@ test('Google-Anzeigen: in allen Zahlen enthalten, kein Anteil aus GA4', () => {
   assert.match(text, /Herkunft der Abschluesse: Google & Suche 6, Such-Anzeigen 5/);
   assert.match(text, /Anzeigen nur, soweit GA4 sie sieht/);
   assert.doesNotMatch(text, /Ohne Abschluesse ueber Google-Anzeigen/);
+});
+
+test('Herkunft ohne Google-Anzeigen, wenn das Ergebnis aus Google Ads daneben steht', () => {
+  const channels = [
+    { name: 'Organic Search', value: 25 },
+    { name: 'Paid Search', value: 3 },
+    { name: 'Direct', value: 3 },
+    { name: 'Cross-network', value: 1 },
+    { name: 'Paid Social', value: 2 },
+  ];
+  assert.deepEqual(channelsWithoutGoogleAds(channels).map((channel) => channel.name), ['Organic Search', 'Direct', 'Paid Social']);
 });
 
 test('conversionChange und weeklyTotals', () => {

@@ -7,6 +7,19 @@
 import { channelLabel, isPaidChannel } from './channel-labels.ts';
 
 export type ConversionProjectType = 'shop' | 'service' | 'both';
+
+/** Kanäle der Google-Anzeigen in GA4 (Such-Anzeigen, Performance Max). */
+const GOOGLE_ADS_CHANNELS = new Set(['Paid Search', 'Cross-network']);
+
+/**
+ * Herkunft ohne Google-Anzeigen, wenn deren Ergebnis aus Google Ads daneben steht: GA4 sieht dort nur
+ * Besucher mit Zustimmung im Cookie-Banner, die Zahl würde der aus Google Ads widersprechen.
+ */
+export function channelsWithoutGoogleAds<T extends { name: string }>(channels: T[]): T[] {
+  return channels.filter((channel) => !GOOGLE_ADS_CHANNELS.has(channel.name));
+}
+
+export const CHANNELS_WITHOUT_ADS_TITLE = 'Woher die übrigen Abschlüsse kamen';
 export type ConversionEventGroup = 'goal' | 'contact' | 'ignore';
 
 export interface ConversionEventMapping {

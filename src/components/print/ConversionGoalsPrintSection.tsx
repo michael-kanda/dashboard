@@ -4,7 +4,7 @@
 // Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
 'use client';
 
-import { conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import { channelsWithoutGoogleAds, CHANNELS_WITHOUT_ADS_TITLE, conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 import {
   comparisonValue,
@@ -56,10 +56,11 @@ export default function ConversionGoalsPrintSection({
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
 
-  const channelTotal = data.channels.reduce((sum, channel) => sum + channel.value, 0);
-  const otherChannels = data.channels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
+  const sourceChannels = adsConversions !== undefined ? channelsWithoutGoogleAds(data.channels) : data.channels;
+  const channelTotal = sourceChannels.reduce((sum, channel) => sum + channel.value, 0);
+  const otherChannels = sourceChannels.slice(SHOWN_CHANNELS).reduce((sum, channel) => sum + channel.value, 0);
   const channels = [
-    ...data.channels.slice(0, SHOWN_CHANNELS).map((channel) => ({ raw: channel.name, name: conversionChannelLabel(channel.name, data.excludesGoogleAds), value: channel.value })),
+    ...sourceChannels.slice(0, SHOWN_CHANNELS).map((channel) => ({ raw: channel.name, name: conversionChannelLabel(channel.name, data.excludesGoogleAds), value: channel.value })),
     ...(otherChannels > 0 ? [{ raw: 'Sonstige', name: 'Sonstige', value: otherChannels }] : []),
   ].filter((channel) => channel.value > 0);
 
@@ -130,7 +131,7 @@ export default function ConversionGoalsPrintSection({
 
           {channelTotal > 0 && channels.length > 0 && (
             <div>
-              <div className="mb-1 text-11 font-semibold text-[#1d1d1f]">Woher die Abschlüsse kamen</div>
+              <div className="mb-1 text-11 font-semibold text-[#1d1d1f]">{adsConversions !== undefined ? CHANNELS_WITHOUT_ADS_TITLE : 'Woher die Abschlüsse kamen'}</div>
               <div className="flex h-2 overflow-hidden rounded-full">
                 {channels.map((channel, index) => (
                   <div key={channel.name} style={{ width: `${(channel.value / channelTotal) * 100}%`, backgroundColor: channelColor(channel.raw, index) }} />
