@@ -417,6 +417,9 @@ const DEMO_CONTACTS = [
   { label: 'Klick auf Telefon', share: 0.7 },
   { label: 'Klick auf E-Mail', share: 0.3 },
 ];
+/** Anteil der Abschlüsse über Google-Anzeigen in der Demo */
+const DEMO_GOOGLE_ADS_SHARE = 0.17;
+
 const DEMO_GOAL_CHANNELS = [
   { name: 'Organic Search', share: 0.45 },
   { name: 'Direct', share: 0.26 },
@@ -473,11 +476,15 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
   };
 
   const contactCounts = { current: Math.round(current * 1.2), previous: Math.round(previous * 1.25), previousYear: Math.round(previousYear * 1.3) };
-  const channelValues = splitByShare(current, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
+  // Davon über Google-Anzeigen; in der Herkunft als eigener Kanal „Paid Search“.
+  const viaAds = { current: Math.round(current * DEMO_GOOGLE_ADS_SHARE), previous: Math.round(previous * DEMO_GOOGLE_ADS_SHARE), previousYear: Math.round(previousYear * DEMO_GOOGLE_ADS_SHARE) };
+  const channelValues = splitByShare(current - viaAds.current, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
+  const goalItems = items(DEMO_GOALS, { current, previous, previousYear });
+  const adsByGoal = splitByShare(viaAds.current, DEMO_GOALS.map((goal) => goal.share));
 
   return {
     total: { current, previous, previousYear },
-    goals: items(DEMO_GOALS, { current, previous, previousYear }).map((goal, index) => {
+    goals: goalItems.map((goal, index) => {
       const pages = DEMO_GOALS[index].pages;
       // Einstiegsseiten: Anteile wie bei der Kanzlei üblich, der Rest verteilt sich auf andere Seiten.
       const counts = pages.map((page) => Math.round(goal.current * page.share));
@@ -486,9 +493,14 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
     contacts: { ...contactCounts, items: items(DEMO_CONTACTS, contactCounts) },
     daily,
     previousDaily,
-    channels: DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
-    // Die Demo zeigt Google Ads als eigenen Bereich, Anzeigen-Abschlüsse stehen dort.
-    excludesGoogleAds: true,
+    channels: [
+      ...DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
+      { name: 'Paid Search', value: viaAds.current },
+    ].sort((a, b) => b.value - a.value),
+    googleAds: {
+      ...viaAds,
+      byGoal: Object.fromEntries(goalItems.map((goal, index) => [goal.label, adsByGoal[index]]).filter(([, value]) => Number(value) > 0)),
+    },
   };
 }
 

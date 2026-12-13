@@ -64,7 +64,20 @@ export interface ConversionGoalsData {
   channels: { name: string; value: number }[];
   /** Nur bei Online-Käufen (Ereignis purchase) */
   revenue?: ConversionPeriodCounts & { currency: string; purchases: number };
-  /** Abschlüsse über Google-Anzeigen sind herausgerechnet; sie stehen bei Google Ads Performance */
+  /**
+   * Davon über Google-Anzeigen (google / cpc), laut GA4; alle anderen Werte enthalten sie. Google Ads
+   * zählt Conversions nach eigenen Regeln, die Zahl in Google Ads Performance kann abweichen.
+   */
+  googleAds?: ConversionPeriodCounts & {
+    /** Abschlüsse im Zeitraum je Name im Dashboard */
+    byGoal: Record<string, number>;
+    /** Umsatz im Zeitraum, nur bei Online-Käufen */
+    revenue?: number;
+  };
+  /**
+   * Nur in älteren Daten: Abschlüsse über Google-Anzeigen sind herausgerechnet. Neue Daten zählen sie
+   * mit und weisen sie unter googleAds aus.
+   */
   excludesGoogleAds?: boolean;
 }
 
@@ -207,7 +220,10 @@ export interface ConversionGoalsInput {
   confirmationPaths?: string[];
   /** Gekaufte Artikel im aktuellen Zeitraum (GA4 itemName × itemsPurchased) */
   items?: ConversionPurchasedItem[];
-  excludesGoogleAds?: boolean;
+  /** Abschlüsse über Google-Anzeigen je Ereignis; fehlt, wenn die Abfrage scheiterte */
+  googleAdsTotals?: ConversionEventRow[];
+  /** Umsatz über Google-Anzeigen im Zeitraum */
+  googleAdsRevenue?: number;
 }
 
 /** Artikelname, den GA4 ohne Angabe des Shops einsetzt */
@@ -411,6 +427,18 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
   const toSeries = (map: Map<number, number>) =>
     Array.from(map.entries()).map(([date, value]) => ({ date, value })).sort((a, b) => a.date - b.date);
 
+  let googleAds: ConversionGoalsData['googleAds'];
+  if (input.googleAdsTotals) {
+    const adsGoals = sumByLabel(input.googleAdsTotals, goalEvents, input.withPreviousYear);
+    googleAds = {
+      ...sumItems(adsGoals, input.withPreviousYear),
+      byGoal: Object.fromEntries(adsGoals.filter((goal) => goal.current > 0).map((goal) => [goal.label, goal.current])),
+      ...(goalNames.has('purchase') && input.googleAdsRevenue !== undefined
+        ? { revenue: Math.round(input.googleAdsRevenue * 100) / 100 }
+        : {}),
+    };
+  }
+
   const purchases = input.totals
     .filter((row) => row.period === 'current' && row.eventName === 'purchase' && goalNames.has('purchase'))
     .reduce((sum, row) => sum + row.count, 0);
@@ -425,7 +453,7 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
     previousDaily: toSeries(dailyMaps.previous),
     channels: input.channels.filter((channel) => channel.value > 0).sort((a, b) => b.value - a.value),
     ...(input.revenue && goalNames.has('purchase') ? { revenue: { ...input.revenue, purchases } } : {}),
-    ...(input.excludesGoogleAds ? { excludesGoogleAds: true } : {}),
+    ...(googleAds ? { googleAds } : {}),
   };
 }
 
@@ -538,7 +566,14 @@ export function conversionGoalsChatContext(
   const pageLabel = (path: string) => (path === '/' ? 'Startseite' : path);
 
   const lines = ['=== ABSCHLUESSE & ANFRAGEN ===', `Gesamt: ${compare(data.total)}`];
-  if (data.excludesGoogleAds) lines.push('Ohne Abschluesse ueber Google-Anzeigen; die stehen im Bereich Google Ads.');
+  if (data.googleAds && data.googleAds.current > 0) {
+    const adsRevenue = data.revenue && data.googleAds.revenue
+      ? `, Umsatz ${new Intl.NumberFormat('de-AT', { style: 'currency', currency: data.revenue.currency || 'EUR', maximumFractionDigits: 0 }).format(data.googleAds.revenue)}`
+      : '';
+    lines.push(`Davon ueber Google-Anzeigen (laut GA4; Google Ads zaehlt nach eigenen Regeln, die Zahl dort kann abweichen): ${compare(data.googleAds)}${adsRevenue}`);
+  } else if (data.excludesGoogleAds) {
+    lines.push('Ohne Abschluesse ueber Google-Anzeigen; die stehen im Bereich Google Ads.');
+  }
   lines.push('Je Art:');
   for (const goal of data.goals) {
     let line = `- ${goal.label}: ${compare(goal)}`;

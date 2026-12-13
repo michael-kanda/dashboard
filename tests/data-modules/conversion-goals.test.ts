@@ -183,6 +183,43 @@ test('Wortwahl: Käufe, Käufe und Anfragen oder Anfragen', () => {
   assert.equal(conversionSubject({ goals: [goal('Anfrage')] }).noun, 'Anfragen');
 });
 
+test('Google-Anzeigen: in allen Zahlen enthalten, Anteil als „davon“ je Art und im Umsatz', () => {
+  const shop: ConversionSetup = {
+    projectType: 'both',
+    events: [
+      { name: 'purchase', group: 'goal', label: 'Online-Kauf' },
+      { name: 'generate_lead', group: 'goal', label: 'Anfrage' },
+    ],
+  };
+  const data = buildConversionGoals(shop, {
+    totals: [
+      { eventName: 'purchase', period: 'current', count: 14 },
+      { eventName: 'purchase', period: 'previous', count: 11 },
+      { eventName: 'generate_lead', period: 'current', count: 3 },
+    ],
+    daily: [],
+    channels: [{ name: 'Organic Search', value: 6 }, { name: 'Paid Search', value: 5 }],
+    withPreviousYear: true,
+    revenue: { current: 708.9, previous: 600, previousYear: 0, currency: 'EUR' },
+    googleAdsTotals: [
+      { eventName: 'purchase', period: 'current', count: 5 },
+      { eventName: 'purchase', period: 'previous', count: 2 },
+      { eventName: 'generate_lead', period: 'previousYear', count: 1 },
+    ],
+    googleAdsRevenue: 247.904,
+  });
+  assert.equal(data?.total.current, 17);
+  assert.deepEqual(data?.googleAds, { current: 5, previous: 2, previousYear: 1, byGoal: { 'Online-Kauf': 5 }, revenue: 247.9 });
+  assert.equal(data?.excludesGoogleAds, undefined);
+  const text = conversionGoalsChatContext(data!);
+  assert.match(text, /Davon ueber Google-Anzeigen \(laut GA4; Google Ads zaehlt nach eigenen Regeln, die Zahl dort kann abweichen\): 5 \(\+150\.0% zur Vorperiode; Vorperiode: 2\), Umsatz €\s248/);
+  assert.doesNotMatch(text, /Ohne Abschluesse ueber Google-Anzeigen/);
+
+  // Scheiterte die Abfrage, gibt es keinen Anteil, aber auch keinen falschen Hinweis
+  const failed = buildConversionGoals(shop, { totals: [{ eventName: 'purchase', period: 'current', count: 14 }], daily: [], channels: [], withPreviousYear: false });
+  assert.equal(failed?.googleAds, undefined);
+});
+
 test('conversionChange und weeklyTotals', () => {
   assert.equal(conversionChange(53, 45)?.toFixed(1), '17.8');
   assert.equal(conversionChange(5, 0), null);
@@ -235,7 +272,6 @@ test('Einstiegsseiten je Art: zusammengefasst, Pfade wie in der Search Console, 
     daily: [],
     channels: [],
     withPreviousYear: false,
-    excludesGoogleAds: true,
     pages: [
       { eventName: 'generate_lead', path: '/scheidung/', count: 4 },
       { eventName: 'kontaktformular_gesendet', path: '/scheidung?utm_source=x', count: 3 },
@@ -247,7 +283,6 @@ test('Einstiegsseiten je Art: zusammengefasst, Pfade wie in der Search Console, 
     ],
   });
   assert.ok(data);
-  assert.equal(data.excludesGoogleAds, true);
   const anfrage = data.goals.find((goal) => goal.label === 'Anfrage');
   assert.deepEqual(anfrage?.pages, [
     { path: '/scheidung', count: 7 },

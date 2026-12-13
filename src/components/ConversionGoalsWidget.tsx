@@ -61,6 +61,16 @@ const COUNTING_HINT =
 export const conversionChannelLabel = channelLabel;
 
 const CHANNEL_COLORS = ['var(--dp-chart-1)', 'var(--dp-chart-2)', 'var(--dp-chart-6)', 'var(--dp-chart-4)', 'var(--dp-chart-5)'];
+/** Anzeigen in einer festen Farbe, gleich im „davon“-Hinweis, im Balken je Art und bei der Herkunft */
+export const GOOGLE_ADS_COLOR = 'var(--dp-chart-3)';
+
+/** Farbe eines Kanals; Such-Anzeigen immer in der Anzeigen-Farbe, die anderen der Reihe nach. */
+export function conversionChannelColor(name: string, index: number) {
+  return name === 'Paid Search' || name === 'Cross-network' ? GOOGLE_ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length];
+}
+
+/** Hinweis zu Google Ads, wenn die Abschlüsse über Anzeigen ausgewiesen sind */
+export const GOOGLE_ADS_SHARE_HINT = 'Google Ads zählt nach eigenen Regeln, die Zahl dort kann abweichen.';
 const SHOWN_CHANNELS = 4;
 
 const formatNumber = (value: number) => Math.round(value).toLocaleString('de-AT');
@@ -123,6 +133,17 @@ function EntryPathLabel({ path }: { path: string }) {
   if (path === '/') return <>Startseite</>;
   const short = shorten(path, 36);
   return short === path ? <>{path}</> : <span title={path}>{short}</span>;
+}
+
+/** Balken je Art: blau ohne Anzeigen, daneben in Anzeigen-Farbe der Teil über Google-Anzeigen. */
+function GoalBar({ current, viaAds, max }: { current: number; viaAds: number; max: number }) {
+  const ads = Math.min(Math.max(0, viaAds), current);
+  return (
+    <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+      <div className={`h-full rounded-l-full bg-[var(--dp-chart-1)] ${ads > 0 ? '' : 'rounded-r-full'}`} style={{ width: `${((current - ads) / max) * 100}%` }} />
+      {ads > 0 && <div className="h-full rounded-r-full" style={{ width: `${(ads / max) * 100}%`, backgroundColor: GOOGLE_ADS_COLOR }} />}
+    </div>
+  );
 }
 
 /** Meistgekaufte Artikel; Stück, nicht Bestellungen. */
@@ -215,6 +236,8 @@ export default function ConversionGoalsWidget({
   const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days, start === undefined ? undefined : start - days * 86_400_000);
   const revenue = data.revenue;
   const subject = conversionSubject(data);
+  // Ältere Daten haben kein googleAds; dort gilt noch der Hinweis „ohne … über Google-Anzeigen“.
+  const ads = data.googleAds && data.googleAds.current > 0 ? data.googleAds : undefined;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
   const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
@@ -247,7 +270,18 @@ export default function ConversionGoalsWidget({
             {subject.headline}
             {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
           </p>
-          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>}
+          {ads ? (
+            <div className="mt-2 rounded-md bg-fill px-2.5 py-1.5 text-12 leading-[1.5] text-muted">
+              <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]" style={{ backgroundColor: GOOGLE_ADS_COLOR }} aria-hidden="true" />
+              <span className="text-body">davon {formatNumber(ads.current)} über Google-Anzeigen</span>
+              {ads.revenue && currency ? ` (${currency.format(ads.revenue)})` : ''}
+              {googleAdsVisible && ' · Details bei Google Ads Performance'}
+              <br />
+              {GOOGLE_ADS_SHARE_HINT}
+            </div>
+          ) : (
+            data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>
+          )}
 
           <ul className="mt-5 space-y-3">
             {data.goals.map((goal) => (
@@ -259,9 +293,7 @@ export default function ConversionGoalsWidget({
                     <span className="w-12 text-right text-12"><ChangeBadge value={compareTo(goal)} /></span>
                   </span>
                 </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
-                  <div className="h-full rounded-full bg-[var(--dp-chart-1)]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
-                </div>
+                <GoalBar current={goal.current} viaAds={ads?.byGoal[goal.label] ?? 0} max={maxGoal} />
                 <PurchasedItems items={goal.items} />
                 <EntryPages pages={goal.pages} searchTermsByPath={searchTermsByPath} />
               </li>
@@ -274,7 +306,9 @@ export default function ConversionGoalsWidget({
                 <p className="text-12 text-muted">Umsatz</p>
                 <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenue.current)}</p>
                 <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
-                {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
+                {ads?.revenue
+                  ? <p className="mt-0.5 text-12 text-muted">davon {currency.format(ads.revenue)} über Anzeigen</p>
+                  : data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
               </div>
               <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
                 <p className="text-12 text-muted">Ø pro Bestellung</p>
@@ -300,13 +334,13 @@ export default function ConversionGoalsWidget({
               <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img"
                 aria-label={shownChannels.map((channel) => `${conversionChannelLabel(channel.name, data.excludesGoogleAds)} ${formatNumber(channel.value)}`).join(', ')}>
                 {shownChannels.map((channel, index) => (
-                  <span key={channel.name} style={{ flex: channel.value, backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                  <span key={channel.name} style={{ flex: channel.value, backgroundColor: conversionChannelColor(channel.name, index) }} />
                 ))}
               </div>
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-12 text-muted" aria-hidden="true">
                 {shownChannels.map((channel, index) => (
                   <li key={channel.name} className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: CHANNEL_COLORS[index % CHANNEL_COLORS.length] }} />
+                    <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: conversionChannelColor(channel.name, index) }} />
                     {conversionChannelLabel(channel.name, data.excludesGoogleAds)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
                   </li>
                 ))}
