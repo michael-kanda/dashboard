@@ -2,8 +2,9 @@
 // GA4-Abfragen für „Abschlüsse & Anfragen“: Anzahl je zugeordnetem Ereignis (Zeitraum, Vorperiode,
 // Vorjahr), Tageswerte, Herkunft nach Channel und bei Online-Käufen Umsatz und meistgekaufte Artikel. Gezählt wird
 // eventCount des Ereignisses, unabhängig davon, ob es in GA4 als Schlüsselereignis markiert ist.
-// Gezählt werden alle Abschlüsse, wie im Shop und in GA4. Wie viele davon über Google-Anzeigen
-// (google / cpc) kamen, holt eine eigene Abfrage; das Dashboard zeigt es als „davon …“.
+// Gezählt werden alle Abschlüsse, wie im Shop und in GA4, auch über Anzeigen. Wie viel Anzeigen gebracht
+// haben, zeigt das Dashboard aus Google Ads Performance: GA4 sieht nur Besucher mit Zustimmung im
+// Cookie-Banner und ohne Verknüpfung mit Google Ads keine Kampagnen, die Zahl wäre viel zu niedrig.
 // Außerdem die Ereignisliste der letzten 90 Tage für die Zuordnung im Admin-Bereich.
 import { google } from 'googleapis';
 import type { analyticsdata_v1beta } from 'googleapis';
@@ -47,7 +48,7 @@ function propertyName(propertyId: string) {
 const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
 
 /** Nur Besuche über Google-Anzeigen (google / cpc und Verwandte). */
-export const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
+const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
   andGroup: {
     expressions: [
       { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
@@ -100,33 +101,6 @@ export async function getConversionGoalsData(
     const eventName = row.dimensionValues?.[0]?.value ?? '';
     const period = periodOf(row.dimensionValues?.[1]?.value);
     if (eventName && period) totals.push({ eventName, period, count: parseGa4Metric(row.metricValues?.[0]?.value) });
-  }
-
-  // 1b) Davon über Google-Anzeigen: Abschlüsse je Ereignis und Umsatz, alle drei Zeiträume.
-  let googleAdsTotals: ConversionEventRow[] | undefined;
-  let googleAdsRevenue: number | undefined;
-  try {
-    const adsResponse = await ga4RunReport(analytics, {
-      property,
-      requestBody: {
-        dateRanges: ranges(['current', 'previous', 'previousYear']),
-        dimensions: [{ name: 'eventName' }],
-        metrics: [{ name: 'eventCount' }, { name: 'purchaseRevenue' }],
-        dimensionFilter: { andGroup: { expressions: [eventFilter(goalNames), googleAdsOnly] } },
-        limit: '1000',
-      },
-    });
-    googleAdsTotals = [];
-    googleAdsRevenue = 0;
-    for (const row of adsResponse.data.rows ?? []) {
-      const eventName = row.dimensionValues?.[0]?.value ?? '';
-      const period = periodOf(row.dimensionValues?.[1]?.value);
-      if (!eventName || !period) continue;
-      googleAdsTotals.push({ eventName, period, count: parseGa4Metric(row.metricValues?.[0]?.value) });
-      if (period === 'current' && eventName === 'purchase') googleAdsRevenue += parseGa4Metric(row.metricValues?.[1]?.value);
-    }
-  } catch (error) {
-    console.warn('[Abschlüsse] Anteil Google-Anzeigen nicht verfügbar (ignoriert):', error instanceof Error ? error.message : error);
   }
 
   // 2) Abschlüsse pro Tag im Zeitraum und davor, für den Verlauf.
@@ -270,7 +244,7 @@ export async function getConversionGoalsData(
   }
 
   return buildConversionGoals(setup, {
-    totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, items, googleAdsTotals, googleAdsRevenue,
+    totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, items,
   });
 }
 

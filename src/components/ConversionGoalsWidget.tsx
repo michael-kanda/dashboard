@@ -7,7 +7,7 @@
 import { InfoCircle, Telephone } from 'react-bootstrap-icons';
 import GoogleCleanUnderline from '@/components/ui/GoogleCleanUnderline';
 import ShareSnapshotButton, { snapshotIgnoreProps, snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
-import { channelLabel } from '@/lib/channel-labels';
+import { channelLabel, isPaidChannel } from '@/lib/channel-labels';
 import { formatReportingPeriod } from '@/lib/reporting-period';
 import {
   contactItemLabel,
@@ -33,6 +33,8 @@ interface ConversionGoalsWidgetProps {
   searchTermsByPath?: Record<string, { query: string; clicks: number; impressions: number }[]>;
   /** Bereich Google Ads Performance ist im Dashboard sichtbar */
   googleAdsVisible?: boolean;
+  /** Conversions laut Google Ads Performance im selben Zeitraum, wie dort in der Kachel */
+  googleAdsConversions?: number;
 }
 
 export const ENTRY_PAGES_HINT =
@@ -69,8 +71,20 @@ export function conversionChannelColor(name: string, index: number) {
   return name === 'Paid Search' || name === 'Cross-network' ? GOOGLE_ADS_COLOR : CHANNEL_COLORS[index % CHANNEL_COLORS.length];
 }
 
-/** Hinweis zu Google Ads, wenn die Abschlüsse über Anzeigen ausgewiesen sind */
-export const GOOGLE_ADS_SHARE_HINT = 'Google Ads zählt nach eigenen Regeln, die Zahl dort kann abweichen.';
+/**
+ * Was Anzeigen gebracht haben, steht nur aus Google Ads Performance hier: GA4 sieht nur Besucher mit
+ * Zustimmung im Cookie-Banner und ohne Verknüpfung keine Kampagnen, ein GA4-Anteil wäre viel zu niedrig.
+ */
+export const GOOGLE_ADS_CONVERSIONS_HINT = 'Eigene Zählung von Google Ads: auch Besucher ohne Zustimmung im Cookie-Banner und Abschlüsse Tage oder Wochen nach dem Klick. Deshalb nicht mit der Zahl oben vergleichbar.';
+
+/** Bei bezahlten Kanälen: die Zahl dort ist nur, was GA4 sieht. */
+export const PAID_CHANNEL_HINT = 'Laut GA4, nur Besucher mit Zustimmung im Cookie-Banner. Was Anzeigen gebracht haben, steht bei den Anzeigen selbst.';
+
+/** „Google Ads meldet 8 Conversions aus Anzeigen“ */
+export function googleAdsConversionsLine(conversions: number) {
+  const count = Math.round(conversions).toLocaleString('de-AT');
+  return `Google Ads meldet ${count} ${Math.round(conversions) === 1 ? 'Conversion' : 'Conversions'} aus Anzeigen`;
+}
 const SHOWN_CHANNELS = 4;
 
 const formatNumber = (value: number) => Math.round(value).toLocaleString('de-AT');
@@ -133,17 +147,6 @@ function EntryPathLabel({ path }: { path: string }) {
   if (path === '/') return <>Startseite</>;
   const short = shorten(path, 36);
   return short === path ? <>{path}</> : <span title={path}>{short}</span>;
-}
-
-/** Balken je Art: blau ohne Anzeigen, daneben in Anzeigen-Farbe der Teil über Google-Anzeigen. */
-function GoalBar({ current, viaAds, max }: { current: number; viaAds: number; max: number }) {
-  const ads = Math.min(Math.max(0, viaAds), current);
-  return (
-    <div className="mt-1 flex h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
-      <div className={`h-full rounded-l-full bg-[var(--dp-chart-1)] ${ads > 0 ? '' : 'rounded-r-full'}`} style={{ width: `${((current - ads) / max) * 100}%` }} />
-      {ads > 0 && <div className="h-full rounded-r-full" style={{ width: `${(ads / max) * 100}%`, backgroundColor: GOOGLE_ADS_COLOR }} />}
-    </div>
-  );
 }
 
 /** Meistgekaufte Artikel; Stück, nicht Bestellungen. */
@@ -217,6 +220,7 @@ export default function ConversionGoalsWidget({
   previousYearAvailable = false,
   searchTermsByPath,
   googleAdsVisible = false,
+  googleAdsConversions,
 }: ConversionGoalsWidgetProps) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
@@ -236,8 +240,8 @@ export default function ConversionGoalsWidget({
   const weeksPrevious = isYearOverYear ? [] : weeklyTotals(data.previousDaily, days, start === undefined ? undefined : start - days * 86_400_000);
   const revenue = data.revenue;
   const subject = conversionSubject(data);
-  // Ältere Daten haben kein googleAds; dort gilt noch der Hinweis „ohne … über Google-Anzeigen“.
-  const ads = data.googleAds && data.googleAds.current > 0 ? data.googleAds : undefined;
+  // Anzeigen nur mit Zahlen aus Google Ads Performance und nur, wenn der Bereich sichtbar ist.
+  const adsConversions = googleAdsVisible && googleAdsConversions !== undefined && Number.isFinite(googleAdsConversions) ? googleAdsConversions : undefined;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
   const comparisonText = isYearOverYear ? 'verglichen mit dem Vorjahr' : 'verglichen mit dem Zeitraum davor';
   const contact = data.contacts ? contactLine(data.contacts.items, formatNumber) : null;
@@ -270,17 +274,16 @@ export default function ConversionGoalsWidget({
             {subject.headline}
             {totalChange === null && (isYearOverYear ? ' · kein Vorjahreswert' : ' · kein Vergleichswert')}
           </p>
-          {ads ? (
+          {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>}
+          {adsConversions !== undefined && (
             <div className="mt-2 rounded-md bg-fill px-2.5 py-1.5 text-12 leading-[1.5] text-muted">
               <span className="mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]" style={{ backgroundColor: GOOGLE_ADS_COLOR }} aria-hidden="true" />
-              <span className="text-body">davon {formatNumber(ads.current)} über Google-Anzeigen</span>
-              {ads.revenue && currency ? ` (${currency.format(ads.revenue)})` : ''}
-              {googleAdsVisible && ' · Details bei Google Ads Performance'}
-              <br />
-              {GOOGLE_ADS_SHARE_HINT}
+              <span className="text-body">{googleAdsConversionsLine(adsConversions)}</span> · Details bei Google Ads Performance
+              <span className="ml-1 inline-flex cursor-help align-[-1px]" title={GOOGLE_ADS_CONVERSIONS_HINT}>
+                <InfoCircle size={11} aria-hidden="true" />
+                <span className="sr-only">{GOOGLE_ADS_CONVERSIONS_HINT}</span>
+              </span>
             </div>
-          ) : (
-            data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">{googleAdsExclusionNote(googleAdsVisible, subject.noun)}</p>
           )}
 
           <ul className="mt-5 space-y-3">
@@ -293,7 +296,9 @@ export default function ConversionGoalsWidget({
                     <span className="w-12 text-right text-12"><ChangeBadge value={compareTo(goal)} /></span>
                   </span>
                 </div>
-                <GoalBar current={goal.current} viaAds={ads?.byGoal[goal.label] ?? 0} max={maxGoal} />
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
+                  <div className="h-full rounded-full bg-[var(--dp-chart-1)]" style={{ width: `${(goal.current / maxGoal) * 100}%` }} />
+                </div>
                 <PurchasedItems items={goal.items} />
                 <EntryPages pages={goal.pages} searchTermsByPath={searchTermsByPath} />
               </li>
@@ -306,9 +311,7 @@ export default function ConversionGoalsWidget({
                 <p className="text-12 text-muted">Umsatz</p>
                 <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenue.current)}</p>
                 <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
-                {ads?.revenue
-                  ? <p className="mt-0.5 text-12 text-muted">davon {currency.format(ads.revenue)} über Anzeigen</p>
-                  : data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
+                {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
               </div>
               <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
                 <p className="text-12 text-muted">Ø pro Bestellung</p>
@@ -339,7 +342,7 @@ export default function ConversionGoalsWidget({
               </div>
               <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-12 text-muted" aria-hidden="true">
                 {shownChannels.map((channel, index) => (
-                  <li key={channel.name} className="flex items-center gap-1.5">
+                  <li key={channel.name} className="flex items-center gap-1.5" title={isPaidChannel(channel.name) ? PAID_CHANNEL_HINT : undefined}>
                     <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: conversionChannelColor(channel.name, index) }} />
                     {conversionChannelLabel(channel.name, data.excludesGoogleAds)} <span className="tabular-nums text-body">{formatNumber(channel.value)}</span>
                   </li>

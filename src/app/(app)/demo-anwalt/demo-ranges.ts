@@ -476,11 +476,10 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
   };
 
   const contactCounts = { current: Math.round(current * 1.2), previous: Math.round(previous * 1.25), previousYear: Math.round(previousYear * 1.3) };
-  // Davon über Google-Anzeigen; in der Herkunft als eigener Kanal „Paid Search“.
-  const viaAds = { current: Math.round(current * DEMO_GOOGLE_ADS_SHARE), previous: Math.round(previous * DEMO_GOOGLE_ADS_SHARE), previousYear: Math.round(previousYear * DEMO_GOOGLE_ADS_SHARE) };
-  const channelValues = splitByShare(current - viaAds.current, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
+  // Über Such-Anzeigen, soweit GA4 sie sieht; in der Herkunft als eigener Kanal „Paid Search“.
+  const viaAds = Math.round(current * DEMO_GOOGLE_ADS_SHARE);
+  const channelValues = splitByShare(current - viaAds, DEMO_GOAL_CHANNELS.map((channel) => channel.share));
   const goalItems = items(DEMO_GOALS, { current, previous, previousYear });
-  const adsByGoal = splitByShare(viaAds.current, DEMO_GOALS.map((goal) => goal.share));
 
   return {
     total: { current, previous, previousYear },
@@ -495,12 +494,8 @@ function buildDemoConversionGoals(days: number, change: number): ConversionGoals
     previousDaily,
     channels: [
       ...DEMO_GOAL_CHANNELS.map((channel, index) => ({ name: channel.name, value: channelValues[index] })),
-      { name: 'Paid Search', value: viaAds.current },
+      { name: 'Paid Search', value: viaAds },
     ].sort((a, b) => b.value - a.value),
-    googleAds: {
-      ...viaAds,
-      byGoal: Object.fromEntries(goalItems.map((goal, index) => [goal.label, adsByGoal[index]]).filter(([, value]) => Number(value) > 0)),
-    },
   };
 }
 
