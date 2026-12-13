@@ -1,6 +1,18 @@
 import type { GoogleAdsRow } from '@/lib/dashboard-shared';
 
-export const GOOGLE_ADS_SHEET_DATA_VERSION = 2;
+// 3: Conversions pro Tag für den Kalender „Wann kommen Ihre Besucher?“
+export const GOOGLE_ADS_SHEET_DATA_VERSION = 3;
+
+/** Conversions aus Google Ads pro Tag, für den Kalender. */
+export interface GoogleAdsDailyConversions {
+  /** Fenster des Kalenders, YYYY-MM-DD */
+  startDate: string;
+  endDate: string;
+  /** Frühester Tag im Kampagnen-Blatt; davor hat das Sheet keine Daten */
+  firstDataDate?: string;
+  /** Nur Tage mit Conversions */
+  byDate: Record<string, number>;
+}
 
 export type GoogleAdsSheetRawRow = Record<string, string>;
 
@@ -59,6 +71,50 @@ export function readGoogleAdsSheetNumber(
 
 export function readGoogleAdsConversions(row: GoogleAdsSheetRawRow): number {
   return readGoogleAdsSheetNumber(row, CONVERSION_HEADERS);
+}
+
+/** YYYY-MM-DD aus der Spalte „Datum“; das Ads-Script schreibt YYYY-MM-DD. */
+export function sheetIsoDate(value: string | undefined): string | null {
+  if (!value) return null;
+  const match = /^\d{4}-\d{2}-\d{2}/.exec(value.trim());
+  if (match) return match[0];
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+}
+
+/**
+ * Conversions pro Tag im Fenster des Kalenders. Wie bei den Summen zählt die Kampagnenebene; liefert
+ * sie im Fenster keine Conversions, die erste Detailebene mit Conversions (Anzeigengruppen, Anzeigen,
+ * Suchanfragen), damit Kalender und Summe dieselbe Quelle haben.
+ */
+export function googleAdsDailyConversions(
+  levels: GoogleAdsSheetRawRow[][],
+  startDate: string,
+  endDate: string,
+): GoogleAdsDailyConversions {
+  const campaigns = levels[0] ?? [];
+  const firstDataDate = campaigns
+    .map((row) => sheetIsoDate(row['Datum']))
+    .filter((date): date is string => Boolean(date))
+    .sort()[0];
+  const inWindow = (rows: GoogleAdsSheetRawRow[]) => rows
+    .map((row) => ({ date: sheetIsoDate(row['Datum']), value: readGoogleAdsConversions(row) }))
+    .filter((row): row is { date: string; value: number } => Boolean(row.date) && row.date! >= startDate && row.date! <= endDate);
+  let chosen = inWindow(campaigns);
+  if (!chosen.some((row) => row.value > 0)) {
+    for (const rows of levels.slice(1)) {
+      const candidate = inWindow(rows);
+      if (candidate.some((row) => row.value > 0)) {
+        chosen = candidate;
+        break;
+      }
+    }
+  }
+  const byDate: Record<string, number> = {};
+  for (const row of chosen) {
+    if (row.value > 0) byDate[row.date] = (byDate[row.date] ?? 0) + row.value;
+  }
+  return { startDate, endDate, ...(firstDataDate ? { firstDataDate } : {}), byDate };
 }
 
 function sumConversions(rows: GoogleAdsRow[]) {

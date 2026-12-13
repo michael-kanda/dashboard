@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  googleAdsDailyConversions,
   parseGoogleAdsSheetNumber,
+  sheetIsoDate,
   readGoogleAdsConversions,
   reconcileGoogleAdsCampaignConversions,
 } from '../../src/lib/google-ads-sheet.ts';
@@ -61,4 +63,28 @@ test('keeps campaign conversions and does not double count detail levels', () =>
 
   assert.equal(result.conversions, 2);
   assert.equal(result.fallbackUsed, false);
+});
+
+test('Conversions pro Tag aus dem Sheet: Kampagnenebene, nur im Fenster, sonst Detailebene', () => {
+  const campaigns = [
+    { Datum: '2026-04-30', Kampagne: 'A', Conversions: '5' },
+    { Datum: '2026-05-04', Kampagne: 'A', Conversions: '1,5' },
+    { Datum: '2026-05-04', Kampagne: 'B', Conversions: '1' },
+    { Datum: '2026-05-06', Kampagne: 'A', Conversions: '0' },
+    { Datum: '2026-05-08', Kampagne: 'A', Conversions: '9' },
+  ];
+  const result = googleAdsDailyConversions([campaigns], '2026-05-01', '2026-05-07');
+  assert.equal(result.firstDataDate, '2026-04-30');
+  assert.deepEqual(result.byDate, { '2026-05-04': 2.5 });
+
+  // Kampagnenebene ohne Conversions im Fenster: erste Detailebene mit Conversions
+  const empty = [{ Datum: '2026-05-04', Kampagne: 'A', Conversions: '0' }];
+  const adGroups = [{ Datum: '2026-05-05', Kampagne: 'A', Conversions: '2' }];
+  const fallback = googleAdsDailyConversions([empty, [], adGroups], '2026-05-01', '2026-05-07');
+  assert.deepEqual(fallback.byDate, { '2026-05-05': 2 });
+  assert.equal(fallback.firstDataDate, '2026-05-04');
+
+  assert.equal(sheetIsoDate('2026-05-04'), '2026-05-04');
+  assert.equal(sheetIsoDate(''), null);
+  assert.equal(sheetIsoDate('kein Datum'), null);
 });

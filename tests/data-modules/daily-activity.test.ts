@@ -9,6 +9,7 @@ import {
   fillDailyActivity,
   levelFunction,
   weekdayOf,
+  withGoogleAdsDaily,
 } from '../../src/lib/daily-activity.ts';
 
 test('Kalender beginnt an einem Montag, 26 Wochen vor der Woche des letzten Tages', () => {
@@ -96,4 +97,50 @@ test('zu wenige Abschlüsse: kein bester Wochentag', () => {
 test('gleich viele Besucher am Wochenende: eigener Satz', () => {
   const stats = dailyActivityStats(weeksOf(() => 100), 'visitors');
   assert.equal(dailyActivityInsight(stats, 'visitors'), 'Am Wochenende kommen etwa gleich viele Besucher wie unter der Woche.');
+});
+
+test('Google Ads pro Tag: Website ohne Anzeigen plus Google Ads, Summen gehen auf', () => {
+  // Mo 04.05. bis So 10.05.2026, Besucher an jedem Tag
+  const visitors = new Map(['04', '05', '06', '07', '08', '09', '10'].map((day) => [`2026-05-${day}`, 20]));
+  const website = new Map([['2026-05-04', 2], ['2026-05-05', 1], ['2026-05-07', 3]]);
+  const base = { ...fillDailyActivity('2026-05-04', '2026-05-10', visitors, website), excludesGoogleAds: true };
+  const data = withGoogleAdsDaily(base, { byDate: { '2026-05-05': 1, '2026-05-06': 2 }, firstDataDate: '2026-01-01' });
+  assert.equal(data.googleAdsFrom, '2026-05-04');
+
+  const stats = dailyActivityStats(data, 'conversions');
+  assert.equal(stats.total, 9);
+  assert.equal(stats.websiteTotal, 6);
+  assert.equal(stats.adsTotal, 3);
+  assert.equal(stats.daysWithValue, 4);
+
+  const cells = buildDailyActivityGrid(data, 'conversions').flat();
+  const tuesday = cells.find((cell) => cell.date === '2026-05-05')!;
+  assert.equal(tuesday.value, 2);
+  assert.equal(tuesday.ads, 1);
+  assert.equal(cells.find((cell) => cell.date === '2026-05-04')!.ads, undefined);
+  // Besucher-Ansicht bleibt unberührt
+  assert.ok(buildDailyActivityGrid(data, 'visitors').flat().every((cell) => cell.ads === undefined));
+  assert.equal(dailyActivityStats(data, 'visitors').adsTotal, undefined);
+});
+
+test('Google Ads pro Tag: nur bei Abschlüssen ohne Anzeigen, erst ab dem ersten Tag im Sheet', () => {
+  const visitors = new Map([['2026-05-04', 5], ['2026-05-05', 5], ['2026-05-06', 5]]);
+  const website = new Map([['2026-05-04', 1]]);
+  const daily = { byDate: { '2026-05-04': 4, '2026-05-06': 1 }, firstDataDate: '2026-05-05' };
+
+  // Abschlüsse mit Anzeigen gezählt: nichts dazurechnen, sonst doppelt
+  const counted = fillDailyActivity('2026-05-04', '2026-05-06', visitors, website);
+  assert.equal(withGoogleAdsDaily(counted, daily), counted);
+  // Ohne Abschlüsse oder ohne Sheet: unverändert
+  const noGoals = { ...fillDailyActivity('2026-05-04', '2026-05-06', visitors, null), excludesGoogleAds: true };
+  assert.equal(withGoogleAdsDaily(noGoals, daily), noGoals);
+  const base = { ...counted, excludesGoogleAds: true };
+  assert.equal(withGoogleAdsDaily(base, undefined), base);
+
+  // Sheet beginnt am 05.05.: der 04.05. bleibt bei der Website
+  const data = withGoogleAdsDaily(base, daily);
+  assert.equal(data.googleAdsFrom, '2026-05-05');
+  assert.equal(data.days[0].adsConversions, undefined);
+  assert.deepEqual(data.days.slice(1).map((day) => day.adsConversions), [0, 1]);
+  assert.equal(dailyActivityStats(data, 'conversions').total, 2);
 });

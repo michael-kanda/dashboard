@@ -58,5 +58,6 @@ export async function getDailyActivityData(
     }
   }
 
-  return fillDailyActivity(startDate, endDate, visitors, conversions);
+  const data = fillDailyActivity(startDate, endDate, visitors, conversions);
+  return conversions && options.excludeGoogleAds === true ? { ...data, excludesGoogleAds: true } : data;
 }

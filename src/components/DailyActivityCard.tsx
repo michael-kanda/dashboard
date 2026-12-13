@@ -21,6 +21,12 @@ import { cn } from '@/lib/utils';
 import ShareSnapshotButton, { snapshotRootProps } from '@/components/snapshot/ShareSnapshotButton';
 
 const numberFormat = new Intl.NumberFormat('de-DE');
+/** Google Ads meldet Conversions je nach Zuordnung auch anteilig, etwa 0,5. */
+const countFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+
+/** Orange wie Google Ads in „Abschlüsse & Anfragen“ */
+const GOOGLE_ADS_COLOR = 'var(--dp-chart-3)';
+const adsRing = { boxShadow: `inset 0 0 0 2px ${GOOGLE_ADS_COLOR}` };
 const decimalFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
 
 /** Stufe 1 bis 4 als Anteil der Akzentfarbe; Stufe 0 ist ein neutrales Grau. */
@@ -60,9 +66,10 @@ function monthLabelsFor(mondays: string[]): string[] {
   return labels;
 }
 
-function valueText(value: number, metric: DailyActivityMetric) {
+function valueText(value: number, metric: DailyActivityMetric, ads?: number) {
   if (metric === 'visitors') return `${numberFormat.format(value)} Besucher`;
-  return `${numberFormat.format(value)} ${value === 1 ? 'Abschluss oder Anfrage' : 'Abschlüsse und Anfragen'}`;
+  const text = `${countFormat.format(value)} ${value === 1 ? 'Abschluss oder Anfrage' : 'Abschlüsse und Anfragen'}`;
+  return ads ? `${text} (Website ${countFormat.format(value - ads)}, Google Ads ${countFormat.format(ads)})` : text;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -85,6 +92,10 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
   const monthLabels = useMemo(() => monthLabelsFor(weeks.map((week) => week[0].date)), [weeks]);
   const columns = `1.5rem repeat(${weeks.length}, minmax(0, 1fr))`;
   const endLabel = utc(data.endDate).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  // Mit Google Ads: Website ohne Anzeigen plus Conversions aus Google Ads, wie in „Abschlüsse & Anfragen“.
+  const withAds = activeMetric === 'conversions' && data.googleAdsFrom !== undefined;
+  const firstCounted = weeks.flat().find((cell) => cell.value !== null)?.date;
+  const adsLater = withAds && firstCounted !== undefined && data.googleAdsFrom! > firstCounted;
 
   return (
     <section className="dashboard-widget-surface relative rounded-lg p-4 sm:p-6" aria-label="Wann kommen Ihre Besucher?" {...snapshotRootProps}>
@@ -150,13 +161,13 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
                     'aspect-square w-full rounded-full',
                     cell.value === null ? 'bg-transparent' : cell.level === 0 ? 'bg-surface-tertiary' : '',
                   )}
-                  style={cell.value === null ? undefined : levelStyle(cell.level)}
+                  style={cell.value === null ? undefined : { ...levelStyle(cell.level), ...(cell.ads ? adsRing : {}) }}
                   onMouseEnter={(event) => {
                     if (cell.value === null) return setHover(null);
                     const section = event.currentTarget.closest('section')!.getBoundingClientRect();
                     const rect = event.currentTarget.getBoundingClientRect();
                     setHover({
-                      text: `${formatDay(cell.date)} · ${valueText(cell.value, activeMetric)}`,
+                      text: `${formatDay(cell.date)} · ${valueText(cell.value, activeMetric, cell.ads)}`,
                       x: rect.left - section.left + rect.width / 2,
                       y: rect.top - section.top,
                     });
@@ -165,6 +176,19 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
               ))}
             </div>
           </div>
+          {withAds && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-11 text-muted">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={levelStyle(3)} aria-hidden="true" />
+                Website ohne Anzeigen (Google Analytics)
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full" style={adsRing} aria-hidden="true" />
+                Tag mit Conversion aus Google Ads
+              </span>
+              {adsLater && <span>Google Ads ab {formatDay(data.googleAdsFrom!)}</span>}
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-11 text-muted">
             <span>Mo – So, von oben nach unten</span>
             <span className="flex items-center gap-1" aria-hidden="true">
@@ -182,7 +206,13 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
         </div>
 
         <div className="grid shrink-0 grid-cols-2 gap-x-8 gap-y-4 lg:w-[260px]">
-          {activeMetric === 'conversions' ? (
+          {withAds ? (
+            <>
+              <Stat label="Abschlüsse & Anfragen" value={numberFormat.format(Math.round(stats.total))} />
+              <Stat label="davon Website" value={numberFormat.format(Math.round(stats.websiteTotal ?? 0))} />
+              <Stat label="davon Google Ads" value={numberFormat.format(Math.round(stats.adsTotal ?? 0))} />
+            </>
+          ) : activeMetric === 'conversions' ? (
             <Stat label="Abschlüsse & Anfragen" value={numberFormat.format(stats.total)} />
           ) : (
             <Stat label="Besucher pro Tag (Ø)" value={decimalFormat.format(stats.averagePerDay)} />
@@ -193,7 +223,7 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
           />
           <Stat
             label="Stärkster Tag"
-            value={stats.bestDay ? `${formatDay(stats.bestDay.date)} · ${numberFormat.format(stats.bestDay.value)}` : '–'}
+            value={stats.bestDay ? `${formatDay(stats.bestDay.date)} · ${countFormat.format(stats.bestDay.value)}` : '–'}
           />
           {activeMetric === 'conversions' ? (
             <Stat label="Tage mit Abschluss" value={`${stats.daysWithValue} von ${stats.daysCounted}`} />
@@ -207,7 +237,9 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
         <span>
           {activeMetric === 'visitors'
             ? 'Quelle: Google Analytics. Wer an mehreren Tagen kommt, zählt an jedem Tag. Deshalb steht hier keine Summe.'
-            : 'Quelle: Google Analytics, gezählt wie bei Abschlüsse & Anfragen. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'}
+            : withAds
+              ? 'Gezählt wie bei Abschlüsse & Anfragen: Website ohne Besuche über Google-Anzeigen laut Google Analytics, dazu die Conversions laut Google Ads. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'
+              : 'Quelle: Google Analytics, gezählt wie bei Abschlüsse & Anfragen. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'}
         </span>
       </p>
 

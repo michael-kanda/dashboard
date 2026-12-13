@@ -130,9 +130,9 @@ export default function DashboardOverviewWidgets({
         </div>
       )}
 
-      {model.canShow('dailyActivity') && data.dailyActivity?.days.some((day) => day.visitors > 0) && (
+      {model.canShow('dailyActivity') && model.dailyActivity?.days.some((day) => day.visitors > 0) && (
         <div id="section-tagesmuster" className="mt-8 scroll-mt-20">
-          <DailyActivityCard data={data.dailyActivity} />
+          <DailyActivityCard data={model.dailyActivity} />
         </div>
       )}
 

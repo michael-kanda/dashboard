@@ -13,7 +13,7 @@ import { DEMO_PREVIOUS_YEAR, demoData, demoSnapshot } from './demo-dashboard-dat
 import { DEMO_START, demoAiTrafficExtended } from './demo-extras';
 import { buildDemoPromptTracking } from './demo-prompt-tracking';
 import { buildDemoCharlotte } from './demo-charlotte';
-import { getDemoDailyActivity } from './demo-daily-activity';
+import { getDemoDailyActivity, getDemoGoogleAdsDaily } from './demo-daily-activity';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -528,14 +528,19 @@ const withCharlotte = new Map<DateRangeOption, ProjectDashboardData>();
 export function getDemoData(range: DateRangeOption): ProjectDashboardData {
   let data = withCharlotte.get(range);
   if (!data) {
+    const base = getRange(range).data;
+    const dailyActivity = getDemoDailyActivity(
+      demoData.charts?.totalUsers ?? [],
+      getDemoConversionGoals('30d').daily.reduce((sum, point) => sum + point.value, 0),
+    );
+    // Kalender: Conversions aus Google Ads pro Tag, wie aus dem Sheet; letzte 30 Tage = Demo-Bericht 30 Tage
+    const dailyConversions = getDemoGoogleAdsDaily(dailyActivity, getRange('30d').data.googleAdsData?.totals?.conversions ?? 0);
     data = {
-      ...getRange(range).data,
+      ...base,
       charlotte: buildDemoCharlotte(DEMO_RANGE_DAYS[range]),
       conversionGoals: getDemoConversionGoals(range),
-      dailyActivity: getDemoDailyActivity(
-        demoData.charts?.totalUsers ?? [],
-        getDemoConversionGoals('30d').daily.reduce((sum, point) => sum + point.value, 0),
-      ),
+      dailyActivity,
+      ...(base.googleAdsData ? { googleAdsData: { ...base.googleAdsData, dailyConversions } } : {}),
     };
     withCharlotte.set(range, data);
   }

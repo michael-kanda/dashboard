@@ -12,6 +12,8 @@ export interface DailyActivityDay {
   visitors: number;
   /** Nur gesetzt, wenn im Projekt Abschlüsse & Anfragen zugeordnet sind. */
   conversions?: number;
+  /** Conversions laut Google Ads; nur, wenn conversions ohne Google-Anzeigen gezählt sind. */
+  adsConversions?: number;
 }
 
 export interface DailyActivityData {
@@ -21,6 +23,10 @@ export interface DailyActivityData {
   endDate: string;
   days: DailyActivityDay[];
   hasConversions: boolean;
+  /** Abschlüsse ohne Besuche über Google-Anzeigen (Projekt mit Bereich Google Ads) */
+  excludesGoogleAds?: boolean;
+  /** Erster Tag mit Conversions aus Google Ads; gesetzt, sobald sie dazugerechnet sind */
+  googleAdsFrom?: string;
 }
 
 export type DailyActivityMetric = 'visitors' | 'conversions';
@@ -33,6 +39,8 @@ export interface DailyActivityCell {
   value: number | null;
   /** 0 bis 4, für die Farbe */
   level: number;
+  /** Davon Conversions laut Google Ads (nur bei Abschlüssen) */
+  ads?: number;
 }
 
 export interface DailyActivityStats {
@@ -45,6 +53,9 @@ export interface DailyActivityStats {
   daysCounted: number;
   /** Wochenende gegenüber Werktagen, z. B. -0,4 = 40 % weniger; null ohne Daten */
   weekendChange: number | null;
+  /** Bei Abschlüssen mit Google Ads: Anteil Website und Google Ads an total */
+  websiteTotal?: number;
+  adsTotal?: number;
 }
 
 export const WEEKDAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
@@ -103,7 +114,26 @@ function countedDays(data: DailyActivityData): DailyActivityDay[] {
 }
 
 function valueOf(day: DailyActivityDay, metric: DailyActivityMetric): number {
-  return metric === 'visitors' ? day.visitors : day.conversions ?? 0;
+  return metric === 'visitors' ? day.visitors : (day.conversions ?? 0) + (day.adsConversions ?? 0);
+}
+
+/**
+ * Rechnet die Conversions aus Google Ads zu den Abschlüssen, wie in „Abschlüsse & Anfragen“: Website
+ * ohne Anzeigen (GA4) plus Google Ads. Nur, wenn die Abschlüsse ohne Anzeigen gezählt sind, sonst
+ * zählten sie doppelt. Vor dem ersten Tag im Sheet bleibt es bei der Website.
+ */
+export function withGoogleAdsDaily(
+  data: DailyActivityData,
+  daily?: { byDate: Record<string, number>; firstDataDate?: string },
+): DailyActivityData {
+  if (!data.excludesGoogleAds || !data.hasConversions || !daily) return data;
+  const from = daily.firstDataDate && daily.firstDataDate > data.startDate ? daily.firstDataDate : data.startDate;
+  if (from > data.endDate) return data;
+  return {
+    ...data,
+    googleAdsFrom: from,
+    days: data.days.map((day) => (day.date >= from ? { ...day, adsConversions: daily.byDate[day.date] ?? 0 } : day)),
+  };
 }
 
 /**
@@ -133,7 +163,8 @@ export function buildDailyActivityGrid(data: DailyActivityData, metric: DailyAct
       const date = addDays(monday, offset);
       const day = byDate.get(date);
       const value = day && firstCounted && date >= firstCounted ? valueOf(day, metric) : null;
-      week.push({ date, weekday: offset, value, level: value === null ? 0 : level(value) });
+      const ads = metric === 'conversions' && value !== null ? day?.adsConversions : undefined;
+      week.push({ date, weekday: offset, value, level: value === null ? 0 : level(value), ...(ads ? { ads } : {}) });
     }
     weeks.push(week);
   }
@@ -164,8 +195,11 @@ export function dailyActivityStats(data: DailyActivityData, metric: DailyActivit
   const weekend = (averages[5] + averages[6]) / 2;
   const weekendChange = enoughData && workdays > 0 ? weekend / workdays - 1 : null;
 
+  const withAds = metric === 'conversions' && data.googleAdsFrom !== undefined;
+  const adsTotal = withAds ? days.reduce((sum, day) => sum + (day.adsConversions ?? 0), 0) : 0;
   return {
     total,
+    ...(withAds ? { websiteTotal: total - adsTotal, adsTotal } : {}),
     averagePerDay: days.length ? total / days.length : 0,
     bestDay,
     bestWeekday,

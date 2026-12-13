@@ -3,8 +3,9 @@
 import { createAuth } from './client';
 import { google } from 'googleapis';
 import { requestBudgetOptions } from '../sync/request-budget';
-import { GOOGLE_ADS_SHEET_DATA_VERSION, parseGoogleAdsSheetNumber, readGoogleAdsConversions, reconcileGoogleAdsCampaignConversions, type GoogleAdsSheetRawRow } from '@/lib/google-ads-sheet';
+import { GOOGLE_ADS_SHEET_DATA_VERSION, googleAdsDailyConversions, parseGoogleAdsSheetNumber, readGoogleAdsConversions, reconcileGoogleAdsCampaignConversions, type GoogleAdsSheetRawRow } from '@/lib/google-ads-sheet';
 import { logger } from '@/lib/logger';
+import { dailyActivityStart } from '@/lib/daily-activity';
 import type { GoogleAdsRow, GoogleAdsData } from './ads';
 
 export type SheetRowRaw = GoogleAdsSheetRawRow;
@@ -191,5 +192,11 @@ export async function getGoogleAdsFromSheet(
     reportEndDate: endDate,
     latestDataDate,
     conversionFallbackUsed: conversionResult.fallbackUsed,
+    // Für den Kalender: 26 Wochen bis zum Berichtsende, unabhängig vom gewählten Zeitraum.
+    dailyConversions: googleAdsDailyConversions(
+      [rawCampaigns, rawAdGroups, rawAds, rawQueries],
+      dailyActivityStart(endDate.slice(0, 10)),
+      endDate.slice(0, 10),
+    ),
   };
 }

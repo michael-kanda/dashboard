@@ -17,6 +17,7 @@ import type { CharlotteDashboardData } from '@/lib/charlotte/types';
 import type { BrandSplitData } from '@/lib/brand-split';
 import type { VisitorBreakdownData } from '@/lib/visitor-breakdown';
 import type { ConversionGoalsData } from '@/lib/conversion-goals';
+import type { GoogleAdsDailyConversions } from '@/lib/google-ads-sheet';
 import type { DailyActivityData } from '@/lib/daily-activity';
 
 export type { KpiDatum, KpiComparison, ChartPoint, TopQueryData, AiTrafficData };
@@ -112,6 +113,8 @@ export interface GoogleAdsData {
   latestDataDate?: string;
   fetchedAt?: string;
   conversionFallbackUsed?: boolean;
+  /** Nur aus dem Sheet: Conversions pro Tag für den Kalender */
+  dailyConversions?: GoogleAdsDailyConversions;
   ga4Supplement?: GoogleAdsGa4Supplement;
 }
 

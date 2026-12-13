@@ -4,6 +4,7 @@
 // Darüber liegt das typische Wochenmuster einer Kanzlei: unter der Woche viel mehr als am Wochenende,
 // montags die meisten Anfragen, ruhige Tage um Weihnachten und Ostern.
 import type { ChartPoint } from '@/lib/dashboard-shared';
+import type { GoogleAdsDailyConversions } from '@/lib/google-ads-sheet';
 import { addDays, dailyActivityStart, fillDailyActivity, isoDate, weekdayOf, type DailyActivityData } from '@/lib/daily-activity';
 
 const VISITOR_WEEKDAY = normalize([1.25, 1.18, 1.12, 1.08, 0.95, 0.45, 0.38]);
@@ -79,6 +80,35 @@ export function getDemoDailyActivity(visitorTrend: ChartPoint[], conversions30d:
   const late = roundToTotal(expectedConversions.slice(earlyDays), conversions30d);
   const conversions = new Map(dates.map((date, index) => [date, index < earlyDays ? early[index] : late[index - earlyDays]]));
 
-  cached = fillDailyActivity(startDate, endDate, visitors, conversions);
+  // Abschlüsse ohne Google-Anzeigen, wie die Demo-Karte „Abschlüsse & Anfragen“
+  cached = { ...fillDailyActivity(startDate, endDate, visitors, conversions), excludesGoogleAds: true };
   return cached;
+}
+
+let cachedAds: GoogleAdsDailyConversions | null = null;
+
+/**
+ * Erfundene Conversions aus Google Ads pro Tag, wie sie das Google-Ads-Sheet liefert. Die letzten
+ * 30 Tage ergeben genau die Conversions des Demo-Berichts; Anzeigen laufen nur werktags.
+ */
+export function getDemoGoogleAdsDaily(activity: DailyActivityData, ads30d: number): GoogleAdsDailyConversions {
+  if (cachedAds) return cachedAds;
+  const random = seeded(7);
+  const recentStart = addDays(activity.endDate, -29);
+  const dates = activity.days.map((day) => day.date);
+  const expected = dates.map((date) => {
+    const weekday = weekdayOf(date);
+    const quiet = QUIET_DAYS.some(([from, to]) => date >= from && date <= to) ? 0.3 : 1;
+    return weekday > 4 ? 0 : (ads30d / 22) * CONVERSION_WEEKDAY[weekday] * quiet * (0.5 + random());
+  });
+  const earlyDays = dates.filter((date) => date < recentStart).length;
+  const early = expected.slice(0, earlyDays).map((value) => Math.floor(value * 0.8 + random()));
+  const late = roundToTotal(expected.slice(earlyDays), Math.round(ads30d));
+  const byDate: Record<string, number> = {};
+  dates.forEach((date, index) => {
+    const value = index < earlyDays ? early[index] : late[index - earlyDays];
+    if (value > 0) byDate[date] = value;
+  });
+  cachedAds = { startDate: activity.startDate, endDate: activity.endDate, firstDataDate: activity.startDate, byDate };
+  return cachedAds;
 }

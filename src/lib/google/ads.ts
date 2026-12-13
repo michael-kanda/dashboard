@@ -6,6 +6,7 @@ import { requestBudgetOptions } from '../sync/request-budget';
 import { GA4_KEY_EVENTS_METRIC } from '@/lib/ga4-metrics';
 import type { GoogleAdsGa4Supplement, GoogleAdsMetricLookup } from '@/lib/dashboard-shared';
 import { logger } from '@/lib/logger';
+import type { GoogleAdsDailyConversions } from '@/lib/google-ads-sheet';
 
 // Verschoben nach ads-sheet.ts; Re-Export, damit bestehende Importe weiter funktionieren
 export { getGoogleAdsFromSheet } from './ads-sheet';
@@ -67,6 +68,8 @@ export interface GoogleAdsData {
   latestDataDate?: string;
   fetchedAt?: string;
   conversionFallbackUsed?: boolean;
+  /** Nur aus dem Sheet: Conversions pro Tag für den Kalender */
+  dailyConversions?: GoogleAdsDailyConversions;
   /** GA4-Ergänzung bei Sheet-Quelle: Sitzungen pro Kampagne/Anzeigengruppe und Abgleich. */
   ga4Supplement?: GoogleAdsGa4Supplement;
 }

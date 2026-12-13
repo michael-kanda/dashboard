@@ -13,6 +13,7 @@ import { createDashboardDataModules } from '@/lib/data-modules';
 import { aggregateLandingPages } from '@/lib/utils';
 import { buildDashboardRenderPolicy } from './render-policy';
 import { describeMissingYoy } from '@/lib/comparison';
+import { withGoogleAdsDaily } from '@/lib/daily-activity';
 import { conversionChange, withGoogleAdsConversions } from '@/lib/conversion-goals';
 
 /** Kennzahl-Namen im Verlauf, wenn Abschlüsse & Anfragen eingerichtet sind (feste Referenz). */
@@ -207,6 +208,10 @@ export function buildDashboardViewModel({
     charlotte: data.charlotte,
     conversionGoals,
     conversionGoalsWithAds,
+    // Kalender wie die Sektion: Website ohne Anzeigen plus Conversions aus Google Ads, pro Tag
+    dailyActivity: data.dailyActivity
+      ? withGoogleAdsDaily(data.dailyActivity, policy.render.googleAds ? modules.googleAds.data.report?.dailyConversions : undefined)
+      : undefined,
     conversionGoalsPreviousYear,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,
     analyticsSource,
