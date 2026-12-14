@@ -26,7 +26,7 @@
     ],
     "label": "Abschlüsse & Anfragen",
     "title": "Abschlüsse & Anfragen",
-    "text": "Wie viele Anfragen, Terminbuchungen oder Käufe über die Website kamen, nach Art getrennt und mit dem Zeitraum davor verglichen. Dazu Verlauf, Herkunft und die Seiten, über die Anfragen meist kommen. Klicks auf Telefon oder E-Mail stehen getrennt darunter.",
+    "text": "Wie viele Anfragen, Terminbuchungen oder Käufe über die Website kamen, nach Art getrennt und mit dem Zeitraum davor verglichen. Dazu Verlauf, Herkunft und die Seiten, über die Anfragen meist kommen. Schalten Sie Google-Anzeigen, kommen die Conversions laut Google Ads dazu. Klicks auf Telefon oder E-Mail stehen getrennt darunter.",
     "honest": "Was als Abschluss zählt, legen wir für Ihr Projekt fest. Klicks auf Telefon oder E-Mail zeigen die Absicht, nicht ob der Anruf wirklich erfolgt ist."
   },
   {
@@ -47,7 +47,7 @@
     "label": "Wann kommen Besucher?",
     "title": "Wann kommen Ihre Besucher?",
     "text": "Ein Punkt pro Tag über die letzten 26 Wochen, Montag oben. Je dunkler, desto mehr Besucher. Mit einem Klick zeigt der Kalender stattdessen Abschlüsse & Anfragen. Daneben stehen der beste Wochentag, der stärkste Tag und ein Satz zum Wochenende.",
-    "honest": "Der Kalender zeigt immer 26 Wochen, egal welcher Zeitraum oben gewählt ist. Wer an mehreren Tagen kommt, zählt an jedem Tag, deshalb gibt es bei Besuchern keine Summe. Nur mit Google Analytics."
+    "honest": "Der Kalender zeigt immer 26 Wochen, egal welcher Zeitraum oben gewählt ist. Wer an mehreren Tagen kommt, zählt an jedem Tag, deshalb gibt es bei Besuchern keine Summe. Nur mit Google Analytics; mit Google Ads markiert ein oranger Ring Tage mit Conversions aus Anzeigen."
   },
   {
     "id": "lokal",
@@ -117,7 +117,7 @@
     ],
     "label": "Google Ads",
     "title": "Google Ads Performance",
-    "text": "Die Ergebnisse Ihrer Anzeigen im selben Dashboard wie Suche und Besucher. Dieser Bereich wird auf Wunsch eingeschaltet.",
+    "text": "Die Ergebnisse Ihrer Anzeigen im selben Dashboard wie Suche und Besucher. Die Conversions zählen auch in Abschlüsse & Anfragen. Dieser Bereich wird auf Wunsch eingeschaltet.",
     "honest": "Conversions in Google Ads und in Analytics werden unterschiedlich gezählt und weichen daher oft voneinander ab."
   },
   {
