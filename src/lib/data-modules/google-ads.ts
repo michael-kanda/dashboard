@@ -12,6 +12,12 @@ export interface GoogleAdsDashboardData {
   configuredSheetId: string | null;
   hasRows: boolean;
   hasRenderableData: boolean;
+  /**
+   * Conversions laut Google Ads im Zeitraum, für „Abschlüsse & Anfragen“ und den Kalender. Unabhängig
+   * davon, ob der Bereich Google Ads Performance sichtbar ist: GA4 zählt dann ohne Google-Anzeigen,
+   * diese Zahl gehört immer dazu. undefined, wenn das Sheet nicht gelesen werden konnte (leerer Platzhalter).
+   */
+  conversions?: number;
 }
 
 export function hasGoogleAdsRows(data?: GoogleAdsData | null) {
@@ -47,6 +53,9 @@ export function createGoogleAdsDataModule(
       configuredSheetId: report?.configuredSheetId ?? null,
       hasRows,
       hasRenderableData,
+      ...(report && !(error && !hasRows) && Number.isFinite(report.totals?.conversions)
+        ? { conversions: report.totals.conversions }
+        : {}),
     },
     metrics: selectMetricMetadata(input.metricMetadata, ['googleAds.']),
   };

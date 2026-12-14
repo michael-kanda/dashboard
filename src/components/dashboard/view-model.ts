@@ -91,7 +91,7 @@ export function buildDashboardViewModel({
   const conversionGoalsPreviousYear = data.yearOverYear?.web === 'available';
   // Mit Bereich Google Ads: GA4 ohne Anzeigen plus Conversions aus Google Ads, wie in der Sektion.
   const conversionGoalsWithAds = conversionGoals
-    ? withGoogleAdsConversions(conversionGoals, policy.render.googleAds ? modules.googleAds.data.report?.totals.conversions : undefined)
+    ? withGoogleAdsConversions(conversionGoals, modules.googleAds.data.conversions)
     : null;
   const conversionGoalsKpi = (): KpiDatum | undefined => {
     if (!conversionGoals) return undefined;
@@ -210,7 +210,7 @@ export function buildDashboardViewModel({
     conversionGoalsWithAds,
     // Kalender wie die Sektion: Website ohne Anzeigen plus Conversions aus Google Ads, pro Tag
     dailyActivity: data.dailyActivity
-      ? withGoogleAdsDaily(data.dailyActivity, policy.render.googleAds ? modules.googleAds.data.report?.dailyConversions : undefined)
+      ? withGoogleAdsDaily(data.dailyActivity, modules.googleAds.data.conversions !== undefined ? modules.googleAds.data.report?.dailyConversions : undefined)
       : undefined,
     conversionGoalsPreviousYear,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,

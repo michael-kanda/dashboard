@@ -51,7 +51,7 @@ export default function ConversionGoalsPrintSection({
   const changeOf = (counts: ConversionPeriodCounts) => conversionChange(counts.current, previousOf(counts));
   const previousTotal = previousOf(data.total);
   // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads, wie im Dashboard.
-  const withAds = withGoogleAdsConversions(data, googleAdsVisible ? googleAdsConversions : undefined);
+  const withAds = withGoogleAdsConversions(data, googleAdsConversions);
   const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current), withAds?.ads ?? 0);
   const revenue = data.revenue;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;

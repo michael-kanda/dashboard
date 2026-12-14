@@ -107,7 +107,7 @@ export default function DashboardOverviewWidgets({
             previousYearAvailable={model.conversionGoalsPreviousYear}
             searchTermsByPath={data.landingPageQueries}
             googleAdsVisible={model.render.googleAds}
-            googleAdsConversions={model.modules.googleAds.data.report?.totals.conversions}
+            googleAdsConversions={model.modules.googleAds.data.conversions}
           />
         </div>
       )}

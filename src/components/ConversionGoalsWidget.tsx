@@ -221,7 +221,8 @@ export default function ConversionGoalsWidget({
   const isYearOverYear = comparisonMode === 'vorjahr';
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
   // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads.
-  const withAds = withGoogleAdsConversions(data, googleAdsVisible ? googleAdsConversions : undefined);
+  // Immer dazurechnen, auch wenn der Bereich Google Ads ausgeblendet ist: GA4 zählt dann ohne Anzeigen.
+  const withAds = withGoogleAdsConversions(data, googleAdsConversions);
   const total = withAds ? withAds.total : data.total.current;
   const websiteChange = compareTo(data.total);
   // Google Ads liefert keinen Vergleichszeitraum, die Summe mit Anzeigen hat deshalb keinen.
@@ -318,7 +319,7 @@ export default function ConversionGoalsWidget({
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-fill" aria-hidden="true">
                   <div className="h-full rounded-full" style={{ width: `${(withAds.ads / maxGoal) * 100}%`, backgroundColor: GOOGLE_ADS_COLOR }} />
                 </div>
-                <p className="mt-1 text-12 text-muted">Conversions laut Google Ads · Details bei Google Ads Performance</p>
+                <p className="mt-1 text-12 text-muted">Conversions laut Google Ads{googleAdsVisible ? ' · Details bei Google Ads Performance' : ''}</p>
               </li>
             )}
           </ul>

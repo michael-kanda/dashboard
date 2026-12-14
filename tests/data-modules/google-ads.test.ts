@@ -35,3 +35,24 @@ test('Google Ads is not configured without GA4 or Sheet data', () => {
   assert.equal(result.meta.status, 'not_configured');
   assert.equal(result.data.report, null);
 });
+
+test('Conversions für Abschlüsse: aus Google Ads, auch ohne Zeilen; nicht aus einem leeren Platzhalter nach Fehler', () => {
+  const sheet = { rows: [], landingPageRows: [], source: 'sheet' as const, configuredSheetId: 'sheet-123' };
+  const withData = createGoogleAdsDataModule({
+    googleAdsData: { ...sheet, totals: { ...emptyTotals, cost: 120, conversions: 7.6 } },
+  });
+  assert.equal(withData.data.conversions, 7.6);
+
+  // Sheet gelesen, im Zeitraum keine Anzeigen: 0 ist eine echte Zahl
+  const noAds = createGoogleAdsDataModule({ googleAdsData: { ...sheet, totals: emptyTotals } });
+  assert.equal(noAds.data.conversions, 0);
+
+  // Sheet nicht lesbar, nur der leere Platzhalter: keine Zahl statt falscher 0
+  const failed = createGoogleAdsDataModule({
+    googleAdsData: { ...sheet, totals: emptyTotals },
+    apiErrors: { googleAds: 'Sheet nicht verfügbar' },
+  });
+  assert.equal(failed.data.conversions, undefined);
+
+  assert.equal(createGoogleAdsDataModule({}).data.conversions, undefined);
+});
