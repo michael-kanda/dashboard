@@ -261,6 +261,8 @@ export async function getConversionGoalsData(
 
   return buildConversionGoals(setup, {
     totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, items,
+    // Ohne diese Markierung rechnet das Dashboard die Conversions aus Google Ads nicht dazu.
+    excludesGoogleAds: excludeGoogleAds,
   });
 }
 

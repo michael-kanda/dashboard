@@ -407,3 +407,12 @@ test('DataMax-Kontext: Summe, Arten mit Seiten und Suchbegriffen, Kontakte getre
   const yoy = conversionGoalsChatContext({ total: { current: 53, previous: 45, previousYear: 40 }, goals: [], daily: [], previousDaily: [], channels: [] }, { yearOverYear: true, previousYearAvailable: false });
   assert.match(yoy, /Gesamt: 53 \(kein Vergleich zum Vorjahr\)/);
 });
+
+test('GA4-Abfrage gibt „ohne Google-Anzeigen“ an das Ergebnis weiter, sonst fehlt Google Ads im Dashboard', async () => {
+  // Die GA4-Funktion lässt sich hier nicht aufrufen (Pfad-Aliase, Google-Zugang). Ohne diese Weitergabe
+  // zählte GA4 ohne Anzeigen, das Dashboard rechnete die Conversions aus Google Ads aber nie dazu.
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../../src/lib/google/ga4-conversion-goals.ts', import.meta.url), 'utf8');
+  const call = source.slice(source.lastIndexOf('return buildConversionGoals('));
+  assert.match(call.slice(0, call.indexOf('});')), /excludesGoogleAds:\s*excludeGoogleAds/);
+});
