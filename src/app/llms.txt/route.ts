@@ -21,14 +21,15 @@ Kosten: ab 39 € pro Monat (zzgl. USt.), je nach Website (Firmenwebsite oder We
 - Google GenAI Sichtbarkeit: Einblendungen und Klicks in AI Overviews und AI Mode aus der Search Console (ab 18.05.2026), mit Verlauf und den genannten Seiten
 - KI-Verdrängungs-Check: pro Seite der Vergleich von KI-Einblendungen mit Klicks und Position in den normalen Suchergebnissen; Einstufung „Wahrscheinlich KI“, „Eher Platzierung“ oder „KI bringt Besucher“, mit einem Tipp von DataMax je Seite
 - KI-Traffic pro Quelle (ChatGPT, Perplexity, Gemini, Claude u. a.) aus Google Analytics 4, mit Sitzungen, Conversions und Folgeseiten
+- Abschlüsse & Anfragen: Formular-Anfragen, Buchungen und Käufe aus Google Analytics 4, getrennt von Klicks auf Telefon oder E-Mail; bei Onlineshops mit Umsatz und meistgekauften Artikeln; mit Google Ads zusätzlich die Conversions laut Google Ads, ohne Doppelzählung
 - Fragen-Radar: lange, fragenartige Suchanfragen ab sechs Wörtern
 - Frühwarnung: wöchentliche Prüfung auf Einbrüche bei Klicks oder Besuchern, Indexverluste und hängende Datenaktualisierung
 - Lokale Sichtbarkeit: Standorte auf der Karte mit Unternehmensprofil
 - Indexierungsstatus der Sitemap-Seiten
 - Vergleich mit Vorperiode oder Vorjahr, Wetter und Feiertage im Verlauf
-- Kalender „Wann kommen Ihre Besucher?“: ein Punkt pro Tag über 26 Wochen, umschaltbar zwischen Besuchern und Abschlüssen & Anfragen, mit bestem Wochentag
+- Kalender „Wann kommen Ihre Besucher?“: ein Punkt pro Tag über 26 Wochen, umschaltbar zwischen Besuchern und Abschlüssen & Anfragen (mit Google Ads inklusive der Conversions laut Google Ads pro Tag), mit bestem Wochentag
 - Ziele mit Fortschrittsbalken und eigene Markierungen (z. B. Relaunch) im Verlauf
-- PDF-Bericht, Gastlinks, CSV-Export und Monatsbericht per E-Mail
+- PDF-Bericht, Gastlinks, Teilen einzelner Bereiche als Bild, CSV-Export und Monatsbericht per E-Mail
 - Tägliche Aktualisierung der letzten 30 Tage im Hintergrund
 
 ## Datenschutz

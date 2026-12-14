@@ -152,7 +152,7 @@ const FAQ = [
       },
       {
         q: 'Sehe ich, wie viele Anfragen über die Website kommen?',
-        a: 'Ja, im Bereich „Abschlüsse & Anfragen“. Gezählt werden echte Abschlüsse wie Formular-Anfragen, Terminbuchungen oder Online-Käufe, bei Onlineshops mit Umsatz. Welche Ereignisse dazu zählen, legen wir für Ihr Projekt fest. Klicks auf Telefon oder E-Mail stehen getrennt darunter, weil sie nur die Absicht zeigen. Wie alle Analytics-Werte zählen sie nur bei Zustimmung im Cookie-Banner.',
+        a: 'Ja, im Bereich „Abschlüsse & Anfragen“. Gezählt werden echte Abschlüsse wie Formular-Anfragen, Terminbuchungen oder Online-Käufe, bei Onlineshops mit Umsatz und den meistgekauften Artikeln. Schalten Sie Google-Anzeigen, kommen die Conversions laut Google Ads dazu, ohne doppelt zu zählen. Welche Ereignisse dazu zählen, legen wir für Ihr Projekt fest. Klicks auf Telefon oder E-Mail stehen getrennt darunter, weil sie nur die Absicht zeigen. Wie alle Analytics-Werte zählen sie nur bei Zustimmung im Cookie-Banner.',
       },
       {
         q: 'Was zeigt das Fragen-Radar?',
@@ -169,7 +169,7 @@ const FAQ = [
     items: [
       {
         q: 'Kann ich Ergebnisse mit anderen teilen?',
-        a: 'Ja, als PDF-Bericht oder als Gastlink. Ein Gastlink zeigt das Dashboard ohne Konto, läuft automatisch ab und lässt sich jederzeit widerrufen.',
+        a: 'Ja, als PDF-Bericht, als Gastlink oder als Bild. Ein Gastlink zeigt das Dashboard ohne Konto, läuft automatisch ab und lässt sich jederzeit widerrufen. Wichtige Bereiche wie „Abschlüsse & Anfragen“ teilen Sie mit einem Klick als Bild, etwa per WhatsApp an die Geschäftsführung.',
       },
       {
         q: 'Bekomme ich die Zahlen auch per E-Mail?',
@@ -411,7 +411,7 @@ export default async function LandingPage() {
             <ul className="mt-3 space-y-1.5 text-14 text-heading">
               <li className="flex items-center gap-2"><Grid1x2Fill size={12} className="text-accent" /> Dashboard</li>
               <li className="flex items-center gap-2"><ChatQuoteFill size={12} className="text-accent" /> Erklärung von DataMax</li>
-              <li className="flex items-center gap-2"><Link45deg size={14} className="text-accent" /> PDF-Bericht und Gastlink</li>
+              <li className="flex items-center gap-2"><Link45deg size={14} className="text-accent" /> PDF-Bericht, Gastlink und Teilen als Bild</li>
             </ul>
           </div>
         </div>
