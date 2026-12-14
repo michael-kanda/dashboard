@@ -209,8 +209,8 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
           {withAds ? (
             <>
               <Stat label="Abschlüsse & Anfragen" value={numberFormat.format(Math.round(stats.total))} />
-              <Stat label="davon Website" value={numberFormat.format(Math.round(stats.websiteTotal ?? 0))} />
-              <Stat label="davon Google Ads" value={numberFormat.format(Math.round(stats.adsTotal ?? 0))} />
+              <Stat label="Website ohne Anzeigen" value={numberFormat.format(Math.round(stats.websiteTotal ?? 0))} />
+              <Stat label="Über Google-Anzeigen" value={numberFormat.format(Math.round(stats.adsTotal ?? 0))} />
             </>
           ) : activeMetric === 'conversions' ? (
             <Stat label="Abschlüsse & Anfragen" value={numberFormat.format(stats.total)} />
