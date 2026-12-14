@@ -14,6 +14,8 @@ import { reportBaseUrl, sendMail, writeSummary } from '@/lib/monthly-report/serv
 import { reportPeriod, reportWindowLabel, sentNowLabel } from '@/lib/monthly-report/content';
 import { hashRecipient, normalizeEmail, optOutUrl } from '@/lib/monthly-report/token';
 import { storedRecipients } from '@/lib/monthly-report/recipients';
+import { conversionGoalEventNames } from '@/lib/conversion-goals';
+import { loadConversionSetup } from '@/lib/conversion-goals-repository';
 import { deliverToRecipients, RUN_IN_PROGRESS_NOTE, RUN_RETRY_AFTER_MINUTES } from '@/lib/monthly-report/delivery';
 import {
   adsPromptData,
@@ -111,7 +113,9 @@ async function previousTotals(report: PreparedAdsReport): Promise<GoogleAdsData[
     }
     const property = parseGa4PropertyId(report.project.ga4_property_id);
     if (!property.ok || !property.value) return null;
-    return (await withTimeout(getGoogleAdsReport(property.value, window.startDate, window.endDate), PREVIOUS_TIMEOUT_MS)).totals;
+    // Wie im Dashboard: nur die festgelegten Abschlüsse, damit der Vergleich zur selben Zählung passt.
+    const goalEvents = conversionGoalEventNames(await loadConversionSetup(report.project.id));
+    return (await withTimeout(getGoogleAdsReport(property.value, window.startDate, window.endDate, { goalEvents }), PREVIOUS_TIMEOUT_MS)).totals;
   } catch (error) {
     console.warn('[Google Ads Bericht] Vorperiode nicht ladbar (ohne Vergleich):', error instanceof Error ? error.message : error);
     return null;

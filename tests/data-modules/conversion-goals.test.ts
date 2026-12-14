@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   withGoogleAdsConversions,
+  conversionGoalEventNames,
   buildConversionGoals,
   confirmationPaths,
   contactItemLabel,
@@ -449,4 +450,30 @@ test('Shop mit Google Ads: Umsatz und Ø über alle Käufe, nur mit Conversion-W
     withPreviousYear: false, totals: [{ eventName: 'danke', period: 'current', count: 5 }], daily: [], channels: [], excludesGoogleAds: true,
   })!;
   assert.equal(withGoogleAdsConversions(lead, 2, 100)?.revenue, undefined);
+});
+
+test('Abschluss-Ereignisse für Google Ads ohne Sheet: nur Abschlüsse, ohne Kontakt-Signale', () => {
+  assert.deepEqual(conversionGoalEventNames(null), []);
+  assert.deepEqual(
+    conversionGoalEventNames({
+      projectType: 'service',
+      events: [
+        { name: 'phone_call_click', group: 'goal', label: 'Klick auf Telefon CTA' },
+        { name: 'danke', group: 'goal', label: 'Formular Anfrage' },
+        { name: 'tel', group: 'contact', label: 'Telefon' },
+        { name: 'scroll', group: 'ignore', label: 'Scrollen' },
+      ],
+    }),
+    ['danke', 'phone_call_click'],
+  );
+});
+
+test('Google Ads ohne Sheet zählt die festgelegten Abschlüsse, nicht alle Schlüsselereignisse', async () => {
+  // Sonst zählte „Über Google-Anzeigen“ auch Kontakt-Signale, die in GA4 als Schlüsselereignis markiert sind.
+  const { readFile } = await import('node:fs/promises');
+  const loader = await readFile(new URL('../../src/lib/google-data-loader.ts', import.meta.url), 'utf8');
+  assert.match(loader, /getGoogleAdsReport\(propertyId, startDateStr, endDateStr, \{\s*(\/\/[^\n]*\s*)?goalEvents: conversionGoalEventNames\(/);
+  const ads = await readFile(new URL('../../src/lib/google/ads.ts', import.meta.url), 'utf8');
+  const lookups = ads.match(/metrics: \[\{ name: conversionMetric \}\],\s*dimensionFilter: conversionFilter,/g) ?? [];
+  assert.ok(lookups.length >= 4, `Gesamtwert und Kampagne, Anzeigengruppe, Suchbegriff gefiltert (gefunden: ${lookups.length})`);
 });

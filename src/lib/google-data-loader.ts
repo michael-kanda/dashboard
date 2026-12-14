@@ -37,7 +37,7 @@ import type { VisitorBreakdownData } from './visitor-breakdown';
 import { getConversionGoalsData } from './google/ga4-conversion-goals';
 import { getDailyActivityData } from './google/ga4-daily-activity';
 import type { DailyActivityData } from './daily-activity';
-import { normalizeConversionSetup, type ConversionGoalsData } from './conversion-goals';
+import { conversionGoalEventNames, normalizeConversionSetup, type ConversionGoalsData } from './conversion-goals';
 import { getYearOverYearPeriod } from './comparison';
 import { toPercent, calculateChange, createEmptyGoogleAdsSheetData, normalizePath, addLandingPageConversions, buildLocalSeoData, getBrandKeywordsForUser } from './google-data-helpers';
 
@@ -474,7 +474,12 @@ async function loadGoogleData(
       } catch (e) { console.warn('[Tageswerte] Fehler (ignoriert):', getShortErrorMessage(e)); }
 
       if (!user.google_ads_sheet_id) {
-        try { googleAdsData = await getGoogleAdsReport(propertyId, startDateStr, endDateStr); }
+        try {
+          // Wie in „Abschlüsse & Anfragen“: nur die festgelegten Abschlüsse zählen als Conversions.
+          googleAdsData = await getGoogleAdsReport(propertyId, startDateStr, endDateStr, {
+            goalEvents: conversionGoalEventNames(normalizeConversionSetup(user.conversion_setup)),
+          });
+        }
         catch (e) { apiErrors.googleAds = getShortErrorMessage(e); }
       } else {
         // Sheet bleibt Hauptquelle; GA4 liefert Sitzungen und den Admin-Abgleich.

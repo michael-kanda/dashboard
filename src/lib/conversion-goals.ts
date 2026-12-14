@@ -185,6 +185,15 @@ export function hasConversionGoals(setup: ConversionSetup | null | undefined): b
   return Boolean(setup?.events.some((event) => event.group === 'goal'));
 }
 
+/**
+ * Namen der Abschluss-Ereignisse, sortiert und ohne Doppelte. Google Ads ohne Sheet zählt damit
+ * dieselben Abschlüsse wie „Abschlüsse & Anfragen“ statt aller Schlüsselereignisse in GA4.
+ */
+export function conversionGoalEventNames(setup: ConversionSetup | null | undefined): string[] {
+  if (!setup) return [];
+  return [...new Set(setup.events.filter((event) => event.group === 'goal').map((event) => event.name))].sort();
+}
+
 export type ConversionPeriod = 'current' | 'previous' | 'previousYear';
 
 export interface ConversionEventRow {
