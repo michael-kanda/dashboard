@@ -37,6 +37,8 @@ interface ConversionGoalsWidgetProps {
   googleAdsVisible?: boolean;
   /** Conversions laut Google Ads Performance im selben Zeitraum, wie dort in der Kachel */
   googleAdsConversions?: number;
+  /** Umsatz laut Google Ads (Conversion-Wert), falls das Sheet ihn liefert */
+  googleAdsConversionValue?: number;
 }
 
 export const ENTRY_PAGES_HINT =
@@ -217,12 +219,15 @@ export default function ConversionGoalsWidget({
   searchTermsByPath,
   googleAdsVisible = false,
   googleAdsConversions,
+  googleAdsConversionValue,
 }: ConversionGoalsWidgetProps) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const compareTo = (counts: ConversionPeriodCounts) => conversionChange(counts.current, comparisonValue(counts, comparisonMode, previousYearAvailable));
   // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads.
   // Immer dazurechnen, auch wenn der Bereich Google Ads ausgeblendet ist: GA4 zählt dann ohne Anzeigen.
-  const withAds = withGoogleAdsConversions(data, googleAdsConversions);
+  const withAds = withGoogleAdsConversions(data, googleAdsConversions, googleAdsConversionValue);
+  // Umsatz mit Wert aus Google Ads: alle Käufe; sonst nur die Website, dann auf beiden Karten gekennzeichnet.
+  const revenueWithAds = withAds?.revenue?.ads !== undefined ? withAds.revenue : null;
   const total = withAds ? withAds.total : data.total.current;
   const websiteChange = compareTo(data.total);
   // Google Ads liefert keinen Vergleichszeitraum, die Summe mit Anzeigen hat deshalb keinen.
@@ -328,15 +333,28 @@ export default function ConversionGoalsWidget({
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
                 <p className="text-12 text-muted">Umsatz</p>
-                <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenue.current)}</p>
-                <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
-                {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
+                <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">{currency.format(revenueWithAds ? revenueWithAds.total : revenue.current)}</p>
+                {revenueWithAds ? (
+                  <p className="mt-0.5 text-12 text-muted">
+                    davon {currency.format(revenueWithAds.ads ?? 0)} über Google-Anzeigen laut Google Ads
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-12"><ChangeBadge value={compareTo(revenue)} /></p>
+                    {data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
+                  </>
+                )}
               </div>
               <div className="rounded-lg border border-border bg-surface px-3 py-2.5">
                 <p className="text-12 text-muted">Ø pro Bestellung</p>
                 <p className="mt-0.5 text-20 font-semibold tabular-nums text-heading">
-                  {revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
+                  {revenueWithAds
+                    ? (revenueWithAds.perOrder === null ? '–' : currency.format(revenueWithAds.perOrder))
+                    : revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
                 </p>
+                {revenueWithAds
+                  ? <p className="mt-0.5 text-12 text-muted">über alle {formatNumber(withAds!.total)} Käufe</p>
+                  : data.excludesGoogleAds && <p className="mt-0.5 text-12 text-muted">ohne Google-Anzeigen</p>}
               </div>
             </div>
           )}

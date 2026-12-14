@@ -37,6 +37,8 @@ export interface GoogleAdsData {
     avgCpc: number;
     roas: number;
     conversions: number;
+    /** Umsatz laut Google Ads (Conversion-Wert); nur, wenn das Sheet die Spalte hat */
+    conversionValue?: number;
     sessions: number;
     engagedSessions: number;
     impressions?: number;

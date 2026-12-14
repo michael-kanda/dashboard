@@ -18,6 +18,8 @@ export interface GoogleAdsDashboardData {
    * diese Zahl gehört immer dazu. undefined, wenn das Sheet nicht gelesen werden konnte (leerer Platzhalter).
    */
   conversions?: number;
+  /** Umsatz laut Google Ads (Conversion-Wert), wie conversions; nur, wenn das Sheet die Spalte hat */
+  conversionValue?: number;
 }
 
 export function hasGoogleAdsRows(data?: GoogleAdsData | null) {
@@ -54,7 +56,10 @@ export function createGoogleAdsDataModule(
       hasRows,
       hasRenderableData,
       ...(report && !(error && !hasRows) && Number.isFinite(report.totals?.conversions)
-        ? { conversions: report.totals.conversions }
+        ? {
+            conversions: report.totals.conversions,
+            ...(Number.isFinite(report.totals.conversionValue) ? { conversionValue: report.totals.conversionValue } : {}),
+          }
         : {}),
     },
     metrics: selectMetricMetadata(input.metricMetadata, ['googleAds.']),

@@ -446,6 +446,11 @@ export interface GoogleAdsCombined {
   ads: number;
   /** Herkunft samt „Google Ads“; die Summe ist total */
   channels: { name: string; value: number }[];
+  /**
+   * Nur bei Käufen: Umsatz der Website (GA4) plus Conversion-Wert laut Google Ads. Fehlt der Wert aus
+   * Google Ads, ist ads undefined; total und perOrder gelten dann nur für die Website.
+   */
+  revenue?: { total: number; website: number; ads?: number; perOrder: number | null };
 }
 
 /**
@@ -453,14 +458,33 @@ export interface GoogleAdsCombined {
  * Daten Anzeigen herausrechnen, sonst wären sie doppelt. Google Ads liefert nur den Zeitraum selbst, ohne
  * Vorperiode und Tageswerte; Vergleich und Verlauf gelten deshalb nur für die Website.
  */
-export function withGoogleAdsConversions(data: ConversionGoalsData, adsConversions?: number): GoogleAdsCombined | null {
+export function withGoogleAdsConversions(
+  data: ConversionGoalsData,
+  adsConversions?: number,
+  /** Conversion-Wert laut Google Ads, gleicher Zeitraum */
+  adsValue?: number,
+): GoogleAdsCombined | null {
   if (!data.excludesGoogleAds || adsConversions === undefined || !Number.isFinite(adsConversions) || adsConversions < 0) return null;
   const ads = Math.round(adsConversions);
   const website = data.total.current;
   const channels = [...data.channels, { name: GOOGLE_ADS_CHANNEL, value: ads }]
     .filter((channel) => channel.value > 0)
     .sort((a, b) => b.value - a.value);
-  return { total: website + ads, website, ads, channels };
+  let revenue: GoogleAdsCombined['revenue'];
+  if (data.revenue) {
+    const websiteRevenue = data.revenue.current;
+    const hasAdsValue = adsValue !== undefined && Number.isFinite(adsValue) && adsValue >= 0;
+    // Ø über dieselben Käufe wie der Umsatz: mit Wert aus Google Ads alle, sonst nur die der Website.
+    const total = hasAdsValue ? websiteRevenue + adsValue : websiteRevenue;
+    const orders = hasAdsValue ? data.revenue.purchases + ads : data.revenue.purchases;
+    revenue = {
+      total,
+      website: websiteRevenue,
+      ...(hasAdsValue ? { ads: adsValue } : {}),
+      perOrder: orders > 0 ? total / orders : null,
+    };
+  }
+  return { total: website + ads, website, ads, channels, ...(revenue ? { revenue } : {}) };
 }
 
 /**

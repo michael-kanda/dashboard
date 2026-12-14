@@ -4,6 +4,7 @@ import {
   googleAdsDailyConversions,
   parseGoogleAdsSheetNumber,
   sheetIsoDate,
+  sumGoogleAdsConversionValue,
   readGoogleAdsConversions,
   reconcileGoogleAdsCampaignConversions,
 } from '../../src/lib/google-ads-sheet.ts';
@@ -87,4 +88,18 @@ test('Conversions pro Tag aus dem Sheet: Kampagnenebene, nur im Fenster, sonst D
   assert.equal(sheetIsoDate('2026-05-04'), '2026-05-04');
   assert.equal(sheetIsoDate(''), null);
   assert.equal(sheetIsoDate('kein Datum'), null);
+});
+
+test('Conversion-Wert aus dem Sheet: nur mit Spalte, erste Ebene mit Spalte zählt', () => {
+  const campaigns = [
+    { Datum: '2026-12-01', Kampagne: 'A', Conversions: '2', 'Conv. value': '120,50' },
+    { Datum: '2026-12-02', Kampagne: 'B', Conversions: '1', 'Conv. value': '99.5' },
+  ];
+  assert.equal(sumGoogleAdsConversionValue([campaigns]), 220);
+  // deutsche Spaltennamen
+  assert.equal(sumGoogleAdsConversionValue([[{ Kampagne: 'A', 'Conversion-Wert': '1.234,56' }]]), 1234.56);
+  // ohne Spalte: kein Wert statt 0
+  assert.equal(sumGoogleAdsConversionValue([[{ Kampagne: 'A', Conversions: '2' }]]), undefined);
+  // Kampagnen ohne Spalte, Anzeigengruppen mit Spalte: nur diese eine Ebene
+  assert.equal(sumGoogleAdsConversionValue([[{ Kampagne: 'A' }], [{ Kampagne: 'A', 'Conv. value': '50' }], [{ 'Conv. value': '50' }]]), 50);
 });

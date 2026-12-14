@@ -416,3 +416,37 @@ test('GA4-Abfrage gibt „ohne Google-Anzeigen“ an das Ergebnis weiter, sonst 
   const call = source.slice(source.lastIndexOf('return buildConversionGoals('));
   assert.match(call.slice(0, call.indexOf('});')), /excludesGoogleAds:\s*excludeGoogleAds/);
 });
+
+test('Shop mit Google Ads: Umsatz und Ø über alle Käufe, nur mit Conversion-Wert aus Google Ads', () => {
+  const shop: ConversionSetup = { projectType: 'shop', events: [{ name: 'purchase', group: 'goal', label: 'Online-Kauf' }] };
+  // Website ohne Anzeigen: 9 Käufe, € 461
+  const data = buildConversionGoals(shop, {
+    withPreviousYear: false,
+    totals: [{ eventName: 'purchase', period: 'current', count: 9 }],
+    daily: [],
+    channels: [{ name: 'Organic Search', value: 6 }, { name: 'Direct', value: 3 }],
+    revenue: { current: 461, previous: 363, currency: 'EUR' },
+    excludesGoogleAds: true,
+  })!;
+
+  // Mit Wert aus Google Ads: 13 Käufe, € 461 + € 220 = € 681, Ø 681 / 13
+  const withValue = withGoogleAdsConversions(data, 4, 220)!;
+  assert.equal(withValue.total, 13);
+  assert.equal(withValue.revenue?.total, 681);
+  assert.equal(withValue.revenue?.ads, 220);
+  assert.equal(withValue.revenue?.perOrder, 681 / 13);
+
+  // Ohne Wert aus Google Ads: Umsatz und Ø nur Website, € 461 über 9 Käufe
+  const withoutValue = withGoogleAdsConversions(data, 4)!;
+  assert.equal(withoutValue.total, 13);
+  assert.equal(withoutValue.revenue?.ads, undefined);
+  assert.equal(withoutValue.revenue?.total, 461);
+  assert.equal(withoutValue.revenue?.perOrder, 461 / 9);
+
+  // Ohne Umsatz (Kanzlei) kein revenue
+  const service: ConversionSetup = { projectType: 'service', events: [{ name: 'danke', group: 'goal', label: 'Anfrage' }] };
+  const lead = buildConversionGoals(service, {
+    withPreviousYear: false, totals: [{ eventName: 'danke', period: 'current', count: 5 }], daily: [], channels: [], excludesGoogleAds: true,
+  })!;
+  assert.equal(withGoogleAdsConversions(lead, 2, 100)?.revenue, undefined);
+});

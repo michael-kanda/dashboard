@@ -56,3 +56,12 @@ test('Conversions für Abschlüsse: aus Google Ads, auch ohne Zeilen; nicht aus 
 
   assert.equal(createGoogleAdsDataModule({}).data.conversions, undefined);
 });
+
+test('Conversion-Wert für den Umsatz: nur, wenn das Sheet ihn liefert', () => {
+  const sheet = { rows: [], landingPageRows: [], source: 'sheet' as const, configuredSheetId: 'sheet-123' };
+  const withValue = createGoogleAdsDataModule({ googleAdsData: { ...sheet, totals: { ...emptyTotals, conversions: 4, conversionValue: 220 } } });
+  assert.equal(withValue.data.conversionValue, 220);
+  const without = createGoogleAdsDataModule({ googleAdsData: { ...sheet, totals: { ...emptyTotals, conversions: 4 } } });
+  assert.equal(without.data.conversions, 4);
+  assert.equal(without.data.conversionValue, undefined);
+});

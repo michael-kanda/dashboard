@@ -95,6 +95,8 @@ export interface GoogleAdsData {
     cost: number; clicks: number; avgCpc: number; roas: number;
     conversions: number; sessions: number; engagedSessions: number;
     impressions?: number; interactionRate?: number;
+    /** Umsatz laut Google Ads (Conversion-Wert); nur, wenn das Sheet die Spalte hat */
+    conversionValue?: number;
   };
   conversionsByCampaign?: Record<string, number>;
   conversionsByAdGroup?: Record<string, number>;

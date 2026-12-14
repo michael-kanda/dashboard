@@ -37,6 +37,7 @@ export default function ConversionGoalsPrintSection({
   searchTermsByPath,
   googleAdsVisible = false,
   googleAdsConversions,
+  googleAdsConversionValue,
 }: {
   data: ConversionGoalsData;
   comparisonMode?: ComparisonMode;
@@ -45,13 +46,16 @@ export default function ConversionGoalsPrintSection({
   googleAdsVisible?: boolean;
   /** Conversions laut Google Ads Performance im selben Zeitraum */
   googleAdsConversions?: number;
+  /** Umsatz laut Google Ads (Conversion-Wert), falls das Sheet ihn liefert */
+  googleAdsConversionValue?: number;
 }) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const previousOf = (counts: ConversionPeriodCounts) => comparisonValue(counts, comparisonMode, previousYearAvailable);
   const changeOf = (counts: ConversionPeriodCounts) => conversionChange(counts.current, previousOf(counts));
   const previousTotal = previousOf(data.total);
   // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads, wie im Dashboard.
-  const withAds = withGoogleAdsConversions(data, googleAdsConversions);
+  const withAds = withGoogleAdsConversions(data, googleAdsConversions, googleAdsConversionValue);
+  const revenueWithAds = withAds?.revenue?.ads !== undefined ? withAds.revenue : null;
   const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current), withAds?.ads ?? 0);
   const revenue = data.revenue;
   const currency = revenue ? new Intl.NumberFormat('de-AT', { style: 'currency', currency: revenue.currency || 'EUR', maximumFractionDigits: 0 }) : null;
@@ -106,15 +110,26 @@ export default function ConversionGoalsPrintSection({
             <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-[#d2d2d7] bg-[#d2d2d7]">
               <div className="bg-white px-2.5 py-2">
                 <div className="text-11 text-[#636366]">Umsatz</div>
-                <div className="text-15 font-semibold tabular-nums">{currency.format(revenue.current)}</div>
-                <div className="text-11"><Change value={changeOf(revenue)} /></div>
-                {data.excludesGoogleAds && <div className="text-11 text-[#636366]">ohne Google-Anzeigen</div>}
+                <div className="text-15 font-semibold tabular-nums">{currency.format(revenueWithAds ? revenueWithAds.total : revenue.current)}</div>
+                {revenueWithAds ? (
+                  <div className="text-11 text-[#636366]">davon {currency.format(revenueWithAds.ads ?? 0)} über Google-Anzeigen laut Google Ads</div>
+                ) : (
+                  <>
+                    <div className="text-11"><Change value={changeOf(revenue)} /></div>
+                    {data.excludesGoogleAds && <div className="text-11 text-[#636366]">ohne Google-Anzeigen</div>}
+                  </>
+                )}
               </div>
               <div className="bg-white px-2.5 py-2">
                 <div className="text-11 text-[#636366]">Ø pro Bestellung</div>
                 <div className="text-15 font-semibold tabular-nums">
-                  {revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
+                  {revenueWithAds
+                    ? (revenueWithAds.perOrder === null ? '–' : currency.format(revenueWithAds.perOrder))
+                    : revenue.purchases > 0 ? currency.format(revenue.current / revenue.purchases) : '–'}
                 </div>
+                {revenueWithAds
+                  ? <div className="text-11 text-[#636366]">über alle {withAds!.total} Käufe</div>
+                  : data.excludesGoogleAds && <div className="text-11 text-[#636366]">ohne Google-Anzeigen</div>}
               </div>
             </div>
           )}

@@ -108,6 +108,7 @@ export default function DashboardOverviewWidgets({
             searchTermsByPath={data.landingPageQueries}
             googleAdsVisible={model.render.googleAds}
             googleAdsConversions={model.modules.googleAds.data.conversions}
+            googleAdsConversionValue={model.modules.googleAds.data.conversionValue}
           />
         </div>
       )}

@@ -1,7 +1,8 @@
 import type { GoogleAdsRow } from '@/lib/dashboard-shared';
 
 // 3: Conversions pro Tag für den Kalender „Wann kommen Ihre Besucher?“
-export const GOOGLE_ADS_SHEET_DATA_VERSION = 3;
+// 4: Conversion-Wert (Umsatz laut Google Ads), falls das Sheet die Spalte hat
+export const GOOGLE_ADS_SHEET_DATA_VERSION = 4;
 
 /** Conversions aus Google Ads pro Tag, für den Kalender. */
 export interface GoogleAdsDailyConversions {
@@ -24,6 +25,22 @@ const CONVERSION_HEADERS = [
   'Conversions (nach Conv.-Zeit)',
   'Alle Conversions',
   'All conversions',
+];
+
+/** Spalte mit dem Conversion-Wert (Umsatz laut Google Ads), so wie das Ads-Script sie benennt. */
+const CONVERSION_VALUE_HEADERS = [
+  'Conv. value',
+  'Conversion value',
+  'Conversions value',
+  'Conv.-Wert',
+  'Conversion-Wert',
+  'Conversionwert',
+  'Konv.-Wert',
+  'Wert der Conversions',
+  'Conversion-Wert (nach Conv.-Zeit)',
+  'All conv. value',
+  'Alle Conv.-Werte',
+  'Umsatz',
 ];
 
 function normalizeHeader(value: string) {
@@ -71,6 +88,20 @@ export function readGoogleAdsSheetNumber(
 
 export function readGoogleAdsConversions(row: GoogleAdsSheetRawRow): number {
   return readGoogleAdsSheetNumber(row, CONVERSION_HEADERS);
+}
+
+/**
+ * Summe des Conversion-Werts über die Zeilen. undefined, wenn keine Zeile die Spalte hat: Dann liefert
+ * das Ads-Script keinen Wert, und 0 wäre falsch. Die erste Ebene mit der Spalte zählt, nie mehrere.
+ */
+export function sumGoogleAdsConversionValue(levels: GoogleAdsSheetRawRow[][]): number | undefined {
+  const headers = new Set(CONVERSION_VALUE_HEADERS.map(normalizeHeader));
+  for (const rows of levels) {
+    const header = rows.flatMap((row) => Object.keys(row)).find((key) => headers.has(normalizeHeader(key)));
+    if (header === undefined) continue;
+    return Math.round(rows.reduce((sum, row) => sum + parseGoogleAdsSheetNumber(row[header]), 0) * 100) / 100;
+  }
+  return undefined;
 }
 
 /** YYYY-MM-DD aus der Spalte „Datum“; das Ads-Script schreibt YYYY-MM-DD. */
