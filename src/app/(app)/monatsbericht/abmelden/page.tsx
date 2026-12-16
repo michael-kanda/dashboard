@@ -1,5 +1,5 @@
 // src/app/(app)/monatsbericht/abmelden/page.tsx
-// Abmeldeseite des Monatsberichts und (k=ads) des Google Ads Berichts. Bestätigung per Button
+// Abmeldeseite des Monatsberichts, (k=ads) des Google Ads Berichts und (k=tech) des Technik-Wächters. Bestätigung per Button
 // (POST), damit Link-Scanner in Mailprogrammen niemanden versehentlich abmelden.
 import type { Metadata } from 'next';
 import { sql } from '@vercel/postgres';
@@ -24,6 +24,13 @@ const TEXT: Record<OptOutKind, { title: string; done: string; explain: string; b
     button: 'Keinen Google Ads Bericht mehr erhalten',
     again: 'Bitte nutzen Sie den Link aus einer aktuellen E-Mail mit dem Google Ads Bericht.',
   },
+  tech: {
+    title: 'Technik-Wächter abbestellen',
+    done: 'Sie erhalten für dieses Projekt keine E-Mails des Technik-Wächters mehr. Im Dashboard sehen Sie den Stand weiterhin.',
+    explain: 'Sie erhalten dann keine E-Mail mehr, wenn Ihre Website nicht erreichbar ist oder Google sie nicht lesen kann. Im Dashboard sehen Sie den Stand weiterhin.',
+    button: 'Keine E-Mails des Technik-Wächters mehr',
+    again: 'Bitte nutzen Sie den Link aus einer aktuellen E-Mail des Technik-Wächters.',
+  },
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -47,7 +54,11 @@ export default async function MonthlyReportOptOutPage(props: {
   if (fertig === '1') {
     return (
       <AuthShell title="Abgemeldet" subtitle={text.done}>
-        <p className="text-center text-14 text-muted">Möchten Sie die Berichte wieder erhalten, schreiben Sie Ihrer Betreuung bei DataPeak.</p>
+        <p className="text-center text-14 text-muted">
+          {kind === 'tech'
+            ? 'Möchten Sie die E-Mails wieder erhalten, schalten Sie sie nach der Anmeldung unter „Benachrichtigungen“ wieder ein.'
+            : 'Möchten Sie die Berichte wieder erhalten, schreiben Sie Ihrer Betreuung bei DataPeak.'}
+        </p>
       </AuthShell>
     );
   }
@@ -62,7 +73,7 @@ export default async function MonthlyReportOptOutPage(props: {
   }
 
   const domain = await projectDomain(p);
-  const action = `/api/monatsbericht/abmelden?${new URLSearchParams({ p, r, s, ...(kind === 'ads' ? { k: 'ads' } : {}) }).toString()}`;
+  const action = `/api/monatsbericht/abmelden?${new URLSearchParams({ p, r, s, ...(kind !== 'monthly' ? { k: kind } : {}) }).toString()}`;
   return (
     <AuthShell title={text.title} subtitle={domain ? `Für ${domain}` : 'Für dieses Projekt'}>
       <form method="post" action={action} className="space-y-3">

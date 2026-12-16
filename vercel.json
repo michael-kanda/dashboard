@@ -12,6 +12,9 @@
     },
     "src/app/api/cron/weekly-alerts/route.ts": {
       "maxDuration": 300
+    },
+    "src/app/api/cron/tech-watch/route.ts": {
+      "maxDuration": 300
     }
   },
   "crons": [
@@ -34,6 +37,10 @@
     {
       "path": "/api/cron/weekly-alerts",
       "schedule": "30 7 * * 1"
+    },
+    {
+      "path": "/api/cron/tech-watch",
+      "schedule": "0,30 6-7 * * *"
     }
   ],
   "git": {

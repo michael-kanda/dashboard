@@ -9,10 +9,12 @@ import AiAnalysisWidget from '@/components/AiAnalysisWidget';
 import LocalSeoMapWidget from '@/components/LocalSeoMapWidget';
 import ChartEventsPanel from './ChartEventsPanel';
 import ProjectGoalsWidget from './ProjectGoalsWidget';
+import TechWatchWidget from './TechWatchWidget';
 import ConversionGoalsWidget from '@/components/ConversionGoalsWidget';
 import DailyActivityCard from '@/components/DailyActivityCard';
 import type { ProjectEvent } from '@/lib/project-events';
 import type { GoalView } from '@/lib/project-goals';
+import type { TechWatchView } from '@/lib/tech-watch/view';
 import {
   GoogleGenAiVisibilityCard,
   KpiTrendChart,
@@ -35,6 +37,9 @@ interface DashboardOverviewWidgetsProps {
   goals?: GoalView[];
   canEditEvents?: boolean;
   canEditGoals?: boolean;
+  techWatch?: TechWatchView | null;
+  canCheckTech?: boolean;
+  techSettingsHref?: string;
 }
 
 export default function DashboardOverviewWidgets({
@@ -53,6 +58,9 @@ export default function DashboardOverviewWidgets({
   goals = [],
   canEditEvents = false,
   canEditGoals = false,
+  techWatch = null,
+  canCheckTech = false,
+  techSettingsHref,
 }: DashboardOverviewWidgetsProps) {
   return (
     <>
@@ -60,6 +68,10 @@ export default function DashboardOverviewWidgets({
         <div className="mb-6 print-timeline">
           <ProjectTimelineWidget projectId={projectId} />
         </div>
+      )}
+
+      {techWatch && model.canShow('technikWaechter') && (
+        <TechWatchWidget view={techWatch} projectId={projectId} canCheck={canCheckTech} isAdmin={model.isAdmin} settingsHref={techSettingsHref} />
       )}
 
       {projectId && model.canShow('aiAnalysis') && (

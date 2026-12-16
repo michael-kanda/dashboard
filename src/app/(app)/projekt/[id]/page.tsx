@@ -58,7 +58,7 @@ export default async function ProjectPage(
   const timelineActive = projectUser.project_timeline_active === true;
   const isDataMaxEnabled = projectUser.data_max_enabled !== false;
   const effectiveDashboardData = dashboardData ?? {};
-  const { events, goals } = await loadProjectExtras(projectUser, dateRange, dashboardData, { id: session.user.id ?? '', isStaff });
+  const { events, goals, techWatch } = await loadProjectExtras(projectUser, dateRange, dashboardData, { id: session.user.id ?? '', isStaff });
 
   return (
     <>
@@ -89,6 +89,7 @@ export default async function ProjectPage(
         indexingStatus={indexingStatus}
         events={events}
         goals={goals}
+        techWatch={techWatch}
       />
       {(!dashboardData || dashboardData.cacheStale) && (
         <DashboardSyncPending

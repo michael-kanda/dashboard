@@ -241,7 +241,7 @@ export default function DatenschutzPage() {
               <strong>Brevo (E-Mail-Versand):</strong> Für den Versand von
               Systembenachrichtigungen (z.B. bei Statusänderungen), der
               E-Mail mit dem Link zum Zurücksetzen des Passworts, des
-              Monatsberichts, des Google Ads Berichts und der Übergabe eines Themas an die Betreuung wird der Dienst Brevo (ehemals Sendinblue)
+              Monatsberichts, des Google Ads Berichts, der Meldungen des Technik-Wächters und der Übergabe eines Themas an die Betreuung wird der Dienst Brevo (ehemals Sendinblue)
               genutzt. Hierzu wird Ihre E-Mail-Adresse sowie der Inhalt der
               Nachricht an Brevo übermittelt.
             </li>
@@ -285,6 +285,21 @@ export default function DatenschutzPage() {
               Domain an Google Gemini. Die Abmeldung über den Link in der E-Mail
               gilt nur für diesen Bericht und wird ebenfalls nur als Hashwert
               gespeichert (Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO).
+            </li>
+            <li>
+              <strong>Technik-Wächter:</strong> Einmal am Tag ruft DataPeak die
+              Startseite, die robots.txt und die meistbesuchten Seiten der
+              Website des Projekts ab und liest das Sicherheitszertifikat aus,
+              so wie ein Browser. Gespeichert wird nur das Ergebnis jeder
+              Prüfung, etwa Statuscode, Ablaufdatum des Zertifikats und Adressen
+              fehlerhafter Seiten, keine Daten von Besucherinnen und Besuchern
+              der Website. Bei einem Problem, einer Erinnerung nach einer Woche
+              und der Entwarnung senden wir eine E-Mail (über Brevo) an die
+              zuständigen Betreuer und, wenn Sie das eingeschaltet haben, an die
+              Adressen, die Sie dafür hinterlegen. Die Abmeldung über den Link
+              in der E-Mail gilt nur für diese Meldungen und wird ebenfalls nur
+              als Hashwert gespeichert (Rechtsgrundlage: Art. 6 Abs. 1 lit. b
+              DSGVO).
             </li>
             <li>
               <strong>Google APIs:</strong> Ihre Konfigurations-IDs werden
@@ -404,7 +419,7 @@ export default function DatenschutzPage() {
             Landingpage-Protokollen durch „Gelöschtes Konto“. Die Hashwerte fehlgeschlagener Anmeldeversuche löschen wir
             nach einem Tag, ebenso die Hashwerte aus Anfragen zum Zurücksetzen
             des Passworts und abgelaufene Links. Versanddatum und -status der
-            Monatsberichte und Google Ads Berichte, die Empfänger-Adressen dafür sowie Abmeldungen (als Hashwert) speichern wir, solange
+            Monatsberichte und Google Ads Berichte, die Empfänger-Adressen dafür und für den Technik-Wächter, das jeweils letzte Ergebnis seiner Prüfungen sowie Abmeldungen (als Hashwert) speichern wir, solange
             das Projekt besteht oder bis Sie eine Adresse entfernen lassen. Den DataMax-Chatverlauf löschen
             wir nach 90 Tagen, mit „Chat leeren“ sofort. Fehlerberichte bei Sentry werden nach Ablauf der dort
             geltenden Aufbewahrungsfrist automatisch gelöscht. Auf Wunsch löschen
@@ -426,7 +441,7 @@ export default function DatenschutzPage() {
           </p>
         </section>
 
-        <p className="text-14 text-muted mt-8">Stand: 9. Dezember 2026</p>
+        <p className="text-14 text-muted mt-8">Stand: 16. Dezember 2026</p>
       </div>
     </div>
   );

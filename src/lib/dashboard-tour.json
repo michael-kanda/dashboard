@@ -10,6 +10,16 @@
     "honest": "Analytics zählt nur Besucher, die dem Cookie-Banner zustimmen. Die Besucherzahlen sind deshalb meist niedriger als in Wirklichkeit."
   },
   {
+    "id": "technik",
+    "sectionIds": [
+      "section-technik"
+    ],
+    "label": "Technik-Wächter",
+    "title": "Technik-Wächter",
+    "text": "Jeden Morgen prüft DataPeak, ob Ihre Website erreichbar ist, das SSL-Zertifikat gilt, Google Ihre Seiten lesen darf, die Top-10-Seiten fehlerfrei laden und das Tracking zählt. Auffälliges steht einzeln mit dem, was zu tun ist, alles andere in einer Zeile. Auf Wunsch kommt bei Problemen eine E-Mail.",
+    "honest": "Geprüft wird einmal am Tag, nicht rund um die Uhr: Ein kurzer Ausfall zwischen zwei Prüfungen fällt nicht auf. Manche Websites sperren automatische Abrufe, dann steht dort „nicht prüfbar“."
+  },
+  {
     "id": "ziele",
     "sectionIds": [
       "section-goals"

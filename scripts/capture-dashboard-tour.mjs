@@ -127,6 +127,16 @@ async function openDemo(send, theme) {
   await waitForStableLayout(send);
 }
 
+// Technik-Wächter auf- oder zuklappen (der Knopf in seiner Kopfzeile)
+async function setTechWatchOpen(send, open) {
+  const clicked = await evaluate(
+    send,
+    `(() => { const b = document.querySelector('#section-technik button[aria-expanded="${!open}"]');
+      if (!b) return false; b.click(); return true; })()`,
+  );
+  if (clicked) await waitForStableLayout(send);
+}
+
 // Umschließendes Rechteck aller Abschnitte eines Schritts (z. B. zwei Listen nebeneinander)
 async function sectionRect(send, ids) {
   return evaluate(
@@ -187,6 +197,9 @@ async function main() {
     await mkdir(OUT_DIR, { recursive: true });
     for (const theme of ['light', 'dark']) {
       await openDemo(send, theme);
+      // Für Vorschau und Laptop ist der Technik-Wächter zugeklappt (eine schmale Zeile), damit oben
+      // die Kennzahlen stehen. Für seinen eigenen Tour-Schritt klappt er danach wieder auf.
+      await setTechWatchOpen(send, false);
       // Vorschaubild für die Landingpage: oberer Teil der Demo mit Seitenleiste. Für das Bild steht
       // „Abschlüsse & Anfragen“ direkt unter dem Kopf, danach wandert der Bereich wieder an seinen Platz.
       {
@@ -261,6 +274,7 @@ async function main() {
           console.warn('Übersprungen: Laptop-Bild, section-ki-traffic fehlt in der Demo');
         }
       }
+      await setTechWatchOpen(send, true);
       for (const step of TOUR_STEPS) {
         const rect = await sectionRect(send, step.sectionIds);
         if (!rect || rect.height < 10) {

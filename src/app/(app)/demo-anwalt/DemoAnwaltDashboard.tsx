@@ -8,6 +8,7 @@ import { parseDateRange } from '@/lib/date-range-param';
 import { AiTrafficExtendedDemoContext } from '@/hooks/useAiTrafficExtended';
 import { getDemoAiTrafficExtended, getDemoData } from './demo-ranges';
 import { demoEvents, demoGoals } from './demo-goals-events';
+import { demoTechWatch } from './demo-tech-watch';
 
 export default function DemoAnwaltDashboard() {
   // Zeitraum steht im Link (?range=6m): Das Dashboard schreibt ihn beim Umschalten hinein,
@@ -46,6 +47,7 @@ export default function DemoAnwaltDashboard() {
         isDemo
         events={demoEvents}
         goals={demoGoals}
+        techWatch={demoTechWatch}
       />
     </AiTrafficExtendedDemoContext.Provider>
   );

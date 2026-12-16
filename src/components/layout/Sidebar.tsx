@@ -12,7 +12,7 @@ import {
   BoxArrowRight, BoxArrowInRight, HddNetwork, Magic, Palette,
   LayoutSidebarInset,
   ChevronDown, ChevronUp,
-  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint, Bullseye, CalendarWeek
+  BarChartFill, GraphUpArrow, Robot, FileEarmarkText, PieChartFill, Search, Google, GeoAlt, ShieldCheck, Book, Key, ChatDots, Lightbulb, Fingerprint, Bullseye, CalendarWeek, Bell
 } from 'react-bootstrap-icons';
 import { HANDBOOK_FILENAME, HANDBOOK_PATH } from '@/lib/handbook';
 import { roleLabel } from '@/lib/ui-labels';
@@ -236,6 +236,7 @@ export default function Sidebar({ brand = {} }: { brand?: ThemeBrand }) {
     { href: '/dashboard/freigabe', label: 'Redaktionsplan', icon: <CalendarCheck size={16} />, visible: shouldShowRedaktionsplanForUser },
     { href: '/admin/ki-tool', label: 'Content Studio', icon: <Magic size={16} />, visible: shouldShowKiTool },
     { href: '/konto/design', label: 'Design', icon: <Palette size={16} />, visible: isUser && hasDesignChoice },
+    { href: '/konto/benachrichtigungen', label: 'Benachrichtigungen', icon: <Bell size={16} />, visible: isUser && !session?.user?.is_demo },
     { href: '/konto/zwei-faktor', label: 'Zwei-Faktor-Anmeldung', icon: <ShieldCheck size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passkeys', label: 'Passkeys', icon: <Fingerprint size={16} />, visible: isAdmin || isUser },
     { href: '/konto/passwort', label: 'Passwort ändern', icon: <Key size={16} />, visible: isAdmin || isUser },

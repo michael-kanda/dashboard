@@ -24,6 +24,7 @@ Kosten: ab 39 € pro Monat (zzgl. USt.), je nach Website (Firmenwebsite oder We
 - Abschlüsse & Anfragen: Formular-Anfragen, Buchungen und Käufe aus Google Analytics 4, getrennt von Klicks auf Telefon oder E-Mail; bei Onlineshops mit Umsatz und meistgekauften Artikeln; mit Google Ads zusätzlich die Conversions laut Google Ads, ohne Doppelzählung
 - Fragen-Radar: lange, fragenartige Suchanfragen ab sechs Wörtern
 - Frühwarnung: wöchentliche Prüfung auf Einbrüche bei Klicks oder Besuchern, Indexverluste und hängende Datenaktualisierung
+- Technik-Wächter: tägliche Prüfung, ob die Website erreichbar ist, das SSL-Zertifikat gilt, robots.txt oder noindex Google aussperren, die meistbesuchten Seiten Fehler liefern und Google Analytics noch zählt; mit Hinweis, was zu tun ist, und auf Wunsch E-Mail an den Kunden
 - Lokale Sichtbarkeit: Standorte auf der Karte mit Unternehmensprofil
 - Indexierungsstatus der Sitemap-Seiten
 - Vergleich mit Vorperiode oder Vorjahr, Wetter und Feiertage im Verlauf

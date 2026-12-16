@@ -48,6 +48,7 @@ export default function ProjectDashboard({
   indexingStatus,
   events = [],
   goals = [],
+  techWatch = null,
 }: ProjectDashboardProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -186,6 +187,14 @@ export default function ProjectDashboard({
           chartRef={chartRef}
           events={events}
           goals={goals}
+          techWatch={techWatch}
+          // „Jetzt prüfen“: Kunde und Admins, nicht in Gast- und Demoansicht
+          canCheckTech={!isDemo && ['BENUTZER', 'ADMIN', 'SUPERADMIN'].includes(userRole)}
+          // Einstellungen der E-Mail: Kunde auf seiner Kontoseite, Admins im Projekt (auch in der Kundenansicht)
+          techSettingsHref={isDemo || !projectId ? undefined
+            : viewerRole === 'BENUTZER' || (!viewerRole && userRole === 'BENUTZER') ? '/konto/benachrichtigungen'
+            : viewerRole === 'ADMIN' || viewerRole === 'SUPERADMIN' ? `/admin/edit/${projectId}?tab=dashboard#technik-waechter-mail`
+            : undefined}
           // Markierungen: Kunde und Admins; Ziele: nur Admins (nicht in Kunden-, Gast- oder Demoansicht)
           canEditEvents={!isDemo && ['BENUTZER', 'ADMIN', 'SUPERADMIN'].includes(userRole)}
           canEditGoals={!isDemo && (userRole === 'ADMIN' || userRole === 'SUPERADMIN')}

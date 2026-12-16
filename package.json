@@ -11,7 +11,8 @@
     "test:data-modules": "node --no-warnings --experimental-strip-types --test --test-concurrency=1 tests/data-modules/*.test.ts",
     "audit:code": "node scripts/audit-code.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "diagnose:ga4": "node scripts/diagnose-ga4.mjs"
+    "diagnose:ga4": "node scripts/diagnose-ga4.mjs",
+    "probe:tech-watch": "node --no-warnings --experimental-strip-types scripts/tech-watch-probe.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.128",

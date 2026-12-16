@@ -66,7 +66,7 @@ export default async function SharedProjectPage(
 
   const { projectUser, dashboardData, indexingStatus } = data;
   // Gastansicht: Markierungen und Ziele nur lesen
-  const { events, goals } = await loadProjectExtras(projectUser, dateRange, dashboardData, null);
+  const { events, goals, techWatch } = await loadProjectExtras(projectUser, dateRange, dashboardData, null);
   const expiresLabel = link.expiresAt.toLocaleString('de-AT', {
     timeZone: 'Europe/Vienna',
     day: '2-digit',
@@ -106,6 +106,7 @@ export default async function SharedProjectPage(
         indexingStatus={indexingStatus}
         events={events}
         goals={goals}
+        techWatch={techWatch}
       />
       </ShareTokenProvider>
     </>

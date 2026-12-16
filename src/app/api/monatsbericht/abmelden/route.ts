@@ -1,10 +1,11 @@
 // src/app/api/monatsbericht/abmelden/route.ts
-// Abmelden vom Monatsbericht oder (k=ads) vom Google Ads Bericht: aus dem Formular der Abmeldeseite
+// Abmelden vom Monatsbericht, (k=ads) vom Google Ads Bericht oder (k=tech) vom Technik-Wächter: aus dem Formular der Abmeldeseite
 // oder per Ein-Klick-Abmeldung im Mailprogramm (List-Unsubscribe-Post). Nur mit gültiger Signatur
 // aus der E-Mail; die Abmeldung gilt nur für den Bericht, aus dem der Link stammt.
 import { NextRequest, NextResponse } from 'next/server';
 import { recordOptOut } from '@/lib/monthly-report/service';
 import { recordAdsOptOut } from '@/lib/google-ads-report/service';
+import { recordTechOptOut } from '@/lib/tech-watch/notify';
 import { parseOptOutKind, verifyOptOut } from '@/lib/monthly-report/token';
 
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
   }
   try {
     if (kind === 'ads') await recordAdsOptOut(projectId, recipientHash);
+    else if (kind === 'tech') await recordTechOptOut(projectId, recipientHash);
     else await recordOptOut(projectId, recipientHash);
   } catch (error) {
     console.error('[Monatsbericht] Abmeldung fehlgeschlagen:', error);
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
     && (await request.formData().catch(() => null))?.get('from') === 'seite') {
     const done = new URL('/monatsbericht/abmelden', request.nextUrl);
     done.searchParams.set('fertig', '1');
-    if (kind === 'ads') done.searchParams.set('k', 'ads');
+    if (kind !== 'monthly') done.searchParams.set('k', kind);
     return NextResponse.redirect(done, 303);
   }
   return NextResponse.json({ message: 'Abgemeldet.' });

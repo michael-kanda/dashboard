@@ -4,7 +4,6 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import {
   ArrowRight,
-  BellFill,
   Bullseye,
   CalendarRange,
   ChatQuoteFill,
@@ -19,6 +18,7 @@ import {
   LightbulbFill,
   ListCheck,
   Search,
+  ShieldFillCheck,
   Stars,
 } from 'react-bootstrap-icons';
 import AccessRequestButton from '@/components/marketing/AccessRequestButton';
@@ -104,7 +104,7 @@ const FEATURES = [
   { icon: EnvelopeCheckFill, title: 'Abschlüsse & Anfragen.', text: 'Anfragen, Buchungen und Käufe, getrennt von Klicks auf Telefon oder E-Mail.' },
   { icon: Google, title: 'Google-KI-Antworten.', text: 'Wie oft Google Ihre Seiten in AI Overviews und im AI Mode zeigt, wie oft darauf geklickt wird und welche Seiten dadurch Klicks verlieren.' },
   { icon: Stars, title: 'KI-Traffic pro Modell.', text: 'Sitzungen, Conversions und Verlauf für jede KI-Quelle.' },
-  { icon: BellFill, title: 'Frühwarnung.', text: 'Auffälligkeiten markiert das Dashboard; bricht der Traffic deutlich ein, wird Ihre Betreuung automatisch gewarnt.' },
+  { icon: ShieldFillCheck, title: 'Technik-Wächter.', text: 'Jeden Morgen geprüft: Website erreichbar, SSL-Zertifikat gültig, Google-Zugriff, Top-10-Seiten, Tracking. Bei Problemen auf Wunsch per E-Mail.' },
   { icon: GeoAltFill, title: 'Lokale Sichtbarkeit.', text: 'Standorte auf der Karte, mit Unternehmensprofil und Vergleich.' },
   { icon: ChatQuoteFill, title: 'Fragen-Radar.', text: 'Lange, fragenartige Suchanfragen aus der Search Console.' },
   { icon: ListCheck, title: 'Indexierungsstatus.', text: 'Welche Seiten Google kennt und wo es hakt.' },
@@ -182,6 +182,10 @@ const FAQ = [
       {
         q: 'Wer merkt, wenn die Zahlen einbrechen?',
         a: 'DataPeak prüft jeden Montag, ob Klicks oder Besucher deutlich eingebrochen sind, Seiten aus dem Google-Index fallen oder die Daten nicht mehr aktualisiert werden. Ihre Betreuung bekommt dann automatisch eine Warnung und kann reagieren.',
+      },
+      {
+        q: 'Merkt DataPeak, wenn meine Website nicht erreichbar ist?',
+        a: 'Ja. Der Technik-Wächter prüft jeden Morgen, ob Ihre Website erreichbar ist, das SSL-Zertifikat gilt, Google Ihre Seiten lesen darf, die Top-10-Seiten fehlerfrei laden und das Tracking zählt. Zu jedem Problem steht im Dashboard, was zu tun ist; auf Wunsch kommt eine E-Mail an Sie, Ihre Betreuung erfährt es ebenfalls. Geprüft wird einmal am Tag, ein kurzer Ausfall zwischen zwei Prüfungen fällt also nicht auf.',
       },
       {
         q: 'Kann ich die Daten exportieren?',

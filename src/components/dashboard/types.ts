@@ -7,6 +7,7 @@ import type { ProjectIndexingStatus } from '@/lib/indexing-status';
 import type { DashboardWidgetVisibility } from '@/lib/dashboard-widget-visibility';
 import type { ProjectEvent } from '@/lib/project-events';
 import type { GoalView } from '@/lib/project-goals';
+import type { TechWatchView } from '@/lib/tech-watch/view';
 
 export interface ProjectDashboardProps {
   data: ProjectDashboardData;
@@ -42,4 +43,6 @@ export interface ProjectDashboardProps {
   events?: ProjectEvent[];
   /** Ziele pro Projekt mit Fortschritt (30-Tage-Werte). */
   goals?: GoalView[];
+  /** Technik-Wächter (tägliche Prüfung der Website); fehlt, wenn nicht geladen. */
+  techWatch?: TechWatchView | null;
 }

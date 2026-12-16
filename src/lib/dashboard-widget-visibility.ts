@@ -6,6 +6,12 @@ export const DASHBOARD_WIDGET_DEFINITIONS = [
     description: 'Zeitplan und aktueller Projektfortschritt.',
   },
   {
+    key: 'technikWaechter',
+    group: 'Projekt',
+    label: 'Technik-Wächter',
+    description: 'Tägliche Prüfung: Website erreichbar, Zertifikat, Sperren für Google, Besucherzählung.',
+  },
+  {
     key: 'aiAnalysis',
     group: 'Projekt',
     label: 'DataMax AI Analyst',
