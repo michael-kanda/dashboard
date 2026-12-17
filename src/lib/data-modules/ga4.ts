@@ -5,6 +5,7 @@ import type {
   ProjectDashboardData,
 } from '../dashboard-shared';
 import type { AiTrafficData } from '../../types/ai-traffic';
+import { channelLabel } from '../channel-labels.ts';
 import {
   createDataIssue,
   finiteNumber,
@@ -68,6 +69,18 @@ function normalizeAiTraffic(value?: AiTrafficData): AiTrafficData {
   };
 }
 
+/**
+ * Kanäle für „Zugriffe nach Channel“: deutsche Namen wie im restlichen Dashboard. Der Zähler im
+ * Tooltip zählt alle Schlüsselereignisse in GA4, nicht die festgelegten Abschlüsse, und heißt so.
+ */
+export function localizeChannelEntries(entries: ChartEntry[] | undefined): ChartEntry[] {
+  return (entries ?? []).map((entry) => ({
+    ...entry,
+    name: channelLabel(entry.name),
+    ...(entry.subValue2 !== undefined ? { subLabel2: 'Schlüsselereignisse' } : {}),
+  }));
+}
+
 export function createGa4DataModule(
   input: ProjectDashboardData,
 ): DataModuleResult<Ga4DashboardData> {
@@ -101,7 +114,7 @@ export function createGa4DataModule(
       landingPages: input.topConvertingPages ?? [],
       aiTraffic,
       breakdowns: {
-        channels: input.channelData ?? [],
+        channels: localizeChannelEntries(input.channelData),
         countries: input.countryData ?? [],
         devices: input.deviceData ?? [],
       },

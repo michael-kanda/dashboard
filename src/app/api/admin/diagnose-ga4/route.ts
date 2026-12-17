@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth';
 import { sql } from '@vercel/postgres';
 import { google, type analyticsdata_v1beta } from 'googleapis';
 import { buildAiTrafficDimensionFilter } from '@/lib/ai-sources';
+import { googleAdsSessionFilter } from '@/lib/google/google-ads-filter';
 import { createGoogleAuth, GOOGLE_SCOPES } from '@/lib/google-auth';
 import { errorFields } from '@/lib/errors';
 
@@ -225,26 +226,17 @@ function reportDefinitions(args: Pick<DiagnoseArgs, 'start' | 'end' | 'limit'>) 
 function dashboardReportDefinitions(args: Pick<DiagnoseArgs, 'start' | 'end' | 'limit'>) {
   const dateRanges = [{ startDate: args.start, endDate: args.end }];
   const aiSourceFilter = buildAiTrafficDimensionFilter();
-  const channelFilter = (value: string) => ({
-    filter: {
-      fieldName: 'sessionDefaultChannelGroup',
-      stringFilter: {
-        matchType: 'EXACT',
-        value,
-      },
-    },
-  });
 
   return [
     ...reportDefinitions(args),
     {
       id: 'paid-search-date',
-      purpose: 'Dashboard: Paid Search Date-Trend',
+      purpose: 'Dashboard: Google-Anzeigen Date-Trend',
       body: {
         dateRanges,
         dimensions: [{ name: 'date' }],
         metrics: [{ name: 'sessions' }],
-        dimensionFilter: channelFilter('Paid Search'),
+        dimensionFilter: googleAdsSessionFilter,
         orderBys: [{ dimension: { dimensionName: 'date' } }],
       },
     },

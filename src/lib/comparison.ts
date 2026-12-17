@@ -106,7 +106,7 @@ export function isPeriodWithinGscRetention(period: DatePeriod, today: string): b
 // Vorjahresdaten im Snapshot
 // ════════════════════════════════════════════════════════════════════
 
-/** Kennzahlen mit Vorjahreswert. KI-Traffic, Google GenAI und Paid Search haben keinen. */
+/** Kennzahlen mit Vorjahreswert. KI-Traffic, Google GenAI und Google-Anzeigen haben keinen. */
 export const YOY_KPI_KEYS = [
   'clicks',
   'impressions',

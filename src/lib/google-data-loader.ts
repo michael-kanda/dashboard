@@ -15,7 +15,7 @@ import { fetchWeatherData, weatherMapToObject } from '@/lib/weather';
 import { attachDashboardMetricMetadata, extractDashboardMetricValues } from '@/lib/metric-metadata';
 import { persistMetricSnapshotsWithClient } from '@/lib/metric-snapshot-store';
 import { DASHBOARD_SNAPSHOT_VERSION, readDashboardSnapshot } from '@/lib/sync/dashboard-snapshot';
-import { isPaidSearchChannel } from '@/lib/ga4-metrics';
+import { GOOGLE_ADS_CHANNEL_KEY, mergeGoogleAdsChannel } from '@/lib/channel-labels';
 import { getReportingWindow } from '@/lib/sync/cache-policy';
 import { resolveYearOverYear } from '@/lib/sync/year-over-year';
 import { buildShareTrend } from '@/lib/prompt-tracking/share-trend';
@@ -439,10 +439,13 @@ async function loadGoogleData(
         countryData = rawCountry.map((item, index) => ({ ...item, fill: `hsl(var(--chart-${(index % 5) + 1}))` }));
         cityData = rawCity.map((item, index) => ({ ...item, fill: `hsl(var(--chart-${(index % 5) + 1}))` }));
         channelData = rawChannel.map((item, index) => ({ ...item, fill: `hsl(var(--chart-${(index % 5) + 1}))` }));
-        const paidSearchChannel = rawChannel.find((item) => isPaidSearchChannel(item.name));
-        if (paidSearchChannel && (!currentPaidSearchLoaded || currentData.paidSearch.total === 0)) {
+        // Ersatz, wenn die Tagesreihe fehlt: Summe der Kanäle der Google-Anzeigen
+        const googleAdsSessions = rawChannel
+          .filter((item) => mergeGoogleAdsChannel(item.name) === GOOGLE_ADS_CHANNEL_KEY)
+          .reduce((sum, item) => sum + item.value, 0);
+        if (googleAdsSessions > 0 && (!currentPaidSearchLoaded || currentData.paidSearch.total === 0)) {
           currentData.paidSearch = {
-            total: paidSearchChannel.value,
+            total: googleAdsSessions,
             daily: currentData.paidSearch.daily,
           };
         }

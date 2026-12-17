@@ -42,7 +42,7 @@ const KPI_CONFIG: Record<string, { label: string; color: string; gradientId: str
   conversions: { label: 'Conversions', color: 'var(--dp-chart-2)', gradientId: 'gradEmerald', source: 'GA4' },
   avgEngagementTime: { label: 'Ø Verweildauer', color: 'var(--dp-chart-3)', gradientId: 'gradAmber', source: 'GA4' },
   bounceRate: { label: 'Absprungrate', color: 'var(--dp-chart-4)', gradientId: 'gradRose', source: 'GA4' },
-  paidSearch: { label: 'Paid Search', color: '#14b8a6', gradientId: 'gradTeal', source: 'GA4' },
+  paidSearch: { label: 'Google-Anzeigen', color: '#14b8a6', gradientId: 'gradTeal', source: 'GA4' },
   pageviews: { label: 'Seitenaufrufe', color: 'var(--dp-chart-6)', gradientId: 'gradCyan', source: 'Vercel' },
 };
 

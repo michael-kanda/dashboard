@@ -14,7 +14,7 @@ export interface BreakdownItem {
 }
 
 export interface VisitorBreakdownData {
-  /** Neue Besucher nach dem Kanal ihres ersten Besuchs (firstUserDefaultChannelGroup) */
+  /** Neue Besucher nach dem Kanal ihres ersten Besuchs (firstUserDefaultChannelGroup), Google-Anzeigen zusammengefasst */
   newUsersByChannel?: BreakdownItem[];
   /** Besucher nach Gerät; wer mit zwei Geräten kommt, zählt bei beiden */
   usersByDevice?: BreakdownItem[];
@@ -29,14 +29,15 @@ export interface BreakdownRow {
 
 /**
  * Fasst GA4-Zeilen zusammen: die `shown` größten Einträge des aktuellen Zeitraums einzeln,
- * der Rest als „Sonstige“. Ohne Vorperiode-Zeilen bleibt previous leer.
+ * der Rest als „Sonstige“. Ohne Vorperiode-Zeilen bleibt previous leer. `mergeKey` legt
+ * vorher Werte zusammen, etwa alle Kanäle der Google-Anzeigen.
  */
-export function groupBreakdown(rows: BreakdownRow[], shown = 3): BreakdownItem[] {
+export function groupBreakdown(rows: BreakdownRow[], shown = 3, mergeKey: (key: string) => string = (key) => key): BreakdownItem[] {
   const current = new Map<string, number>();
   const previous = new Map<string, number>();
   let hasPrevious = false;
   for (const row of rows) {
-    const key = row.key.trim() || '(not set)';
+    const key = mergeKey(row.key.trim() || '(not set)');
     if (!Number.isFinite(row.value) || row.value <= 0) continue;
     const target = row.range === 'previous' ? previous : current;
     if (row.range === 'previous') hasPrevious = true;

@@ -7,6 +7,7 @@ import {
   groupBreakdown,
   visitorBreakdownChatContext,
 } from '../../src/lib/visitor-breakdown.ts';
+import { mergeGoogleAdsChannel } from '../../src/lib/channel-labels.ts';
 
 test('größte drei einzeln, Rest als Sonstige, Vorperiode passend zugeordnet', () => {
   const items = groupBreakdown([
@@ -59,4 +60,25 @@ test('DataMax-Kontext mit Vergleich und Hinweis zu mehreren Geräten', () => {
   assert.match(text, /Handy: 50 Besucher \(kein Vergleich\)/);
   assert.match(text, /zwei Geraeten/);
   assert.equal(visitorBreakdownChatContext({}), '');
+});
+
+test('neue Besucher: Such-Anzeigen, Performance Max und Shopping als eine Zeile Google-Anzeigen', () => {
+  // Zahlen wie bei einem Shop mit Performance Max und Such-Kampagnen
+  const items = groupBreakdown([
+    { key: 'Cross-network', range: 'current', value: 461 },
+    { key: 'Organic Search', range: 'current', value: 298 },
+    { key: 'Direct', range: 'current', value: 171 },
+    { key: 'Paid Search', range: 'current', value: 120 },
+    { key: 'Paid Shopping', range: 'current', value: 4 },
+    { key: 'Referral', range: 'current', value: 30 },
+    { key: 'Email', range: 'current', value: 10 },
+    { key: 'Cross-network', range: 'previous', value: 480 },
+    { key: 'Paid Search', range: 'previous', value: 100 },
+  ], 3, mergeGoogleAdsChannel);
+  assert.deepEqual(items[0], { key: 'Google Ads', current: 585, previous: 580 });
+  assert.equal(firstChannelLabel(items[0].key), 'Google-Anzeigen');
+  assert.deepEqual(items.map((item) => item.key), ['Google Ads', 'Organic Search', 'Direct', OTHER_KEY]);
+  assert.equal(items[3].current, 40);
+  // Ohne Zusammenfassen bleibt alles wie geliefert
+  assert.equal(mergeGoogleAdsChannel('Organic Search'), 'Organic Search');
 });

@@ -44,7 +44,7 @@ export const KPI_TAB_META: Record<string, { label: string; color: string }> = {
   newUsers:          { label: 'Neue Nutzer',     color: '#06b6d4' },
   avgEngagementTime: { label: 'Ø Zeit',          color: '#6366f1' },
   genAiImpressions:  { label: 'Google GenAI',    color: '#4285f4' },
-  paidSearch:        { label: 'Paid Search',     color: '#14b8a6' },
+  paidSearch:        { label: 'Google-Anzeigen', color: '#14b8a6' },
 };
 
 export interface ChartEntry {

@@ -9,6 +9,7 @@ import { google } from 'googleapis';
 import type { analyticsdata_v1beta } from 'googleapis';
 import { createAuth } from './client';
 import { parseGa4Date } from './dates';
+import { googleAdsSessionFilter } from './google-ads-filter';
 import { ga4RunReport } from './ga4-runtime';
 import { requestBudgetOptions } from '../sync/request-budget';
 import { parseGa4Metric } from '@/lib/ga4-metrics';
@@ -44,31 +45,7 @@ function propertyName(propertyId: string) {
   return propertyId.startsWith('properties/') ? propertyId : `properties/${propertyId}`;
 }
 
-/** Medium, mit dem Google Ads Besuche kennzeichnet (automatisch „cpc“, von Hand oft „ppc“). */
-const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
-
-/**
- * Nur Besuche über Google-Anzeigen: Such-Anzeigen (google / cpc und Verwandte), kanalübergreifende
- * Kampagnen wie Performance Max (Kanal „Cross-network“, Quelle dort „(data not available)“) und jeder
- * Besuch mit Kampagne aus dem verknüpften Google-Ads-Konto, wie in Google Ads Performance.
- * Microsoft Ads (bing / cpc) gehören nicht dazu, die zählt Google Ads nicht.
- */
-const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
-  orGroup: {
-    expressions: [
-      {
-        andGroup: {
-          expressions: [
-            { filter: { fieldName: 'sessionSource', stringFilter: { matchType: 'EXACT', value: 'google', caseSensitive: false } } },
-            { filter: { fieldName: 'sessionMedium', inListFilter: { values: GOOGLE_ADS_MEDIUMS, caseSensitive: false } } },
-          ],
-        },
-      },
-      { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { matchType: 'EXACT', value: 'Cross-network' } } },
-      { notExpression: { filter: { fieldName: 'sessionGoogleAdsCampaignName', stringFilter: { matchType: 'EXACT', value: '(not set)' } } } },
-    ],
-  },
-};
+const googleAdsOnly = googleAdsSessionFilter;
 
 /** Alles außer Besuchen über Google-Anzeigen. Für Abschlüsse und „Wann kommen Ihre Besucher?“. */
 export const googleAdsExclusion: analyticsdata_v1beta.Schema$FilterExpression = { notExpression: googleAdsOnly };

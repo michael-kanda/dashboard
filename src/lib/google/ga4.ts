@@ -10,6 +10,7 @@ import { ChartEntry } from '@/lib/dashboard-shared';
 import type { AiTrafficData } from '@/types/ai-traffic';
 import type { FollowUpPath, LandingPageFollowUpData } from '@/types/landing-page';
 import { GA4_KEY_EVENTS_METRIC, parseGa4Metric } from '@/lib/ga4-metrics';
+import { googleAdsSessionFilter } from './google-ads-filter';
 
 // Verschoben nach ga4-followup.ts; Re-Export, damit bestehende Importe weiter funktionieren
 export { getLandingPageFollowUpPaths } from './ga4-followup';
@@ -143,7 +144,7 @@ export async function getPaidSearchData(
   endDate: string,
 ): Promise<DateRangeData> {
   return withGa4ResultCache(
-    `paidv2:${propertyId}:${startDate}:${endDate}`,
+    `paidv3:${propertyId}:${startDate}:${endDate}`,
     () => getPaidSearchDataUncached(propertyId, startDate, endDate),
   );
 }
@@ -165,12 +166,9 @@ async function getPaidSearchDataUncached(
       dimensions: [{ name: 'date' }],
       metrics: [{ name: 'sessions' }],
       metricAggregations: ['TOTAL'],
-      dimensionFilter: {
-        filter: {
-          fieldName: 'sessionDefaultChannelGroup',
-          stringFilter: { matchType: 'EXACT', value: 'Paid Search' },
-        },
-      },
+      // Alle Besuche über Google-Anzeigen (Such-Anzeigen, Performance Max, Shopping), mit demselben
+      // Filter wie Abschlüsse & Anfragen; nur „Paid Search“ ließe Performance Max weg.
+      dimensionFilter: googleAdsSessionFilter,
       orderBys: [{ dimension: { dimensionName: 'date' } }],
     },
   });

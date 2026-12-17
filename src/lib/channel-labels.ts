@@ -16,8 +16,24 @@ const CHANNEL_LABELS: Record<string, string> = {
   'Paid Shopping': 'Shopping-Anzeigen',
   Display: 'Banner-Werbung',
   'Cross-network': 'Google-Anzeigen (übergreifend)',
+  'Google Ads': 'Google-Anzeigen',
   Unassigned: 'Nicht zuordenbar',
 };
+
+/** Zusammengefasster Kanal für alle Arten von Google-Anzeigen */
+export const GOOGLE_ADS_CHANNEL_KEY = 'Google Ads';
+
+/**
+ * Kanäle, die zusammen die Google-Anzeigen ergeben: Such-Anzeigen, Performance Max („Cross-network“)
+ * und Shopping-Anzeigen. Einzeln wirken sie klein und landen leicht unter „Sonstige“.
+ * GA4 trennt dabei nicht zwischen Google und Microsoft Ads; Microsoft Ads zählen hier also mit.
+ */
+const GOOGLE_ADS_CHANNELS = new Set(['Paid Search', 'Cross-network', 'Paid Shopping']);
+
+/** Fasst die Kanäle der Google-Anzeigen zu einem zusammen; alle anderen bleiben, wie sie sind. */
+export function mergeGoogleAdsChannel(name: string): string {
+  return GOOGLE_ADS_CHANNELS.has(name) ? GOOGLE_ADS_CHANNEL_KEY : name;
+}
 
 /** Bezahlte Kanäle: GA4 sieht dort nur Besucher mit Zustimmung im Cookie-Banner. */
 const PAID_CHANNELS = new Set(['Paid Search', 'Cross-network', 'Paid Social', 'Paid Shopping', 'Paid Video', 'Paid Other', 'Display']);

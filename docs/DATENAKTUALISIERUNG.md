@@ -167,7 +167,7 @@ DataPeak fragt die REST-API `/v1/query/web-analytics/…` im selben Dashboard-Au
 | Kanäle | aus dem Referrer abgeleitet (Direct, Organic Search, Organic Social, AI Assistant, Referral) |
 | KI-Traffic | Besucher mit Referrer eines bekannten KI-Assistenten |
 | Länder, Geräte, Top-Seiten | direkt aus Vercel |
-| Neue Besucher, Interaktionsrate, Verweildauer, Absprungrate, Paid Search | nicht verfügbar und ausgeblendet |
+| Neue Besucher, Interaktionsrate, Verweildauer, Absprungrate, Google-Anzeigen | nicht verfügbar und ausgeblendet |
 | Folgepfade, KI-Traffic-Detailanalyse, GA4-Ergänzung zu Google Ads | entfallen |
 
 Einschränkungen (geprüft am 26.11.2026): UTM-Dimensionen verlangen bei Vercel Enterprise oder das Add-on Web Analytics Plus (HTTP 402) und werden deshalb nicht abgefragt. Vercel zählt Tage in UTC; der Berichtszeitraum endet wie bei GA4 am Vortag. Vergleichswerte entstehen erst, wenn Vercel für den Vorzeitraum Daten gesammelt hat. Kennzahlen werden in der Historie unter eigenen Schlüsseln (`vercel.*`) gespeichert und mischen sich nicht mit GA4-Werten. KI-Analyse und DataMax-Chat erhalten einen Hinweis auf die Quelle und die fehlenden Kennzahlen.
