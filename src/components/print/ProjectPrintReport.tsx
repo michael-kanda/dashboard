@@ -235,8 +235,7 @@ export default function ProjectPrintReport({
               previousYearAvailable={model.conversionGoalsPreviousYear}
               searchTermsByPath={data.landingPageQueries}
               googleAdsVisible={model.render.googleAds}
-              googleAdsConversions={model.modules.googleAds.data.conversions}
-              googleAdsConversionValue={model.modules.googleAds.data.conversionValue}
+              googleAds={model.googleAdsConversions}
             />
           </Section>
         )}

@@ -14,7 +14,7 @@ import { aggregateLandingPages } from '@/lib/utils';
 import { buildDashboardRenderPolicy } from './render-policy';
 import { describeMissingYoy } from '@/lib/comparison';
 import { withGoogleAdsDaily } from '@/lib/daily-activity';
-import { conversionChange, withGoogleAdsConversions } from '@/lib/conversion-goals';
+import { addGoogleAdsDaily, conversionChange, googleAdsSourceLabel, resolveGoogleAdsConversions, seriesPeriod, withGoogleAdsConversions } from '@/lib/conversion-goals';
 
 /** Kennzahl-Namen im Verlauf, wenn Abschlüsse & Anfragen eingerichtet sind (feste Referenz). */
 const CONVERSION_GOALS_TREND_LABELS = { conversions: 'Abschlüsse & Anfragen' };
@@ -89,14 +89,26 @@ export function buildDashboardViewModel({
   // Abschlüsse & Anfragen: Die Kachel „Conversions“ zeigt dann nur echte Abschlüsse.
   const conversionGoals = policy.render.conversionGoals ? data.conversionGoals : undefined;
   const conversionGoalsPreviousYear = data.yearOverYear?.web === 'available';
-  // Mit Bereich Google Ads: GA4 ohne Anzeigen plus Conversions aus Google Ads, wie in der Sektion.
-  const conversionGoalsWithAds = conversionGoals
-    ? withGoogleAdsConversions(conversionGoals, modules.googleAds.data.conversions)
+  // Mit Bereich Google Ads: GA4 ohne Anzeigen plus Conversions über Anzeigen, aus 1. dem Google-Ads-Sheet
+  // oder 2. GA4. Dieselbe Quelle für Abschlüsse & Anfragen, Verlauf und Kalender.
+  const sheetReport = modules.googleAds.data.report?.source === 'sheet' ? modules.googleAds.data.report : undefined;
+  const googleAdsConversions = conversionGoals
+    ? resolveGoogleAdsConversions(conversionGoals, sheetReport ? {
+      conversions: modules.googleAds.data.conversions,
+      value: modules.googleAds.data.conversionValue,
+      daily: sheetReport.dailyConversions,
+    } : undefined)
+    : undefined;
+  const conversionGoalsWithAds = conversionGoals && googleAdsConversions
+    ? withGoogleAdsConversions(conversionGoals, googleAdsConversions.conversions, googleAdsConversions.value)
     : null;
+  const reportingPeriod = data.reportingPeriod ?? data.metricMetadata?.['ga4.sessions']?.period;
+  // Für die Anzeigen im Verlauf; ohne Zeitraum (Demo, alte Daten) die Tage der Besucher-Reihe
+  const trendPeriod = reportingPeriod ?? seriesPeriod(data.charts?.totalUsers);
   const conversionGoalsKpi = (): KpiDatum | undefined => {
     if (!conversionGoals) return undefined;
     if (conversionGoalsWithAds) {
-      // Google Ads liefert nur den Zeitraum selbst, die Summe hat deshalb keinen Vergleichswert.
+      // Die Anzeigen haben keinen Vergleichszeitraum, die Summe deshalb auch nicht.
       return {
         value: conversionGoalsWithAds.total,
         change: 0,
@@ -104,7 +116,7 @@ export function buildDashboardViewModel({
           mode: data.comparison?.mode === 'vorjahr' ? 'vorjahr' : 'vorperiode',
           previous: null,
           change: null,
-          note: `Website ${conversionGoalsWithAds.website} + Google Ads ${conversionGoalsWithAds.ads}; Google Ads liefert keinen Vergleichszeitraum`,
+          note: `Website ${conversionGoalsWithAds.website} + Google-Anzeigen ${conversionGoalsWithAds.ads} laut ${googleAdsSourceLabel(googleAdsConversions?.source)}; Vergleich nur für die Website`,
         },
       };
     }
@@ -150,7 +162,12 @@ export function buildDashboardViewModel({
     impressions: data.charts?.impressions ?? [],
     sessions: data.charts?.sessions ?? [],
     totalUsers: data.charts?.totalUsers ?? [],
-    conversions: conversionGoals ? conversionGoals.daily : data.charts?.conversions ?? [],
+    // Mit Anzeigen wie in der Sektion: Website ohne Anzeigen plus Anzeigen pro Tag aus derselben Quelle.
+    conversions: conversionGoals
+      ? (conversionGoalsWithAds && trendPeriod
+        ? addGoogleAdsDaily(conversionGoals.daily, googleAdsConversions?.daily, trendPeriod.from, trendPeriod.to)
+        : conversionGoals.daily)
+      : data.charts?.conversions ?? [],
     engagementRate: data.charts?.engagementRate ?? [],
     bounceRate: data.charts?.bounceRate ?? [],
     newUsers: data.charts?.newUsers ?? [],
@@ -185,7 +202,7 @@ export function buildDashboardViewModel({
 
   return {
     modules,
-    reportingPeriod: data.reportingPeriod ?? data.metricMetadata?.['ga4.sessions']?.period,
+    reportingPeriod,
     // Mit Abschlüssen gibt es keine Vorjahreslinie aus den GA4-Schlüsselereignissen (andere Zählung).
     comparison: conversionGoals && data.comparison?.chartSeries?.conversions
       ? { ...data.comparison, chartSeries: { ...data.comparison.chartSeries, conversions: undefined } }
@@ -208,9 +225,14 @@ export function buildDashboardViewModel({
     charlotte: data.charlotte,
     conversionGoals,
     conversionGoalsWithAds,
-    // Kalender wie die Sektion: Website ohne Anzeigen plus Conversions aus Google Ads, pro Tag
+    googleAdsConversions,
+    // Kalender wie die Sektion: Website ohne Anzeigen plus Anzeigen pro Tag, aus derselben Quelle
     dailyActivity: data.dailyActivity
-      ? withGoogleAdsDaily(data.dailyActivity, modules.googleAds.data.conversions !== undefined ? modules.googleAds.data.report?.dailyConversions : undefined)
+      ? withGoogleAdsDaily(
+        data.dailyActivity,
+        googleAdsConversions?.source === 'sheet' ? sheetReport?.dailyConversions : undefined,
+        { useGa4: googleAdsConversions?.source !== 'sheet' },
+      )
       : undefined,
     conversionGoalsPreviousYear,
     hasAiTraffic: modules.ga4.data.aiTraffic.totalSessions > 0,

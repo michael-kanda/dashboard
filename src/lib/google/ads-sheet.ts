@@ -195,10 +195,10 @@ export async function getGoogleAdsFromSheet(
     reportEndDate: endDate,
     latestDataDate,
     conversionFallbackUsed: conversionResult.fallbackUsed,
-    // Für den Kalender: 26 Wochen bis zum Berichtsende, unabhängig vom gewählten Zeitraum.
+    // Für Kalender und Verlauf: 26 Wochen bis zum Berichtsende, bei längerem Zeitraum ab dessen Beginn.
     dailyConversions: googleAdsDailyConversions(
       [rawCampaigns, rawAdGroups, rawAds, rawQueries],
-      dailyActivityStart(endDate.slice(0, 10)),
+      [startDate.slice(0, 10), dailyActivityStart(endDate.slice(0, 10))].sort()[0],
       endDate.slice(0, 10),
     ),
   };

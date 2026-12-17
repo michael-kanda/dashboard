@@ -4,14 +4,13 @@
 // Feste Farben wie im restlichen Bericht, damit der Druck immer hell und gut lesbar ist.
 'use client';
 
-import { GOOGLE_ADS_CHANNEL, withGoogleAdsConversions, conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts } from '@/lib/conversion-goals';
+import { GOOGLE_ADS_CHANNEL, googleAdsConversionsHint, googleAdsSourceLabel, withGoogleAdsConversions, conversionChange, conversionSubject, entrySearchTerms, type ConversionGoalsData, type ConversionPeriodCounts, type GoogleAdsConversionSource } from '@/lib/conversion-goals';
 import type { ComparisonMode } from '@/lib/comparison';
 import {
   comparisonValue,
   contactLine,
   conversionChannelLabel,
   CONTACT_SIGNAL_HINT,
-  GOOGLE_ADS_CONVERSIONS_HINT,
   googleAdsExclusionNote,
 } from '@/components/ConversionGoalsWidget';
 
@@ -36,25 +35,23 @@ export default function ConversionGoalsPrintSection({
   previousYearAvailable,
   searchTermsByPath,
   googleAdsVisible = false,
-  googleAdsConversions,
-  googleAdsConversionValue,
+  googleAds,
 }: {
   data: ConversionGoalsData;
   comparisonMode?: ComparisonMode;
   previousYearAvailable: boolean;
   searchTermsByPath?: Record<string, { query: string; clicks: number; impressions: number }[]>;
   googleAdsVisible?: boolean;
-  /** Conversions laut Google Ads Performance im selben Zeitraum */
-  googleAdsConversions?: number;
-  /** Umsatz laut Google Ads (Conversion-Wert), falls das Sheet ihn liefert */
-  googleAdsConversionValue?: number;
+  /** Conversions über Google-Anzeigen im selben Zeitraum: 1. Google-Ads-Sheet, sonst 2. GA4 */
+  googleAds?: GoogleAdsConversionSource;
 }) {
   const isYearOverYear = comparisonMode === 'vorjahr';
   const previousOf = (counts: ConversionPeriodCounts) => comparisonValue(counts, comparisonMode, previousYearAvailable);
   const changeOf = (counts: ConversionPeriodCounts) => conversionChange(counts.current, previousOf(counts));
   const previousTotal = previousOf(data.total);
-  // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Conversions aus Google Ads, wie im Dashboard.
-  const withAds = withGoogleAdsConversions(data, googleAdsConversions, googleAdsConversionValue);
+  // Mit Bereich Google Ads: Website ohne Anzeigen (GA4) plus Anzeigen aus Sheet oder GA4, wie im Dashboard.
+  const withAds = withGoogleAdsConversions(data, googleAds?.conversions, googleAds?.value);
+  const adsSource = googleAdsSourceLabel(googleAds?.source);
   const revenueWithAds = withAds?.revenue?.ads !== undefined ? withAds.revenue : null;
   const maxGoal = Math.max(1, ...data.goals.map((goal) => goal.current), withAds?.ads ?? 0);
   const revenue = data.revenue;
@@ -92,9 +89,9 @@ export default function ConversionGoalsPrintSection({
               </p>
               <p className="text-11 tabular-nums text-[#636366]">
                 <span className="mr-1 inline-block h-2 w-2 rounded-full align-[0px]" style={{ backgroundColor: ADS_COLOR }} />
-                {formatCount(withAds.ads)} über Google-Anzeigen laut Google Ads
+                {formatCount(withAds.ads)} über Google-Anzeigen laut {adsSource}
               </p>
-              <p className="mt-1 text-11 text-[#636366]">{GOOGLE_ADS_CONVERSIONS_HINT}</p>
+              <p className="mt-1 text-11 text-[#636366]">{googleAdsConversionsHint(googleAds?.source)}</p>
             </>
           ) : (
             <>
@@ -112,7 +109,7 @@ export default function ConversionGoalsPrintSection({
                 <div className="text-11 text-[#636366]">Umsatz</div>
                 <div className="text-15 font-semibold tabular-nums">{currency.format(revenueWithAds ? revenueWithAds.total : revenue.current)}</div>
                 {revenueWithAds ? (
-                  <div className="text-11 text-[#636366]">davon {currency.format(revenueWithAds.ads ?? 0)} über Google-Anzeigen laut Google Ads</div>
+                  <div className="text-11 text-[#636366]">davon {currency.format(revenueWithAds.ads ?? 0)} über Google-Anzeigen laut {adsSource}</div>
                 ) : (
                   <>
                     <div className="text-11"><Change value={changeOf(revenue)} /></div>
@@ -153,7 +150,7 @@ export default function ConversionGoalsPrintSection({
               ))}
               {withAds && withAds.ads > 0 && (
                 <tr className="border-b border-[#e5e5ea] last:border-0">
-                  <td className="truncate py-1 pr-2 text-[#1d1d1f]">Über Google-Anzeigen (laut Google Ads)</td>
+                  <td className="truncate py-1 pr-2 text-[#1d1d1f]">Über Google-Anzeigen (laut {adsSource})</td>
                   <td className="py-1 text-right font-semibold tabular-nums">{formatCount(withAds.ads)}</td>
                   <td className="py-1 text-right text-[#636366]">–</td>
                   <td className="py-1 pl-3">

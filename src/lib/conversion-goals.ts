@@ -70,9 +70,113 @@ export interface ConversionGoalsData {
   revenue?: ConversionPeriodCounts & { currency: string; purchases: number };
   /**
    * Abschlüsse über Google-Anzeigen sind herausgerechnet (Projekt mit Bereich Google Ads). Das Dashboard
-   * rechnet dann die Conversions aus Google Ads dazu, siehe withGoogleAdsConversions.
+   * rechnet dann die Conversions über Anzeigen dazu, siehe resolveGoogleAdsConversions.
    */
   excludesGoogleAds?: boolean;
+  /**
+   * Die herausgerechneten Abschlüsse über Google-Anzeigen laut GA4, im Zeitraum. Quelle 2, wenn kein
+   * Google-Ads-Sheet Zahlen liefert. Gezählt mit demselben Filter, mit dem sie oben fehlen: Website und
+   * Anzeigen ergeben zusammen genau alle Abschlüsse.
+   */
+  googleAdsGa4?: GoogleAdsGa4Conversions;
+}
+
+/** Conversions über Google-Anzeigen pro Tag (YYYY-MM-DD), nur Tage mit Conversions */
+export interface GoogleAdsDailyCounts {
+  byDate: Record<string, number>;
+  /** Frühester Tag mit Daten der Quelle; davor zählt nur die Website */
+  firstDataDate?: string;
+}
+
+export interface GoogleAdsGa4Conversions {
+  conversions: number;
+  /** Umsatz der Käufe über Anzeigen laut GA4, nur bei Online-Käufen */
+  value?: number;
+  daily: GoogleAdsDailyCounts;
+}
+
+/** Woher die Conversions über Google-Anzeigen kommen: 1. Google-Ads-Sheet, 2. GA4 */
+export type GoogleAdsConversionSourceName = 'sheet' | 'ga4';
+
+export interface GoogleAdsConversionSource {
+  source: GoogleAdsConversionSourceName;
+  conversions: number;
+  /** Umsatz über Anzeigen; beim Sheet nur, wenn es die Spalte hat */
+  value?: number;
+  /** Tageswerte im Zeitraum, für den Verlauf; fehlen bei älteren Daten */
+  daily?: GoogleAdsDailyCounts;
+}
+
+/** „Google Ads“ oder „Google Analytics“, für „laut …“ */
+export function googleAdsSourceLabel(source: GoogleAdsConversionSourceName | undefined): string {
+  return source === 'ga4' ? 'Google Analytics' : 'Google Ads';
+}
+
+/** Hinweis zur Zahl über Google-Anzeigen, je nach Quelle */
+export function googleAdsConversionsHint(source: GoogleAdsConversionSourceName | undefined): string {
+  return source === 'ga4'
+    ? 'Abschlüsse über Google-Anzeigen laut Google Analytics, weil für dieses Projekt kein Google-Ads-Sheet hinterlegt ist. Google Analytics zählt nur Besucher mit Zustimmung im Cookie-Banner. Website und Anzeigen sind getrennt gezählt, nichts zählt doppelt. Der Vergleich mit dem Zeitraum davor gilt nur für die Website.'
+    : 'Conversions laut Google Ads, wie in Google Ads Performance: Google Ads zählt auch Besucher ohne Zustimmung im Cookie-Banner. Die Website-Zahlen sind ohne Besuche über Google-Anzeigen, damit nichts doppelt zählt. Google Ads liefert keinen Vergleichszeitraum, der Vergleich gilt deshalb nur für die Website.';
+}
+
+/**
+ * Welche Zahl über Google-Anzeigen gilt: das Sheet, wenn es Conversions liefert, sonst GA4. Nur, wenn die
+ * Abschlüsse ohne Anzeigen gezählt sind, sonst stecken die Anzeigen schon drin.
+ */
+export function resolveGoogleAdsConversions(
+  data: Pick<ConversionGoalsData, 'excludesGoogleAds' | 'googleAdsGa4'>,
+  sheet?: { conversions?: number; value?: number; daily?: GoogleAdsDailyCounts },
+): GoogleAdsConversionSource | undefined {
+  if (!data.excludesGoogleAds) return undefined;
+  const valid = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value >= 0;
+  if (sheet && valid(sheet.conversions)) {
+    return {
+      source: 'sheet',
+      conversions: sheet.conversions,
+      ...(valid(sheet.value) ? { value: sheet.value } : {}),
+      ...(sheet.daily ? { daily: sheet.daily } : {}),
+    };
+  }
+  const ga4 = data.googleAdsGa4;
+  if (ga4 && valid(ga4.conversions)) {
+    return { source: 'ga4', conversions: ga4.conversions, ...(valid(ga4.value) ? { value: ga4.value } : {}), daily: ga4.daily };
+  }
+  return undefined;
+}
+
+const DAY_MS = 86_400_000;
+/** YYYY-MM-DD eines Tages-Zeitstempels, egal in welcher Zeitzone er als Mitternacht entstand */
+const dayKey = (ms: number) => new Date(ms + DAY_MS / 2).toISOString().slice(0, 10);
+
+/** Erster und letzter Tag (YYYY-MM-DD) einer Tagesreihe; Ersatz, wenn der Zeitraum fehlt (Demo, alte Daten) */
+export function seriesPeriod(points: { date: number }[] | undefined): { from: string; to: string } | undefined {
+  if (!points?.length) return undefined;
+  const dates = points.map((point) => point.date);
+  return { from: dayKey(Math.min(...dates)), to: dayKey(Math.max(...dates)) };
+}
+
+/**
+ * Website-Abschlüsse pro Tag plus Conversions über Anzeigen pro Tag, für den Verlauf. Nur Tage von from
+ * bis to (YYYY-MM-DD) und ab dem ersten Tag der Quelle. Neue Tage bekommen denselben Zeitversatz wie die
+ * Website-Werte.
+ */
+export function addGoogleAdsDaily(
+  daily: { date: number; value: number }[],
+  ads: GoogleAdsDailyCounts | undefined,
+  from: string,
+  to: string,
+): { date: number; value: number }[] {
+  if (!ads) return daily;
+  const start = ads.firstDataDate && ads.firstDataDate > from ? ads.firstDataDate : from;
+  const offset = daily.length ? daily[0].date - Date.parse(`${dayKey(daily[0].date)}T00:00:00Z`) : 0;
+  const byKey = new Map(daily.map((point) => [dayKey(point.date), { ...point }]));
+  for (const [date, value] of Object.entries(ads.byDate)) {
+    if (date < start || date > to || !(value > 0)) continue;
+    const point = byKey.get(date);
+    if (point) point.value += value;
+    else byKey.set(date, { date: Date.parse(`${date}T00:00:00Z`) + offset, value });
+  }
+  return Array.from(byKey.values()).sort((a, b) => a.date - b.date);
 }
 
 export const CONVERSION_GROUP_LABELS: Record<ConversionEventGroup, string> = {
@@ -225,6 +329,8 @@ export interface ConversionGoalsInput {
   items?: ConversionPurchasedItem[];
   /** Alle Abfragen ohne Besuche über Google-Anzeigen */
   excludesGoogleAds?: boolean;
+  /** Die herausgerechneten Abschlüsse über Google-Anzeigen laut GA4 */
+  googleAdsGa4?: GoogleAdsGa4Conversions;
 }
 
 /** Artikelname, den GA4 ohne Angabe des Shops einsetzt */
@@ -443,6 +549,7 @@ export function buildConversionGoals(setup: ConversionSetup | null | undefined, 
     channels: input.channels.filter((channel) => channel.value > 0).sort((a, b) => b.value - a.value),
     ...(input.revenue && goalNames.has('purchase') ? { revenue: { ...input.revenue, purchases } } : {}),
     ...(input.excludesGoogleAds ? { excludesGoogleAds: true } : {}),
+    ...(input.excludesGoogleAds && input.googleAdsGa4 ? { googleAdsGa4: input.googleAdsGa4 } : {}),
   };
 }
 

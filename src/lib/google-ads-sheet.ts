@@ -2,7 +2,8 @@ import type { GoogleAdsRow } from '@/lib/dashboard-shared';
 
 // 3: Conversions pro Tag für den Kalender „Wann kommen Ihre Besucher?“
 // 4: Conversion-Wert (Umsatz laut Google Ads), falls das Sheet die Spalte hat
-export const GOOGLE_ADS_SHEET_DATA_VERSION = 4;
+// 5: Tageswerte auch für einen Zeitraum länger als 26 Wochen (Verlauf)
+export const GOOGLE_ADS_SHEET_DATA_VERSION = 5;
 
 /** Conversions aus Google Ads pro Tag, für den Kalender. */
 export interface GoogleAdsDailyConversions {

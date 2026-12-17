@@ -144,3 +144,28 @@ test('Google Ads pro Tag: nur bei Abschlüssen ohne Anzeigen, erst ab dem ersten
   assert.deepEqual(data.days.slice(1).map((day) => day.adsConversions), [0, 1]);
   assert.equal(dailyActivityStats(data, 'conversions').total, 2);
 });
+
+test('Anzeigen pro Tag: ohne Sheet aus GA4, mit Sheet nur aus dem Sheet', () => {
+  const visitors = new Map([['2026-05-04', 5], ['2026-05-05', 5], ['2026-05-06', 5]]);
+  const website = new Map([['2026-05-04', 1]]);
+  const base = {
+    ...fillDailyActivity('2026-05-04', '2026-05-06', visitors, website),
+    excludesGoogleAds: true,
+    googleAdsGa4: { byDate: { '2026-05-05': 2 } },
+  };
+
+  // Quelle 2: kein Sheet, GA4 liefert die Anzeigen ab dem ersten Kalendertag
+  const ga4 = withGoogleAdsDaily(base, undefined);
+  assert.equal(ga4.googleAdsSource, 'ga4');
+  assert.equal(ga4.googleAdsFrom, '2026-05-04');
+  assert.deepEqual(ga4.days.map((day) => day.adsConversions), [0, 2, 0]);
+  assert.equal(dailyActivityStats(ga4, 'conversions').total, 3);
+
+  // Quelle 1: Sheet geht vor, GA4 bleibt draußen
+  const sheet = withGoogleAdsDaily(base, { byDate: { '2026-05-06': 4 } });
+  assert.equal(sheet.googleAdsSource, 'sheet');
+  assert.deepEqual(sheet.days.map((day) => day.adsConversions), [0, 0, 4]);
+
+  // Sheet ist die Quelle, liefert aber keine Tageswerte: keine GA4-Werte untermischen
+  assert.equal(withGoogleAdsDaily(base, undefined, { useGa4: false }), base);
+});

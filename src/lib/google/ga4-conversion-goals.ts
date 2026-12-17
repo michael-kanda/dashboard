@@ -2,9 +2,8 @@
 // GA4-Abfragen für „Abschlüsse & Anfragen“: Anzahl je zugeordnetem Ereignis (Zeitraum, Vorperiode,
 // Vorjahr), Tageswerte, Herkunft nach Channel und bei Online-Käufen Umsatz und meistgekaufte Artikel. Gezählt wird
 // eventCount des Ereignisses, unabhängig davon, ob es in GA4 als Schlüsselereignis markiert ist.
-// Gezählt werden alle Abschlüsse, wie im Shop und in GA4, auch über Anzeigen. Wie viel Anzeigen gebracht
-// haben, zeigt das Dashboard aus Google Ads Performance: GA4 sieht nur Besucher mit Zustimmung im
-// Cookie-Banner und ohne Verknüpfung mit Google Ads keine Kampagnen, die Zahl wäre viel zu niedrig.
+// Mit Bereich Google Ads zählen Anzeigen getrennt: die Website ohne Besuche über Google-Anzeigen, dazu die
+// Abschlüsse über Anzeigen aus 1. dem Google-Ads-Sheet oder, ohne Sheet, 2. GA4 (googleAdsGa4).
 // Außerdem die Ereignisliste der letzten 90 Tage für die Zuordnung im Admin-Bereich.
 import { google } from 'googleapis';
 import type { analyticsdata_v1beta } from 'googleapis';
@@ -25,6 +24,7 @@ import {
   type ConversionPeriod,
   type ConversionPurchasedItem,
   type ConversionSetup,
+  type GoogleAdsGa4Conversions,
 } from '@/lib/conversion-goals';
 
 interface Window { startDate: string; endDate: string }
@@ -48,8 +48,9 @@ function propertyName(propertyId: string) {
 const GOOGLE_ADS_MEDIUMS = ['cpc', 'ppc', 'paid', 'paidsearch'];
 
 /**
- * Nur Besuche über Google-Anzeigen: Such-Anzeigen (google / cpc und Verwandte) und kanalübergreifende
- * Kampagnen wie Performance Max (Kanal „Cross-network“, Quelle dort „(data not available)“).
+ * Nur Besuche über Google-Anzeigen: Such-Anzeigen (google / cpc und Verwandte), kanalübergreifende
+ * Kampagnen wie Performance Max (Kanal „Cross-network“, Quelle dort „(data not available)“) und jeder
+ * Besuch mit Kampagne aus dem verknüpften Google-Ads-Konto, wie in Google Ads Performance.
  * Microsoft Ads (bing / cpc) gehören nicht dazu, die zählt Google Ads nicht.
  */
 const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
@@ -64,6 +65,7 @@ const googleAdsOnly: analyticsdata_v1beta.Schema$FilterExpression = {
         },
       },
       { filter: { fieldName: 'sessionDefaultChannelGroup', stringFilter: { matchType: 'EXACT', value: 'Cross-network' } } },
+      { notExpression: { filter: { fieldName: 'sessionGoogleAdsCampaignName', stringFilter: { matchType: 'EXACT', value: '(not set)' } } } },
     ],
   },
 };
@@ -75,6 +77,25 @@ export function eventFilter(names: string[], excludeGoogleAds = false): analytic
   const events: analyticsdata_v1beta.Schema$FilterExpression = { filter: { fieldName: 'eventName', inListFilter: { values: names } } };
   if (!excludeGoogleAds) return events;
   return { andGroup: { expressions: [events, googleAdsExclusion] } };
+}
+
+/**
+ * Genau die Abschlüsse, die eventFilter(names, true) weglässt: über Google-Anzeigen. Quelle 2 für die
+ * Zahl über Anzeigen, wenn kein Google-Ads-Sheet Zahlen liefert.
+ */
+export function googleAdsEventFilter(names: string[]): analyticsdata_v1beta.Schema$FilterExpression {
+  return { andGroup: { expressions: [{ filter: { fieldName: 'eventName', inListFilter: { values: names } } }, googleAdsOnly] } };
+}
+
+/** Tageszeilen (date, eventCount) als Werte je YYYY-MM-DD, nur Tage mit Abschlüssen */
+export function countsByIsoDate(rows: analyticsdata_v1beta.Schema$Row[] | undefined): Record<string, number> {
+  const byDate: Record<string, number> = {};
+  for (const row of rows ?? []) {
+    const date = row.dimensionValues?.[0]?.value ?? '';
+    const count = parseGa4Metric(row.metricValues?.[0]?.value);
+    if (/^\d{8}$/.test(date) && count > 0) byDate[`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`] = count;
+  }
+  return byDate;
 }
 
 const PERIOD_NAMES: ConversionPeriod[] = ['current', 'previous', 'previousYear'];
@@ -91,8 +112,8 @@ export async function getConversionGoalsData(
   options: { excludeGoogleAds?: boolean } = {},
 ): Promise<ConversionGoalsData | null> {
   if (!hasConversionGoals(setup)) return null;
-  // Mit eigenem Bereich Google Ads zählen Anzeigen nach Google Ads, nicht nach GA4: GA4 sieht dort nur
-  // Besucher mit Zustimmung im Cookie-Banner. Das Dashboard rechnet die Zahl aus Google Ads dazu.
+  // Mit eigenem Bereich Google Ads zählen Anzeigen getrennt: aus dem Sheet (Google Ads zählt auch Besucher
+  // ohne Zustimmung im Cookie-Banner), sonst aus GA4. Das Dashboard rechnet die Zahl dazu.
   const excludeGoogleAds = options.excludeGoogleAds === true;
   const analytics = client();
   const property = propertyName(propertyId);
@@ -259,10 +280,50 @@ export async function getConversionGoalsData(
     }
   }
 
+  // 8) Die herausgerechneten Abschlüsse über Google-Anzeigen laut GA4, pro Tag und beim Kauf mit Umsatz.
+  // Das Dashboard nimmt sie, wenn kein Google-Ads-Sheet Zahlen liefert (Quelle 2).
+  let googleAdsGa4: GoogleAdsGa4Conversions | undefined;
+  if (excludeGoogleAds) {
+    try {
+      const [adsDaily, adsRevenue] = await Promise.all([
+        ga4RunReport(analytics, {
+          property,
+          requestBody: {
+            dateRanges: [windows.current],
+            dimensions: [{ name: 'date' }],
+            metrics: [{ name: 'eventCount' }],
+            dimensionFilter: googleAdsEventFilter(goalNames),
+            limit: '1000',
+          },
+        }),
+        goalNames.includes('purchase')
+          ? ga4RunReport(analytics, {
+            property,
+            requestBody: {
+              dateRanges: [windows.current],
+              metrics: [{ name: 'purchaseRevenue' }],
+              dimensionFilter: googleAdsEventFilter(['purchase']),
+            },
+          })
+          : Promise.resolve(null),
+      ]);
+      const byDate = countsByIsoDate(adsDaily.data.rows);
+      const value = adsRevenue ? parseGa4Metric(adsRevenue.data.rows?.[0]?.metricValues?.[0]?.value) : undefined;
+      googleAdsGa4 = {
+        conversions: Object.values(byDate).reduce((sum, count) => sum + count, 0),
+        ...(value !== undefined ? { value } : {}),
+        daily: { byDate },
+      };
+    } catch (error) {
+      console.warn('[Abschlüsse] Anzeigen laut GA4 nicht verfügbar (ignoriert):', error instanceof Error ? error.message : error);
+    }
+  }
+
   return buildConversionGoals(setup, {
     totals, daily, channels, withPreviousYear: true, revenue, pages, confirmationPaths: confirmation, items,
-    // Ohne diese Markierung rechnet das Dashboard die Conversions aus Google Ads nicht dazu.
+    // Ohne diese Markierung rechnet das Dashboard die Conversions über Anzeigen nicht dazu.
     excludesGoogleAds: excludeGoogleAds,
+    ...(googleAdsGa4 ? { googleAdsGa4 } : {}),
   });
 }
 

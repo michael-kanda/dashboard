@@ -12,7 +12,7 @@ export interface DailyActivityDay {
   visitors: number;
   /** Nur gesetzt, wenn im Projekt Abschlüsse & Anfragen zugeordnet sind. */
   conversions?: number;
-  /** Conversions laut Google Ads; nur, wenn conversions ohne Google-Anzeigen gezählt sind. */
+  /** Conversions über Google-Anzeigen (Sheet oder GA4); nur, wenn conversions ohne Google-Anzeigen gezählt sind. */
   adsConversions?: number;
 }
 
@@ -25,8 +25,12 @@ export interface DailyActivityData {
   hasConversions: boolean;
   /** Abschlüsse ohne Besuche über Google-Anzeigen (Projekt mit Bereich Google Ads) */
   excludesGoogleAds?: boolean;
-  /** Erster Tag mit Conversions aus Google Ads; gesetzt, sobald sie dazugerechnet sind */
+  /** Erster Tag mit Conversions über Google-Anzeigen; gesetzt, sobald sie dazugerechnet sind */
   googleAdsFrom?: string;
+  /** Woher die Conversions über Anzeigen kommen: 1. Google-Ads-Sheet, 2. GA4 */
+  googleAdsSource?: 'sheet' | 'ga4';
+  /** Die herausgerechneten Abschlüsse über Google-Anzeigen laut GA4, pro Tag (Quelle 2) */
+  googleAdsGa4?: { byDate: Record<string, number> };
 }
 
 export type DailyActivityMetric = 'visitors' | 'conversions';
@@ -118,20 +122,27 @@ function valueOf(day: DailyActivityDay, metric: DailyActivityMetric): number {
 }
 
 /**
- * Rechnet die Conversions aus Google Ads zu den Abschlüssen, wie in „Abschlüsse & Anfragen“: Website
- * ohne Anzeigen (GA4) plus Google Ads. Nur, wenn die Abschlüsse ohne Anzeigen gezählt sind, sonst
- * zählten sie doppelt. Vor dem ersten Tag im Sheet bleibt es bei der Website.
+ * Rechnet die Conversions über Google-Anzeigen zu den Abschlüssen, wie in „Abschlüsse & Anfragen“:
+ * Website ohne Anzeigen plus Anzeigen aus 1. dem Google-Ads-Sheet (sheetDaily) oder, ohne Sheet,
+ * 2. GA4. Nur, wenn die Abschlüsse ohne Anzeigen gezählt sind, sonst zählten sie doppelt. Vor dem
+ * ersten Tag im Sheet bleibt es bei der Website.
  */
 export function withGoogleAdsDaily(
   data: DailyActivityData,
-  daily?: { byDate: Record<string, number>; firstDataDate?: string },
+  sheetDaily?: { byDate: Record<string, number>; firstDataDate?: string },
+  /** false, wenn das Sheet die Quelle ist: dann keine GA4-Werte, auch wenn Tageswerte im Sheet fehlen */
+  options: { useGa4?: boolean } = {},
 ): DailyActivityData {
-  if (!data.excludesGoogleAds || !data.hasConversions || !daily) return data;
+  if (!data.excludesGoogleAds || !data.hasConversions) return data;
+  const source = sheetDaily ? 'sheet' as const : data.googleAdsGa4 && options.useGa4 !== false ? 'ga4' as const : undefined;
+  const daily: { byDate: Record<string, number>; firstDataDate?: string } | undefined = source === 'sheet' ? sheetDaily : data.googleAdsGa4;
+  if (!source || !daily) return data;
   const from = daily.firstDataDate && daily.firstDataDate > data.startDate ? daily.firstDataDate : data.startDate;
   if (from > data.endDate) return data;
   return {
     ...data,
     googleAdsFrom: from,
+    googleAdsSource: source,
     days: data.days.map((day) => (day.date >= from ? { ...day, adsConversions: daily.byDate[day.date] ?? 0 } : day)),
   };
 }

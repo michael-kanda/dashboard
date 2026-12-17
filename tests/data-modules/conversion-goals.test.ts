@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addGoogleAdsDaily,
+  googleAdsSourceLabel,
+  resolveGoogleAdsConversions,
   withGoogleAdsConversions,
   conversionGoalEventNames,
   buildConversionGoals,
@@ -476,4 +479,41 @@ test('Google Ads ohne Sheet zählt die festgelegten Abschlüsse, nicht alle Schl
   const ads = await readFile(new URL('../../src/lib/google/ads.ts', import.meta.url), 'utf8');
   const lookups = ads.match(/metrics: \[\{ name: conversionMetric \}\],\s*dimensionFilter: conversionFilter,/g) ?? [];
   assert.ok(lookups.length >= 4, `Gesamtwert und Kampagne, Anzeigengruppe, Suchbegriff gefiltert (gefunden: ${lookups.length})`);
+});
+
+test('Quelle der Anzeigen: 1. Sheet, 2. GA4, nur bei Abschlüssen ohne Anzeigen', () => {
+  const ga4 = { conversions: 4, value: 120, daily: { byDate: { '2026-12-01': 3, '2026-12-10': 1 } } };
+  const data = { excludesGoogleAds: true, googleAdsGa4: ga4 };
+
+  // Sheet mit Zahl geht vor, auch mit 0 Conversions
+  assert.deepEqual(resolveGoogleAdsConversions(data, { conversions: 6, value: 300, daily: { byDate: {} } }),
+    { source: 'sheet', conversions: 6, value: 300, daily: { byDate: {} } });
+  assert.equal(resolveGoogleAdsConversions(data, { conversions: 0 })?.source, 'sheet');
+  // Sheet ohne Zahl (Fehler, keine Daten): GA4
+  assert.deepEqual(resolveGoogleAdsConversions(data, { conversions: undefined }), { source: 'ga4', conversions: 4, value: 120, daily: ga4.daily });
+  assert.equal(resolveGoogleAdsConversions(data)?.source, 'ga4');
+  // Anzeigen schon in den Abschlüssen oder keine Quelle: nichts
+  assert.equal(resolveGoogleAdsConversions({ googleAdsGa4: ga4 }, { conversions: 6 }), undefined);
+  assert.equal(resolveGoogleAdsConversions({ excludesGoogleAds: true }), undefined);
+
+  assert.equal(googleAdsSourceLabel('sheet'), 'Google Ads');
+  assert.equal(googleAdsSourceLabel('ga4'), 'Google Analytics');
+});
+
+test('Verlauf: Website pro Tag plus Anzeigen pro Tag, nur im Zeitraum', () => {
+  // Website-Werte als Mitternacht in Wien (UTC+1), wie parseGa4Date sie auf einem Rechner in Wien liefert
+  const vienna = (date: string) => Date.parse(`${date}T00:00:00+01:00`);
+  const website = [{ date: vienna('2026-12-02'), value: 1 }, { date: vienna('2026-12-05'), value: 2 }];
+  const ads = { byDate: { '2026-11-30': 9, '2026-12-02': 1, '2026-12-03': 2, '2026-12-20': 5 } };
+  const merged = addGoogleAdsDaily(website, ads, '2026-12-01', '2026-12-16');
+  assert.deepEqual(merged, [
+    { date: vienna('2026-12-02'), value: 2 },
+    { date: vienna('2026-12-03'), value: 2 },
+    { date: vienna('2026-12-05'), value: 2 },
+  ]);
+  // Website-Reihe bleibt unverändert
+  assert.equal(website[0].value, 1);
+  // Erst ab dem ersten Tag der Quelle, ohne Anzeigen unverändert
+  assert.deepEqual(addGoogleAdsDaily(website, { ...ads, firstDataDate: '2026-12-03' }, '2026-12-01', '2026-12-16').map((point) => point.value), [1, 2, 2]);
+  assert.equal(addGoogleAdsDaily(website, undefined, '2026-12-01', '2026-12-16'), website);
 });

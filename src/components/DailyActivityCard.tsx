@@ -69,7 +69,7 @@ function monthLabelsFor(mondays: string[]): string[] {
 function valueText(value: number, metric: DailyActivityMetric, ads?: number) {
   if (metric === 'visitors') return `${numberFormat.format(value)} Besucher`;
   const text = `${countFormat.format(value)} ${value === 1 ? 'Abschluss oder Anfrage' : 'Abschlüsse und Anfragen'}`;
-  return ads ? `${text} (Website ${countFormat.format(value - ads)}, Google Ads ${countFormat.format(ads)})` : text;
+  return ads ? `${text} (Website ${countFormat.format(value - ads)}, Google-Anzeigen ${countFormat.format(ads)})` : text;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -92,7 +92,7 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
   const monthLabels = useMemo(() => monthLabelsFor(weeks.map((week) => week[0].date)), [weeks]);
   const columns = `1.5rem repeat(${weeks.length}, minmax(0, 1fr))`;
   const endLabel = utc(data.endDate).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-  // Mit Google Ads: Website ohne Anzeigen plus Conversions aus Google Ads, wie in „Abschlüsse & Anfragen“.
+  // Mit Google Ads: Website ohne Anzeigen plus Anzeigen aus Sheet oder GA4, wie in „Abschlüsse & Anfragen“.
   const withAds = activeMetric === 'conversions' && data.googleAdsFrom !== undefined;
   const firstCounted = weeks.flat().find((cell) => cell.value !== null)?.date;
   const adsLater = withAds && firstCounted !== undefined && data.googleAdsFrom! > firstCounted;
@@ -184,7 +184,7 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full" style={adsRing} aria-hidden="true" />
-                Tag mit Conversion aus Google Ads
+                {data.googleAdsSource === 'ga4' ? 'Tag mit Abschluss über Google-Anzeigen (Google Analytics)' : 'Tag mit Conversion aus Google Ads'}
               </span>
               {adsLater && <span>Google Ads ab {formatDay(data.googleAdsFrom!)}</span>}
             </div>
@@ -238,7 +238,9 @@ export default function DailyActivityCard({ data }: { data: DailyActivityData })
           {activeMetric === 'visitors'
             ? 'Quelle: Google Analytics. Wer an mehreren Tagen kommt, zählt an jedem Tag. Deshalb steht hier keine Summe.'
             : withAds
-              ? 'Gezählt wie bei Abschlüsse & Anfragen: Website ohne Besuche über Google-Anzeigen laut Google Analytics, dazu die Conversions laut Google Ads. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'
+              ? data.googleAdsSource === 'ga4'
+                ? 'Gezählt wie bei Abschlüsse & Anfragen: Website ohne Anzeigen und Abschlüsse über Google-Anzeigen, beides laut Google Analytics. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'
+                : 'Gezählt wie bei Abschlüsse & Anfragen: Website ohne Besuche über Google-Anzeigen laut Google Analytics, dazu die Conversions laut Google Ads. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'
               : 'Quelle: Google Analytics, gezählt wie bei Abschlüsse & Anfragen. Die Farbe zeigt 0, 1, 2, 3 und 4 oder mehr pro Tag.'}
         </span>
       </p>
