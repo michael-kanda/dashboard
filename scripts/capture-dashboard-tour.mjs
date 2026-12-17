@@ -24,9 +24,13 @@ const PORT = 9333;
 const WIDTH = 1280;
 const SCALE = 2;
 const PAD = 16;
-// So hoch, dass die ganze Demo ohne Scrollen hineinpasst. Ein Nachvergrößern beim Foto
-// würde die Diagramme neu zeichnen lassen, sie wären dann leer.
-const VIEWPORT_HEIGHT = 7000;
+// Die ganze Demo muss ohne Scrollen ins Fenster passen: Was unterhalb liegt, zeichnet Chrome
+// nicht, das Foto bliebe dort leer. Ein Nachvergrößern beim Foto würde die Diagramme neu
+// zeichnen lassen, sie wären dann ebenfalls leer. Deshalb misst openDemo die Seite beim
+// ersten Laden und stellt die Höhe vor dem eigentlichen Laden ein (mit Reserve für
+// aufgeklappte Abschnitte). Startwert, bis gemessen ist:
+let viewportHeight = 7000;
+const VIEWPORT_RESERVE = 2000;
 // Bildschirm des Laptops im Hero: 16:10 bei 1280 Breite
 const LAPTOP_HEIGHT = 800;
 const LIST_ONLY = process.argv.includes('--list');
@@ -104,10 +108,27 @@ async function waitForStableLayout(send) {
   await sleep(1000);
 }
 
+function setViewport(send, height) {
+  return send('Emulation.setDeviceMetricsOverride', {
+    width: WIDTH,
+    height,
+    deviceScaleFactor: SCALE,
+    mobile: false,
+  });
+}
+
 async function openDemo(send, theme) {
   await send('Page.navigate', { url: `${BASE_URL}${DEMO_PATH}` });
   await waitFor(send, "document.readyState === 'complete'");
   await evaluate(send, `localStorage.setItem('datapeak-theme', '${theme}'); true`);
+  // Höhe der Demo messen und das Fenster vor dem Neuladen passend machen
+  await waitFor(send, `!!document.getElementById('${TOUR_STEPS[0].sectionIds[0]}')`);
+  await waitForStableLayout(send);
+  const needed = (await evaluate(send, 'document.documentElement.scrollHeight')) + VIEWPORT_RESERVE;
+  if (needed > viewportHeight) {
+    viewportHeight = needed;
+    await setViewport(send, viewportHeight);
+  }
   await send('Page.reload', { ignoreCache: true });
   await waitFor(send, "document.readyState === 'complete'");
   await waitFor(send, `!!document.getElementById('${TOUR_STEPS[0].sectionIds[0]}')`);
@@ -173,12 +194,7 @@ async function main() {
     await ready;
     await send('Page.enable');
     await send('Runtime.enable');
-    await send('Emulation.setDeviceMetricsOverride', {
-      width: WIDTH,
-      height: VIEWPORT_HEIGHT,
-      deviceScaleFactor: SCALE,
-      mobile: false,
-    });
+    await setViewport(send, viewportHeight);
 
     if (LIST_ONLY) {
       await openDemo(send, 'light');
@@ -281,6 +297,10 @@ async function main() {
           console.warn(`Übersprungen: ${step.id} fehlt in der Demo`);
           continue;
         }
+        // Liegt der Bereich unter dem Fensterrand, wäre das Bild (teilweise) leer
+        if (rect.y + rect.height + PAD > viewportHeight) {
+          throw new Error(`${step.id} reicht bis ${Math.round(rect.y + rect.height)} px, das Fenster nur bis ${viewportHeight} px`);
+        }
         const clip = {
           x: Math.max(0, rect.x - PAD),
           y: Math.max(0, rect.y - PAD),
@@ -300,7 +320,7 @@ async function main() {
       // Seitenleiste für den Laptop extra: In der Demo bleibt sie beim Scrollen stehen, im langen
       // Bild würde sie mitwandern. Aufgenommen bei Laptop-Höhe (16:10), damit unten Drucken,
       // Darstellung und Anmelden zu sehen sind. Zuletzt, weil das Umstellen die Diagramme neu zeichnet.
-      await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: LAPTOP_HEIGHT, deviceScaleFactor: SCALE, mobile: false });
+      await setViewport(send, LAPTOP_HEIGHT);
       await sleep(1500);
       const sidebar = await evaluate(send, `(() => { const r = document.querySelector('aside')?.getBoundingClientRect(); return r ? { width: r.width } : null; })()`);
       if (sidebar) {
@@ -318,7 +338,7 @@ async function main() {
       } else {
         console.warn('Übersprungen: Seitenleiste (aside) fehlt in der Demo');
       }
-      await send('Emulation.setDeviceMetricsOverride', { width: WIDTH, height: VIEWPORT_HEIGHT, deviceScaleFactor: SCALE, mobile: false });
+      await setViewport(send, viewportHeight);
     }
     close();
   } finally {
