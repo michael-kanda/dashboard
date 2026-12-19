@@ -23,6 +23,7 @@ export default async function MarketingFooter() {
             <a key={item.id} href={`/#${item.id}`} className={linkClass}>{item.label}</a>
           ))}
           <a href={HANDBOOK_PATH} download={HANDBOOK_FILENAME} className={linkClass}>Handbuch</a>
+          <a href="https://www.ki-markencheck.at/" target="_blank" rel="noopener" className={linkClass}>KI-Markencheck</a>
         </nav>
         <div className="flex flex-wrap items-start justify-center gap-x-4 gap-y-3">
           <ThemeSwitch />
