@@ -4,6 +4,8 @@
 // Besucher pro Tag werden bewusst nicht zu einer Summe addiert: Wer an zwei Tagen kommt, zählt an
 // beiden Tagen. Eine Summe würde mehr Menschen vorgaukeln, als die Website hatte.
 
+import { wholeDailyCounts } from './whole-daily-counts.ts';
+
 export const DAILY_ACTIVITY_WEEKS = 26;
 
 export interface DailyActivityDay {
@@ -139,11 +141,14 @@ export function withGoogleAdsDaily(
   if (!source || !daily) return data;
   const from = daily.firstDataDate && daily.firstDataDate > data.startDate ? daily.firstDataDate : data.startDate;
   if (from > data.endDate) return data;
+  // Ganze Abschlüsse pro Tag; die Summe im Kalender bleibt gleich
+  const inWindow = Object.fromEntries(Object.entries(daily.byDate).filter(([date]) => date >= from && date <= data.endDate));
+  const byDate = wholeDailyCounts(inWindow);
   return {
     ...data,
     googleAdsFrom: from,
     googleAdsSource: source,
-    days: data.days.map((day) => (day.date >= from ? { ...day, adsConversions: daily.byDate[day.date] ?? 0 } : day)),
+    days: data.days.map((day) => (day.date >= from ? { ...day, adsConversions: byDate[day.date] ?? 0 } : day)),
   };
 }
 

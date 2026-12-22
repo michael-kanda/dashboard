@@ -5,6 +5,7 @@
 // (Spalte users.conversion_setup, Migration 026). Reine Funktionen ohne Datenbank und ohne
 // @/-Importe, damit Tests, Admin-Formular und Datenabgleich sie gemeinsam nutzen.
 import { channelLabel, isPaidChannel } from './channel-labels.ts';
+import { wholeDailyCounts } from './whole-daily-counts.ts';
 
 export type ConversionProjectType = 'shop' | 'service' | 'both';
 
@@ -170,8 +171,9 @@ export function addGoogleAdsDaily(
   const start = ads.firstDataDate && ads.firstDataDate > from ? ads.firstDataDate : from;
   const offset = daily.length ? daily[0].date - Date.parse(`${dayKey(daily[0].date)}T00:00:00Z`) : 0;
   const byKey = new Map(daily.map((point) => [dayKey(point.date), { ...point }]));
-  for (const [date, value] of Object.entries(ads.byDate)) {
-    if (date < start || date > to || !(value > 0)) continue;
+  // Ganze Abschlüsse pro Tag, Summe im Zeitraum unverändert
+  const inPeriod = Object.fromEntries(Object.entries(ads.byDate).filter(([date]) => date >= start && date <= to));
+  for (const [date, value] of Object.entries(wholeDailyCounts(inPeriod))) {
     const point = byKey.get(date);
     if (point) point.value += value;
     else byKey.set(date, { date: Date.parse(`${date}T00:00:00Z`) + offset, value });

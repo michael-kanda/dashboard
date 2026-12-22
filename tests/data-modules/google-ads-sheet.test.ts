@@ -103,3 +103,25 @@ test('Conversion-Wert aus dem Sheet: nur mit Spalte, erste Ebene mit Spalte zäh
   // Kampagnen ohne Spalte, Anzeigengruppen mit Spalte: nur diese eine Ebene
   assert.equal(sumGoogleAdsConversionValue([[{ Kampagne: 'A' }], [{ Kampagne: 'A', 'Conv. value': '50' }], [{ 'Conv. value': '50' }]]), 50);
 });
+
+test('Conversions pro Tag am Tag der Anfrage, wenn das Sheet „nach Conv.-Zeit“ hat; Summen bleiben bei Conversions', () => {
+  // Ein Abschluss: Klicks am 11. und 16. Dez., Anfrage am 18. Dez. (wie bei anwalt-hofer.at)
+  const campaigns = [
+    { Datum: '2026-12-11', Kampagne: 'Suche', Conversions: '0,333336', 'Conversions (nach Conv.-Zeit)': '0' },
+    { Datum: '2026-12-16', Kampagne: 'PMax', Conversions: '0,666664', 'Conversions (nach Conv.-Zeit)': '0' },
+    { Datum: '2026-12-18', Kampagne: 'Suche', Conversions: '0', 'Conversions (nach Conv.-Zeit)': '0,333336' },
+    { Datum: '2026-12-18', Kampagne: 'PMax', Conversions: '0', 'Conversions (nach Conv.-Zeit)': '0,666664' },
+  ];
+  const result = googleAdsDailyConversions([campaigns], '2026-12-01', '2026-12-21');
+  assert.equal(result.byConversionDate, true);
+  assert.deepEqual(Object.keys(result.byDate), ['2026-12-18']);
+  assert.ok(Math.abs(result.byDate['2026-12-18'] - 1) < 1e-9);
+
+  // Summen: „Conversions“ wie in Google Ads, auch wenn die zweite Spalte davor steht
+  assert.equal(readGoogleAdsConversions({ 'Conversions (nach Conv.-Zeit)': '3', Conversions: '2' }), 2);
+
+  // Altes Sheet ohne die Spalte: wie bisher am Tag des Klicks
+  const old = googleAdsDailyConversions([[{ Datum: '2026-12-16', Kampagne: 'A', Conversions: '1' }]], '2026-12-01', '2026-12-21');
+  assert.equal(old.byConversionDate, undefined);
+  assert.deepEqual(old.byDate, { '2026-12-16': 1 });
+});

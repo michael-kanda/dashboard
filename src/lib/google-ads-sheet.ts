@@ -3,7 +3,8 @@ import type { GoogleAdsRow } from '@/lib/dashboard-shared';
 // 3: Conversions pro Tag für den Kalender „Wann kommen Ihre Besucher?“
 // 4: Conversion-Wert (Umsatz laut Google Ads), falls das Sheet die Spalte hat
 // 5: Tageswerte auch für einen Zeitraum länger als 26 Wochen (Verlauf)
-export const GOOGLE_ADS_SHEET_DATA_VERSION = 5;
+// 6: Tageswerte am Tag der Anfrage (Spalte „Conversions (nach Conv.-Zeit)“), falls das Sheet sie hat
+export const GOOGLE_ADS_SHEET_DATA_VERSION = 6;
 
 /** Conversions aus Google Ads pro Tag, für den Kalender. */
 export interface GoogleAdsDailyConversions {
@@ -14,6 +15,8 @@ export interface GoogleAdsDailyConversions {
   firstDataDate?: string;
   /** Nur Tage mit Conversions */
   byDate: Record<string, number>;
+  /** true: am Tag der Anfrage (Conversion-Zeit); sonst am Tag des Anzeigen-Klicks */
+  byConversionDate?: boolean;
 }
 
 export type GoogleAdsSheetRawRow = Record<string, string>;
@@ -23,9 +26,19 @@ const CONVERSION_HEADERS = [
   'Conversionen',
   'Konversionen',
   'Conv.',
-  'Conversions (nach Conv.-Zeit)',
   'Alle Conversions',
   'All conversions',
+];
+
+/**
+ * Conversions am Tag der Conversion statt am Tag des Klicks (Google Ads: „Conversions (nach Conv.-Zeit)“,
+ * API metrics.conversions_by_conversion_date). Nur für Tageswerte; die Summen bleiben bei „Conversions“
+ * wie in der Google-Ads-Oberfläche.
+ */
+const CONVERSION_DATE_HEADERS = [
+  'Conversions (nach Conv.-Zeit)',
+  'Conversions (by conv. time)',
+  'Conv. (by conv. time)',
 ];
 
 /** Spalte mit dem Conversion-Wert (Umsatz laut Google Ads), so wie das Ads-Script sie benennt. */
@@ -82,9 +95,13 @@ export function readGoogleAdsSheetNumber(
   row: GoogleAdsSheetRawRow,
   headers: string[],
 ): number {
-  const normalizedHeaders = new Set(headers.map(normalizeHeader));
-  const match = Object.entries(row).find(([header]) => normalizedHeaders.has(normalizeHeader(header)));
-  return parseGoogleAdsSheetNumber(match?.[1]);
+  // Reihenfolge der Liste entscheidet, nicht die der Spalten im Sheet
+  const entries = Object.entries(row).map(([header, value]) => [normalizeHeader(header), value] as const);
+  for (const header of headers.map(normalizeHeader)) {
+    const match = entries.find(([key]) => key === header);
+    if (match) return parseGoogleAdsSheetNumber(match[1]);
+  }
+  return 0;
 }
 
 export function readGoogleAdsConversions(row: GoogleAdsSheetRawRow): number {
@@ -114,10 +131,16 @@ export function sheetIsoDate(value: string | undefined): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
 }
 
+function hasColumn(rows: GoogleAdsSheetRawRow[], headers: string[]): boolean {
+  const wanted = new Set(headers.map(normalizeHeader));
+  return rows.some((row) => Object.keys(row).some((key) => wanted.has(normalizeHeader(key))));
+}
+
 /**
- * Conversions pro Tag im Fenster des Kalenders. Wie bei den Summen zählt die Kampagnenebene; liefert
- * sie im Fenster keine Conversions, die erste Detailebene mit Conversions (Anzeigengruppen, Anzeigen,
- * Suchanfragen), damit Kalender und Summe dieselbe Quelle haben.
+ * Conversions pro Tag im Fenster des Kalenders. Hat das Kampagnen-Blatt die Spalte „Conversions (nach
+ * Conv.-Zeit)“, zählt sie: Dann steht jede Conversion am Tag der Anfrage. Sonst wie bei den Summen
+ * „Conversions“ (Tag des Klicks); liefert die Kampagnenebene im Fenster keine Conversions, die erste
+ * Detailebene mit Conversions (Anzeigengruppen, Anzeigen, Suchanfragen).
  */
 export function googleAdsDailyConversions(
   levels: GoogleAdsSheetRawRow[][],
@@ -129,11 +152,12 @@ export function googleAdsDailyConversions(
     .map((row) => sheetIsoDate(row['Datum']))
     .filter((date): date is string => Boolean(date))
     .sort()[0];
-  const inWindow = (rows: GoogleAdsSheetRawRow[]) => rows
-    .map((row) => ({ date: sheetIsoDate(row['Datum']), value: readGoogleAdsConversions(row) }))
+  const byConversionDate = hasColumn(campaigns, CONVERSION_DATE_HEADERS);
+  const inWindow = (rows: GoogleAdsSheetRawRow[], headers = CONVERSION_HEADERS) => rows
+    .map((row) => ({ date: sheetIsoDate(row['Datum']), value: readGoogleAdsSheetNumber(row, headers) }))
     .filter((row): row is { date: string; value: number } => Boolean(row.date) && row.date! >= startDate && row.date! <= endDate);
-  let chosen = inWindow(campaigns);
-  if (!chosen.some((row) => row.value > 0)) {
+  let chosen = byConversionDate ? inWindow(campaigns, CONVERSION_DATE_HEADERS) : inWindow(campaigns);
+  if (!byConversionDate && !chosen.some((row) => row.value > 0)) {
     for (const rows of levels.slice(1)) {
       const candidate = inWindow(rows);
       if (candidate.some((row) => row.value > 0)) {
@@ -146,7 +170,13 @@ export function googleAdsDailyConversions(
   for (const row of chosen) {
     if (row.value > 0) byDate[row.date] = (byDate[row.date] ?? 0) + row.value;
   }
-  return { startDate, endDate, ...(firstDataDate ? { firstDataDate } : {}), byDate };
+  return {
+    startDate,
+    endDate,
+    ...(firstDataDate ? { firstDataDate } : {}),
+    byDate,
+    ...(byConversionDate ? { byConversionDate: true } : {}),
+  };
 }
 
 function sumConversions(rows: GoogleAdsRow[]) {
