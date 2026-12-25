@@ -11,7 +11,7 @@ import type { DailyWeather } from '@/lib/weather';
 import type { AiTrafficDetailData } from '@/types/ai-traffic-detail';
 import { getDateRangeLabel } from './date-range';
 import { analyticsSourceNote } from '@/lib/vercel-analytics/ai-note';
-import { conversionGoalsChatContext } from '@/lib/conversion-goals';
+import { conversionGoalsChatContext } from '@/lib/conversion-goals-chat';
 import { brandSplitChatContext } from '@/lib/brand-split';
 import { visitorBreakdownChatContext } from '@/lib/visitor-breakdown';
 import { genAiPromptSummary } from '@/lib/google/gsc-genai';
