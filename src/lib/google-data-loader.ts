@@ -1,12 +1,9 @@
 
 import { sql } from '@vercel/postgres';
 import { type User } from '@/lib/schemas';
-import { getSearchConsoleData, getGoogleGenAiPerformanceData, getAnalyticsData, getPaidSearchData, getTopQueries, getAiTrafficData, getGa4DimensionReport, getLandingPageMetricsForPaths, getTopConvertingPages, getGscPageCtr, getGscPageTotals, getQueriesByLandingPageObject, getGoogleAdsReport, getGoogleAdsFromSheet, getGoogleAdsGa4Supplement, getPromptLikeQueries, DEFAULT_PROMPT_TRACKING_MIN_WORDS, type GoogleAdsData } from '@/lib/google-api';
+import { getSearchConsoleData, getAnalyticsData, getPaidSearchData, getTopQueries, getAiTrafficData, getGa4DimensionReport, getLandingPageMetricsForPaths, getTopConvertingPages, getGscPageCtr, getQueriesByLandingPageObject, getGoogleAdsReport, getGoogleAdsFromSheet, getGoogleAdsGa4Supplement, getPromptLikeQueries, DEFAULT_PROMPT_TRACKING_MIN_WORDS, type GoogleAdsData } from '@/lib/google-api';
 import type { AiTrafficData } from '@/types/ai-traffic';
-import { normalizeManualGoogleGenAiData } from '@/lib/google-genai-manual';
-import { emptyGoogleGenAiPerformance, isGenAiRangeFullyCovered } from '@/lib/google/gsc-genai';
-import { buildGenAiDisplacement, selectDisplacementCandidates } from '@/lib/google/genai-displacement';
-import { addDisplacementTips } from '@/lib/genai-displacement-tips';
+import { loadGoogleGenAi } from '@/lib/google/genai-loader';
 import { ProjectDashboardData, TOP_QUERIES_DATA_VERSION, ChartEntry, ApiErrorStatus, ConvertingPageData, LandingPageQueries, PromptTrackingResult, PromptTrackingPrevious } from '@/lib/dashboard-shared';
 import type { GoogleGenAiPerformanceData } from '@/lib/dashboard-shared';
 import type { TopQueryData, ChartPoint } from '@/types/dashboard';
@@ -158,80 +155,10 @@ async function loadGoogleData(
       // pro URL erhöhen nur die lokale Auswertung, nicht die API-Last.
       landingPageQueries = await getQueriesByLandingPageObject(user.gsc_site_url, startDateStr, endDateStr, 20);
 
-      try {
-        // Vergleich nur, wenn Google für den ganzen Vorzeitraum GenAI-Daten hat (ab 18.05.2026).
-        const [genAiFetched, genAiPrevious] = await Promise.all([
-          getGoogleGenAiPerformanceData(user.gsc_site_url, startDateStr, endDateStr),
-          isGenAiRangeFullyCovered(prevStartStr)
-            ? getGoogleGenAiPerformanceData(user.gsc_site_url, prevStartStr, prevEndStr)
-            : Promise.resolve(null),
-        ]);
-        let genAiCurrent = genAiFetched;
-        // Schutz: Liefert die API mit scope dieselbe Summe wie ohne, wurde scope ignoriert.
-        // Dann lieber nichts zeigen als die Gesamtzahlen als KI-Zahlen auszugeben.
-        const gscImpressionsTotal = gscRaw.impressions?.total || 0;
-        if (
-          genAiCurrent.status === 'available'
-          && !genAiCurrent.availableFrom
-          && gscImpressionsTotal > 0
-          && genAiCurrent.totalImpressions === gscImpressionsTotal
-        ) {
-          console.error('[Google GenAI] scope=generativeAi liefert die Gesamtsumme, Daten verworfen.');
-          apiErrors.genAi = 'GenAI-Abfrage lieferte Gesamtzahlen (scope ignoriert)';
-          genAiCurrent = emptyGoogleGenAiPerformance(
-            'api_unsupported',
-            'Google hat die Zahlen zu KI-Antworten für diese Website gerade nicht getrennt geliefert. Beim nächsten Abgleich versuchen wir es erneut.',
-          );
-        }
-        const canCompare = genAiCurrent.status !== 'api_unsupported'
-          && genAiPrevious !== null
-          && genAiPrevious.status !== 'api_unsupported';
-        googleGenAi = {
-          ...genAiCurrent,
-          impressionsChange: canCompare
-            ? calculateChange(genAiCurrent.totalImpressions, genAiPrevious.totalImpressions)
-            : undefined,
-          clicksChange: canCompare
-            ? calculateChange(genAiCurrent.totalClicks ?? 0, genAiPrevious.totalClicks ?? 0)
-            : undefined,
-        };
-
-        // KI-Verdrängungs-Check: nur mit vollständigem Vorzeitraum und Seitenzahlen beider Zeiträume.
-        if (canCompare && genAiCurrent.status === 'available' && genAiCurrent.topPages.length > 0) {
-          try {
-            const candidates = selectDisplacementCandidates(genAiCurrent.topPages, genAiPrevious.topPages);
-            if (candidates.length > 0) {
-              const [overall, overallPrevious] = await Promise.all([
-                getGscPageTotals(user.gsc_site_url, candidates, startDateStr, endDateStr),
-                getGscPageTotals(user.gsc_site_url, candidates, prevStartStr, prevEndStr),
-              ]);
-              const displacement = buildGenAiDisplacement({
-                genAiPages: genAiCurrent.topPages.filter((page) => candidates.includes(page.key)),
-                genAiPagesPrevious: genAiPrevious.topPages,
-                overall,
-                overallPrevious,
-              });
-              displacement.items = await addDisplacementTips(displacement.items, landingPageQueries, user.domain);
-              googleGenAi.displacement = displacement;
-            } else {
-              googleGenAi.displacement = { items: [], checkedPages: 0 };
-            }
-          } catch (e: unknown) {
-            console.warn('[KI-Verdrängung] Fehler (ignoriert):', e);
-          }
-        }
-      } catch (e: unknown) {
-        console.warn('[Google GenAI] Fehler (ignoriert):', e);
-        apiErrors.genAi = errorFields(e).message || 'Google GenAI Report nicht verfügbar';
-      }
-
-      const manualGenAi = normalizeManualGoogleGenAiData(user.google_genai_manual_data);
-      // Manueller Export nur noch als Notlösung, wenn die API selbst fehlschlägt.
-      // Liefert sie keine Zeilen, hatte die Website schlicht keine KI-Einblendungen.
-      if (manualGenAi && (!googleGenAi || googleGenAi.status === 'api_unsupported')) {
-        googleGenAi = manualGenAi;
-        logger.info('[Google GenAI] Nutze manuellen GSC-Export-Fallback.');
-      }
+      googleGenAi = await loadGoogleGenAi(user, user.gsc_site_url, reportingWindow, {
+        gscImpressionsTotal: gscRaw.impressions?.total || 0,
+        landingPageQueries,
+      }, apiErrors);
 
       // Marken-Begriffe für Fragen-Radar und Marken-Aufteilung der Klicks (einmal laden)
       let brandKeywords: string[] | null = null;
