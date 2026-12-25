@@ -340,7 +340,7 @@ export default async function LandingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }}
       />
       {/* ── Hero ─────────────────────────────────────────── */}
-      <section className="mx-auto grid max-w-[1120px] items-center gap-12 px-4 pb-20 pt-14 sm:px-6 md:pt-20 lg:grid-cols-[1fr_1.05fr]">
+      <section className="mx-auto grid min-h-[80vh] max-w-[1120px] content-center items-center gap-12 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1fr_1.05fr]">
         <div>
           <Eyebrow>SEO- und KI-Sichtbarkeit</Eyebrow>
           <h1 className="text-[calc(clamp(42px,6.4vw,72px)*var(--dp-fs-heading))] font-bold leading-[1.02] tracking-[-0.035em] text-heading">
