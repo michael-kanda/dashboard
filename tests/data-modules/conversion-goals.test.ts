@@ -11,7 +11,6 @@ import {
   contactItemLabel,
   contactKindsLabel,
   conversionSubject,
-  conversionGoalsChatContext,
   conversionChange,
   entrySearchTerms,
   hasConversionGoals,
@@ -24,6 +23,7 @@ import {
   weeklyTotals,
   type ConversionSetup,
 } from '../../src/lib/conversion-goals.ts';
+import { conversionGoalsChatContext } from '../../src/lib/conversion-goals-chat.ts';
 
 const setup: ConversionSetup = {
   projectType: 'service',
@@ -393,7 +393,7 @@ test('Kontakt-Zeile: Art der Signale unabhängig von den Namen', () => {
 });
 
 test('DataMax-Kontext: Summe, Arten mit Seiten und Suchbegriffen, Kontakte getrennt', async () => {
-  const { conversionGoalsChatContext } = await import('../../src/lib/conversion-goals.ts');
+  const { conversionGoalsChatContext } = await import('../../src/lib/conversion-goals-chat.ts');
   const text = conversionGoalsChatContext({
     total: { current: 53, previous: 45, previousYear: 40 },
     goals: [{ label: 'Formular-Anfrage', current: 41, previous: 35, pages: [{ path: '/scheidung', count: 15 }] }],
