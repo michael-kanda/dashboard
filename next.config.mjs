@@ -1,11 +1,15 @@
 // next.config.mjs
-import { buildCsp, CSP_HEADER } from './src/lib/csp.mjs';
+import { buildCsp, CSP_HEADER_APP, CSP_HEADER_MARKETING } from './src/lib/csp.mjs';
 const disableSentryBuild = process.env.DISABLE_SENTRY_BUILD === '1';
 const enableSentryBuild = process.env.DISABLE_SENTRY_BUILD !== '1'
   && (process.env.VERCEL === '1' || process.env.CI === 'true');
 const withSentryConfig = enableSentryBuild
   ? (await import('@sentry/nextjs/config')).withSentryConfig
   : (config) => config;
+
+const isDev = process.env.NODE_ENV === 'development';
+// Landingpage: www.datapeak.at, lokal marketing.localhost
+const MARKETING_HOST = { type: 'host', value: '(www\\.)?datapeak\\.at|marketing\\.localhost' };
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -48,7 +52,7 @@ const nextConfig = {
   // Das Dashboard auf app.datapeak.at, vercel.app und Previews sind noindex.
   async headers() {
     return [
-      // Sicherheits-Header für alle Seiten. HSTS setzt Vercel selbst (max-age=63072000).
+      // Sicherheits-Header für alle Seiten.
       // Keine fremde Seite darf DataPeak einbetten (Schutz vor Clickjacking, z. B. auf der Anmeldeseite).
       {
         source: '/:path*',
@@ -58,16 +62,25 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()' },
-          // Vollständige Policy, vorerst nur beobachtend (src/lib/csp.mjs)
-          { key: CSP_HEADER, value: buildCsp({ isDev: process.env.NODE_ENV === 'development' }) },
+          // Ersetzt den Vercel-Standard (gleiche Dauer, ohne includeSubDomains). Ohne preload: Der Eintrag
+          // in den Browser-Listen gilt für alle Subdomains und lässt sich nur sehr langsam zurücknehmen.
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          // Fremde Fenster und Popups bekommen keinen Zugriff auf das DataPeak-Fenster (window.opener).
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
         ],
       },
-      // Landingpage (www.datapeak.at, lokal marketing.localhost): zusätzlich der Chatbot Charlotte.
-      // Steht nach der allgemeinen Regel und ersetzt deren Policy.
+      // Dashboard: vollständige Policy, vorerst nur beobachtend (src/lib/csp.mjs)
       {
         source: '/:path*',
-        has: [{ type: 'host', value: '(www\\.)?datapeak\\.at|marketing\\.localhost' }],
-        headers: [{ key: CSP_HEADER, value: buildCsp({ isDev: process.env.NODE_ENV === 'development', charlotte: true }) }],
+        missing: [MARKETING_HOST],
+        headers: [{ key: CSP_HEADER_APP, value: buildCsp({ isDev }) }],
+      },
+      // Landingpage: vollständige Policy scharf, zusätzlich mit dem Chatbot Charlotte.
+      // Steht nach der allgemeinen Regel und ersetzt deren kurze Policy.
+      {
+        source: '/:path*',
+        has: [MARKETING_HOST],
+        headers: [{ key: CSP_HEADER_MARKETING, value: buildCsp({ isDev, charlotte: true }) }],
       },
       {
         source: '/:path*',
