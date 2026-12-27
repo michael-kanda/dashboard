@@ -1,7 +1,6 @@
 // Token für Gastlinks: zufällig, URL-tauglich; in der Datenbank liegt nur der SHA-256-Hash.
 import { createHash, randomBytes } from 'node:crypto';
 
-export const SHARE_LINK_TTL_HOURS = 24;
 export const GUEST_ROLE = 'GAST';
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;

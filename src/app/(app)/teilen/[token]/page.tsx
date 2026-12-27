@@ -50,7 +50,7 @@ export default async function SharedProjectPage(
     return (
       <Notice
         title="Link abgelaufen oder ungültig"
-        text="Gastlinks gelten 24 Stunden. Bitte fordern Sie bei Ihrer Ansprechperson einen neuen Link an."
+        text="Gastlinks gelten nur für begrenzte Zeit. Bitte fordern Sie bei Ihrer Ansprechperson einen neuen Link an."
       />
     );
   }

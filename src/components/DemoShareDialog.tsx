@@ -29,8 +29,8 @@ export default function DemoShareDialog({ open, onClose }: { open: boolean; onCl
       <div className="space-y-3 text-15 text-body">
         <p>
           In echten Projekten erstellt dieser Knopf einen Gastlink: Wer ihn hat, sieht das Projekt
-          24 Stunden lang ohne Anmeldung, nur zum Lesen. Danach läuft er ab, und Sie können ihn
-          jederzeit vorher widerrufen.
+          ohne Anmeldung, nur zum Lesen. Sie wählen, ob er 24 Stunden, 48 Stunden, 3 Tage oder
+          4 Wochen gilt, und können ihn jederzeit vorher widerrufen.
         </p>
         <p>Die Demo ist ohnehin öffentlich. Teilen Sie dafür einfach diese Adresse:</p>
         <div className="space-y-1.5">

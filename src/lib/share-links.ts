@@ -1,10 +1,11 @@
 // Gastlinks anlegen, auflösen und widerrufen (Tabelle project_share_links, Migration 009).
 import { sql } from '@vercel/postgres';
-import { createShareToken, hashShareToken, isShareTokenFormat, SHARE_LINK_TTL_HOURS } from './share-link-token';
+import { createShareToken, hashShareToken, isShareTokenFormat } from './share-link-token';
+import { shareLinkExpiry, type ShareLinkHours } from './share-link-duration';
 
-export async function createShareLink(projectId: string, createdBy: string | null) {
+export async function createShareLink(projectId: string, createdBy: string | null, hours: ShareLinkHours) {
   const token = createShareToken();
-  const expiresAt = new Date(Date.now() + SHARE_LINK_TTL_HOURS * 60 * 60 * 1000);
+  const expiresAt = shareLinkExpiry(hours);
   await sql`
     INSERT INTO project_share_links (token_hash, project_id, created_by, expires_at)
     VALUES (${hashShareToken(token)}, ${projectId}::uuid, ${createdBy}::uuid, ${expiresAt.toISOString()})
