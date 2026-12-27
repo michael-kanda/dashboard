@@ -4,6 +4,7 @@ import { sql } from '@vercel/postgres';
 import { auth } from '@/lib/auth';
 import { canAccessProject } from '@/lib/project-access';
 import { createShareLink, revokeShareLinks } from '@/lib/share-links';
+import { DEFAULT_SHARE_LINK_HOURS, isShareLinkHours } from '@/lib/share-link-duration';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,19 @@ async function authorize(context: { params: Promise<{ id: string }> }) {
 }
 
 /**
- * POST: Erstellt einen 24 Stunden gültigen Gastlink (nur lesen) für alle, die das Projekt sehen dürfen
+ * POST: Erstellt einen Gastlink (nur lesen) für alle, die das Projekt sehen dürfen.
+ * Body: { hours } mit einem Wert aus SHARE_LINK_DURATIONS; ohne Angabe 24 Stunden.
  */
-export async function POST(_request: NextRequest, context: { params: Promise<{ id: string }> }) {
+export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const result = await authorize(context);
   if ('error' in result) return result.error;
   const { session, projectId } = result;
+
+  const body = await request.json().catch(() => null);
+  const hours = body?.hours ?? DEFAULT_SHARE_LINK_HOURS;
+  if (!isShareLinkHours(hours)) {
+    return NextResponse.json({ message: 'Diese Gültigkeit ist nicht möglich.' }, { status: 400 });
+  }
 
   try {
     const { rows } = await sql`
@@ -42,7 +50,7 @@ export async function POST(_request: NextRequest, context: { params: Promise<{ i
       return NextResponse.json({ message: 'Zu viele Links in kurzer Zeit. Bitte später erneut versuchen.' }, { status: 429 });
     }
 
-    const { token, expiresAt } = await createShareLink(projectId, session.user.id ?? null);
+    const { token, expiresAt } = await createShareLink(projectId, session.user.id ?? null, hours);
     return NextResponse.json({ path: `/teilen/${token}`, expiresAt: expiresAt.toISOString() });
   } catch (error) {
     if (isMissingTable(error)) return NextResponse.json({ message: MISSING_TABLE_MESSAGE }, { status: 500 });

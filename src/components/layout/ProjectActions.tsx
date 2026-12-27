@@ -30,7 +30,7 @@ export default function ProjectActions({ projectId, collapsed = false }: { proje
           <Printer size={14} aria-hidden="true" />
           {!collapsed && 'Drucken'}
         </button>
-        <button type="button" onClick={() => setIsShareOpen(true)} className={item} aria-label={collapsed ? 'Teilen' : undefined} title="Gastlink für 24 Stunden erstellen">
+        <button type="button" onClick={() => setIsShareOpen(true)} className={item} aria-label={collapsed ? 'Teilen' : undefined} title="Gastlink zum Mitlesen erstellen">
           <Share size={14} aria-hidden="true" />
           {!collapsed && 'Teilen'}
         </button>

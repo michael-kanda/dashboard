@@ -5,8 +5,10 @@ import { toast } from 'sonner';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { inputClasses } from '@/components/ui/Field';
+import ShareDurationPicker from '@/components/ShareDurationPicker';
+import { DEFAULT_SHARE_LINK_HOURS, type ShareLinkHours } from '@/lib/share-link-duration';
 
-// Erstellt einen 24 Stunden gültigen Gastlink (nur lesen) und bietet ihn zum Kopieren an.
+// Erstellt einen Gastlink (nur lesen) mit wählbarer Gültigkeit und bietet ihn zum Kopieren an.
 export default function ShareLinkDialog({
   projectId,
   open,
@@ -17,12 +19,16 @@ export default function ShareLinkDialog({
   onClose: () => void;
 }) {
   const [link, setLink] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [hours, setHours] = useState<ShareLinkHours>(DEFAULT_SHARE_LINK_HOURS);
   const [isBusy, setIsBusy] = useState(false);
 
-  const request = async (method: 'POST' | 'DELETE') => {
+  const request = async (method: 'POST' | 'DELETE', body?: { hours: ShareLinkHours }) => {
     setIsBusy(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/share-link`, { method });
+      const res = await fetch(`/api/projects/${projectId}/share-link`, {
+        method,
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || 'Aktion fehlgeschlagen');
       return data;
@@ -35,7 +41,7 @@ export default function ShareLinkDialog({
   };
 
   const createLink = async () => {
-    const data = await request('POST');
+    const data = await request('POST', { hours });
     if (data) setLink({ url: `${window.location.origin}${data.path}`, expiresAt: data.expiresAt });
   };
 
@@ -81,9 +87,10 @@ export default function ShareLinkDialog({
     >
       <div className="space-y-3 text-15 text-body">
         <p>
-          Wer den Link hat, sieht dieses Projekt 24 Stunden lang ohne Anmeldung, nur zum Lesen.
+          Wer den Link hat, sieht dieses Projekt ohne Anmeldung, nur zum Lesen.
           Bearbeiten, KI-Analyse und Chat sind gesperrt.
         </p>
+        {!link && <ShareDurationPicker value={hours} onChange={setHours} disabled={isBusy} />}
         {link && (
           <div className="space-y-1.5">
             <label htmlFor="share-link-url" className="text-13 font-semibold text-muted">Gastlink</label>
@@ -94,7 +101,10 @@ export default function ShareLinkDialog({
               onFocus={(e) => e.currentTarget.select()}
               className={`${inputClasses} font-mono text-13`}
             />
-            <p className="text-13 text-muted">Gültig bis {expiresLabel} Uhr.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-13 text-muted">Gültig bis {expiresLabel} Uhr.</p>
+              <Button variant="plain" size="sm" onClick={() => setLink(null)} disabled={isBusy}>Neuen Link erstellen</Button>
+            </div>
           </div>
         )}
       </div>
