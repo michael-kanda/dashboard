@@ -16,6 +16,7 @@ body {
   color: var(--body); font-size: 10.4pt; line-height: 1.5;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
   font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.011em; /* Inter läuft breiter als die Systemschrift am Mac, so passen alle Seiten */
 }
 .page { width: 210mm; height: 297mm; padding: 18mm 18mm 16mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; }
 .page:last-child { page-break-after: auto; break-after: auto; }
